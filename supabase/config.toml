@@ -1,0 +1,62 @@
+# Supabase CLI settings for running the TenzPOS server on this computer only (`npx supabase start`).
+# Written by hand; nothing here creates or links an online project.
+project_id = "tenzpos"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+# Accounts are made by the owner only (Stage 4 back office / dashboard); nobody signs up.
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = []
+jwt_expiry = 3600
+enable_signup = false
+
+[auth.email]
+# No enable_signup here: in this section it switches the whole email provider off (sign-in included).
+# [auth] enable_signup = false above is what stops self sign-up; accounts made by the owner still sign in.
+enable_confirmations = false
+
+# The daily report function authorizes itself: header x-cron-secret (Vercel cron, scheduled mode only) or an owner JWT
+# checked with auth.getUser and bo_whoami(). The platform JWT gate cannot see the shared secret, so it is off.
+[functions.daily-report]
+verify_jwt = false
+
+# A tablet redeeming its pairing code is not signed in; the function checks the owner's JWT itself.
+[functions.device-pair]
+verify_jwt = false
+
+# Stripe sends no JWT; the function checks Stripe's signature.
+[functions.billing-webhook]
+verify_jwt = false
+
+# Only the scheduler calls it, with the x-cron-secret header.
+[functions.shop-purge]
+verify_jwt = false
+
+# Checks the caller itself: a signed-in person or tablet by their JWT, the scheduler by x-cron-secret.
+[functions.bill-files]
+verify_jwt = false
+
+# Only the scheduler calls it, with the x-cron-secret header.
+[functions.billing-renew]
+verify_jwt = false

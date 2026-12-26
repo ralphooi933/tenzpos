@@ -1,0 +1,108 @@
+# Builds the Android debug APK for the counter tablet.
+# Runs ONLY when started by hand (Actions tab, "Run workflow"). It has no push or pull_request trigger.
+# The signing keystore is read from the GitHub Secret ANDROID_DEBUG_KEYSTORE_BASE64 and nowhere else.
+# It is created once, on the owner's own computer (see docs/android-build.md), never by this workflow.
+# Every action is pinned to a full commit SHA; the version is in the comment after it.
+name: Android debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_throwaway_key:
+        description: 'Build with a new random key when the secret is missing (updates will NOT install over old builds)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        env:
+          # Optional: turns on Google Drive backup in the app (docs/google-drive-setup.md). Not a secret.
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: npm run build
+
+      - name: Create Android project if missing
+        run: '[ -d android ] || npx cap add android'
+
+      - name: Sync web app into Android project
+        run: npx cap sync android
+
+      - name: Apply Android project settings
+        run: node scripts/android-configure.ts
+
+      - name: Install signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ALLOW_THROWAWAY: ${{ inputs.allow_throwaway_key }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$KEYSTORE_B64" ]; then
+            # Gradle's debug signing reads $HOME/.android/debug.keystore by default.
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "THROWAWAY=false" >> "$GITHUB_ENV"
+          elif [ "$ALLOW_THROWAWAY" = "true" ]; then
+            keytool -genkeypair \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "THROWAWAY=true" >> "$GITHUB_ENV"
+            echo "::warning::No signing secret. Built with a throwaway key. This APK will not install over earlier builds."
+          else
+            echo "::error::Secret ANDROID_DEBUG_KEYSTORE_BASE64 is not set. Add it (see docs/android-build.md), or re-run with allow_throwaway_key ticked."
+            exit 1
+          fi
+
+      - name: Read app version
+        id: version
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Name the APK
+        id: name
+        run: |
+          SUFFIX=""
+          if [ "$THROWAWAY" = "true" ]; then SUFFIX="-THROWAWAY-KEY"; fi
+          echo "value=tenzpos-${{ steps.version.outputs.value }}-debug${SUFFIX}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.name.outputs.value }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error

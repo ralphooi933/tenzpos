@@ -1,0 +1,25 @@
+/* The terms checkbox on the sign-up form and the legal pages. Colours and type come from site.css and the kit. */
+.signup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.signup .field__spacer { display: none; }
+@media (max-width: 1023px) { .signup { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .signup { grid-template-columns: minmax(0, 1fr); } }
+.signup-terms { grid-column: 1 / -1; }
+.signup .signup-terms__label { display: flex; gap: var(--s-3); align-items: center; min-height: 44px; font-size: var(--t-small); }
+.signup .signup-terms__label input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--action); }
+.signup-terms__label a { text-decoration: underline; text-underline-offset: 4px; }
+.footer__links a { text-decoration: underline; text-underline-offset: 4px; }
+
+.legal { padding-block: calc(var(--nav-h) + var(--s-7)) var(--s-8); } /* the menu is fixed over the page */
+.legal__wrap { overflow-wrap: break-word; }
+.legal__wrap > * { max-width: 72ch; }
+.legal h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 var(--s-4); }
+.legal h2 { font-size: 1.35rem; margin: var(--s-7) 0 var(--s-3); }
+.legal p, .legal li { line-height: 1.65; }
+.legal p { margin: 0 0 var(--s-4); }
+.legal ul { list-style: disc; margin: 0 0 var(--s-4); padding-left: 1.25em; }
+.legal li { margin-bottom: var(--s-2); }
+.legal a { text-decoration: underline; text-underline-offset: 4px; }
+.legal__meta { color: var(--muted); font-size: var(--t-small); }
+.legal__draft, .legal__review { border: 2px solid #ffb547; border-radius: 8px; padding: var(--s-3) var(--s-4); }
+.legal__draft { color: #ffb547; font-weight: 700; }
+.legal .ph { background: #ffb547; color: #0b1a2f; padding: 0 0.2em; border-radius: 3px; }

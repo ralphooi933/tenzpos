@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TenzPOS</string>
+    <string name="title_activity_main">TenzPOS</string>
+    <string name="package_name">com.tenzpos.counter</string>
+    <string name="custom_url_scheme">com.tenzpos.counter</string>
+</resources>

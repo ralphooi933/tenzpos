@@ -1,0 +1,412 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Staff } from '../db/schema';
+import { todaysPickups } from '../services/preorders';
+import { getOpenShift } from '../services/shift';
+import { BrandLogo, BrandMark, Icon, type IconName } from '../../ui';
+import { SubScreen } from './components/SubScreen';
+import { SuspendedBanner, useSyncAttention } from './components/SyncBadge';
+import { BillSender } from './components/BillSender';
+import { PhotoBill } from './screens/PhotoBill';
+import { useShopName } from './useShopName';
+import { KitchenRunner } from './kitchen/KitchenRunner';
+import { KitchenDisplay } from './kitchen/KitchenDisplay';
+import { useDeps } from './DepsContext';
+import { useSync } from './SyncContext';
+import { useUpdateActions } from './UpdateContext';
+import { History } from './screens/History';
+import { OpenShift } from './screens/OpenShift';
+import { CashDrawer } from './screens/CashDrawer';
+import { CloseShift, ShiftClosedDialog, type ClosedSummary } from './screens/CloseShift';
+import { Pickups } from './screens/Pickups';
+import { Stock } from './screens/Stock';
+import { BindForm } from './screens/SyncSettings';
+import { Settings } from './screens/Settings';
+import { Sell } from './screens/Sell';
+import { Tables, type TableRound } from './screens/Tables';
+import { Reservations } from './screens/Reservations';
+import { loadOwed, NOTHING_OWED } from '../services/eventOwed';
+import { RESERVATION_SETTINGS_META } from '../services/reservations';
+import { addRound } from '../services/tableOrders';
+import { QrOrders } from './components/QrOrders';
+import { Unlock } from './screens/Unlock';
+import { forgetMode, MODE_KEY } from '../../solo/modeStore';
+import { useSoloMenu } from './SoloContext';
+import { CounterHelp } from '../../help/CounterHelp';
+// EVENT:
+import { eventFeaturesEnabled } from '../../shared/eventFlag';
+import { has } from '../../shared/mode';
+import { useEdition } from '../../shared/useEdition';
+import { EditionSync } from './EditionSync';
+import { EventDayOpen } from './event/EventDayOpen';
+import { EventRunner } from './event/EventRunner';
+import { EventScreen } from './event/EventScreen';
+import { EventStockProvider } from './event/EventStockContext';
+
+export type ScreenId = 'sell' | 'history' | 'stock' | 'pickups' | 'cash' | 'close' | 'settings' | 'tables' | 'reservations' | 'event' | 'bill';
+
+/** Cash and Close shift are reached from Settings, so the rail keeps Settings lit for them. */
+const TABS: { id: ScreenId; label: string; icon: IconName }[] = [
+  { id: 'sell', label: 'Sell', icon: 'sell' },
+  // Shown only while the shop has dine-in on.
+  { id: 'tables', label: 'Tables', icon: 'catalog' },
+  { id: 'reservations', label: 'Bookings', icon: 'clock' },
+  { id: 'history', label: 'Transaction', icon: 'history' },
+  { id: 'stock', label: 'Stock', icon: 'stock' },
+  { id: 'pickups', label: 'Pickups', icon: 'pickups' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+  // EVENT: shown only while the Event features are on.
+  { id: 'event', label: 'Event', icon: 'calendar' },
+];
+
+const IDLE_MS = 5 * 60_000;
+
+function useIdleLock(active: boolean, onIdle: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    let timer = setTimeout(onIdle, IDLE_MS);
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(onIdle, IDLE_MS);
+    };
+    window.addEventListener('pointerdown', reset);
+    window.addEventListener('keydown', reset);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', reset);
+      window.removeEventListener('keydown', reset);
+    };
+  }, [active, onIdle]);
+}
+
+interface ScreenProps {
+  screen: ScreenId;
+  staff: Staff;
+  onClosed: (s: ClosedSummary) => void;
+  /** Pickups' New order button: go to Sell with the Collect dialog open. */
+  onNewOrder: () => void;
+  openCollect: boolean;
+  onCollectOpened: () => void;
+  onLock: () => void;
+  onGo: (screen: ScreenId) => void;
+  round: TableRound | null;
+  setRound: (round: TableRound | null) => void;
+}
+
+function CurrentScreen({ screen, staff, onClosed, onNewOrder, openCollect, onCollectOpened, onLock, onGo, round, setRound }: ScreenProps) {
+  const deps = useDeps();
+  const back = () => {
+    setRound(null);
+    onGo('tables');
+  };
+  switch (screen) {
+    // EVENT:
+    case 'event':
+      return <EventScreen staff={staff} onCloseDay={() => onGo('close')} />;
+    case 'tables':
+      return (
+        <Tables
+          staff={staff}
+          onRound={(r) => {
+            setRound(r);
+            onGo('sell');
+          }}
+        />
+      );
+    case 'reservations':
+      return (
+        <Reservations
+          staff={staff}
+          onSeated={(r) => {
+            setRound(r);
+            onGo('sell');
+          }}
+        />
+      );
+    case 'sell':
+      return (
+        <Sell
+          // A round has a cart of its own, so the screen starts over when one begins or ends.
+          key={round ? `${round.tableId}:${round.orderId}` : 'sell'}
+          staff={staff}
+          openCollect={openCollect}
+          onCollectOpened={onCollectOpened}
+          round={
+            round
+              ? {
+                  tableName: round.tableName,
+                  send: async (cart, notes) => {
+                    await addRound(deps, { tableId: round.tableId, orderId: round.orderId, cart, staffId: staff.id, notes });
+                    back();
+                  },
+                  cancel: back,
+                }
+              : undefined
+          }
+        />
+      );
+    case 'history':
+      return <History staff={staff} />;
+    case 'stock':
+      return <Stock staff={staff} />;
+    case 'pickups':
+      return <Pickups staff={staff} onNewOrder={onNewOrder} />;
+    case 'bill':
+      return <SubScreen onBack={() => onGo('settings')}><PhotoBill staff={staff} /></SubScreen>;
+    case 'cash':
+      return <SubScreen onBack={() => onGo('settings')}><CashDrawer staff={staff} /></SubScreen>;
+    case 'close':
+      return <SubScreen onBack={() => onGo('settings')}><CloseShift staff={staff} onClosed={onClosed} /></SubScreen>;
+    case 'settings':
+      return <Settings staff={staff} onLock={onLock} onGo={onGo} />;
+  }
+}
+
+/** The only screen of a blank tablet: the bind form, nothing else of the counter. */
+function FirstBind() {
+  const shopName = useShopName();
+  const deps = useDeps();
+  // Only a tablet that was asked the first-run questions can go back to them.
+  const chosen = useLiveQuery(async () => (await deps.db.meta.get(MODE_KEY)) !== undefined, [deps]);
+  return (
+    <main className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[2fr_3fr]">
+      <section className="flex flex-col items-center justify-center gap-3 border-b border-line-soft bg-sunk p-6 lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-r">
+        <BrandLogo />
+        <p className="hidden text-lg text-ink-2 lg:block">{shopName}</p>
+      </section>
+      <section className="mx-auto w-full max-w-xl p-6 lg:flex lg:max-w-none lg:items-center lg:justify-center">
+        <div className="w-full max-w-xl">
+          <BindForm title="Set up this tablet" />
+          {chosen && (
+            <button
+              type="button"
+              onClick={() => void forgetMode(deps).then(() => window.location.reload())}
+              className="mt-3 min-h-12 px-2 text-lg font-semibold text-ink-2 underline"
+            >
+              Back to the first questions
+            </button>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export function App() {
+  const deps = useDeps();
+  // A tablet signed in with a kitchen login is a kitchen display and nothing else.
+  const kitchen = useLiveQuery(async () => (await deps.db.meta.get('kitchenMode'))?.value === true, [deps]);
+  // The counter below confirms a new app version once it is up; a kitchen display has to do it itself.
+  const { notifyReady } = useUpdateActions();
+  useEffect(() => {
+    if (kitchen) void notifyReady();
+  }, [kitchen, notifyReady]);
+  if (kitchen) return <KitchenDisplay />;
+  return (
+    <>
+      <KitchenRunner />
+      <EditionSync />
+      <EventRunner />
+      <EventStockProvider>
+        <Counter />
+      </EventStockProvider>
+    </>
+  );
+}
+
+function Counter() {
+  const deps = useDeps();
+  // undefined while loading.
+  const staffCount = useLiveQuery(() => deps.db.staff.count(), [deps]);
+  const [staff, setStaff] = useState<Staff | null>(null);
+  const [screen, setScreen] = useState<ScreenId>('sell');
+  useEdition(); // draws again when the shop switches between Event and the full version
+  const [openCollect, setOpenCollect] = useState(false);
+  const [round, setRound] = useState<TableRound | null>(null);
+  const dineIn = useLiveQuery(async () => (await deps.db.settings.get('settings'))?.orderTypes?.includes('dine_in') === true, [deps]);
+  // Shown to a shop that serves at tables, or that uses reservations (it has saved their settings or has a booking).
+  const bookings = useLiveQuery(async () => (await deps.db.meta.get(RESERVATION_SETTINGS_META)) !== undefined, [deps]);
+  const owed = useLiveQuery(() => loadOwed(deps), [deps]) ?? NOTHING_OWED;
+  const onCollectOpened = useCallback(() => setOpenCollect(false), []);
+  const onNewOrder = useCallback(() => {
+    setOpenCollect(true);
+    setScreen('sell');
+  }, []);
+  // Kept here because the open shift (and so the Close shift screen) is gone once the shift closes.
+  const [closed, setClosed] = useState<ClosedSummary | null>(null);
+  // undefined while loading, null when no shift is open.
+  const shift = useLiveQuery(() => getOpenShift(deps), [deps]);
+
+  // Over-the-air updates apply only while nobody is signed in; the plugin's boot check is told once the first screen is up.
+  // Sign-in and lock tell the manager directly (no render in between); the effect below is a backstop.
+  const { setSignedIn, notifyReady } = useUpdateActions();
+  useEffect(() => setSignedIn(staff !== null), [staff, setSignedIn]);
+  useEffect(() => {
+    if (staffCount !== undefined) void notifyReady();
+  }, [staffCount, notifyReady]);
+
+  const lock = useCallback(() => {
+    setSignedIn(false);
+    setStaff(null);
+    setScreen('sell');
+    setClosed(null);
+    setRound(null);
+  }, [setSignedIn]);
+  useIdleLock(staff !== null, lock);
+
+  const attention = useSyncAttention();
+  const solo = useSoloMenu();
+
+  // Kick a sync after each completed action, i.e. whenever the outbox grows.
+  const { scheduler } = useSync();
+  const pending = useLiveQuery(() => deps.db.outbox.count(), [deps]);
+  const lastPending = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (pending !== undefined && lastPending.current !== undefined && pending > lastPending.current) scheduler?.kick();
+    lastPending.current = pending;
+  }, [pending, scheduler]);
+
+  // Land on Pickups first when there are pickups today, otherwise Sell.
+  const landingScreen = useCallback(
+    (): Promise<ScreenId> =>
+      todaysPickups(deps)
+        .then((p): ScreenId => (p.length > 0 ? 'pickups' : 'sell'))
+        .catch((): ScreenId => 'sell'),
+    [deps],
+  );
+
+  // Unlocking into an already-open shift applies the same landing rule; a missing shift goes to OpenShift,
+  // which sets the landing screen itself just before it opens the shift.
+  async function onUnlock(s: Staff) {
+    // Tell the updater first, before any await, so no update can apply while the PIN is accepted.
+    setSignedIn(true);
+    setScreen(await landingScreen());
+    setStaff(s);
+  }
+
+  // A blank tablet has no staff yet, so there is no PIN to ask for and nothing to protect: it can
+  // only be bound. The bind pulls staff, and the PIN pad takes over on its own.
+  // While the count loads the PIN pad shows: with no staff it cannot unlock anything, and a tablet
+  // that has staff must not flash a blank screen.
+  if (staffCount === 0) return <FirstBind />;
+  // The QR order alert stays the same element on every screen, so it keeps what it has already rung for.
+  const withAlerts = (screens: ReactNode) => (
+    <>
+      {screens}
+      <QrOrders staff={staff} />
+      <BillSender />
+    </>
+  );
+  const help = (screen: string) => <CounterHelp screen={screen} staff={staff} className="fixed right-3 top-3 z-30" />;
+  if (!staff) return withAlerts(<><Unlock onUnlock={(s) => void onUnlock(s)} />{help('counter:unlock')}</>);
+  if (closed) {
+    return withAlerts(
+      <div className="min-h-screen bg-canvas">
+        <ShiftClosedDialog
+          summary={closed}
+          onDone={() => {
+            setClosed(null);
+            lock();
+          }}
+        />
+      </div>
+    );
+  }
+  if (shift === undefined) return withAlerts(<div className="min-h-screen bg-canvas" />);
+  // EVENT: a day of an event is a shift, opened from the event's own screens.
+  if (!shift && eventFeaturesEnabled()) {
+    return withAlerts(<><EventDayOpen staff={staff} onLock={lock} beforeOpen={async () => setScreen(await landingScreen())} />{help('counter:open-shift')}</>);
+  }
+  if (!shift) {
+    return withAlerts(<><OpenShift staff={staff} onLock={lock} beforeOpen={async () => setScreen(await landingScreen())} />{help('counter:open-shift')}</>);
+  }
+
+  // What this edition has no tab for cannot be open either (a switch while it was showing).
+  // Open bills and held deposits keep their tab in Event, which otherwise has none.
+  const available = (id: ScreenId): boolean =>
+    (id !== 'tables' || has('tables') || owed.tables) &&
+    (id !== 'reservations' || has('reservations') || owed.reservations) &&
+    (id !== 'event' || eventFeaturesEnabled());
+  const shownScreen: ScreenId = available(screen) ? screen : 'sell';
+
+  const tabButton = (t: (typeof TABS)[number]) => {
+    const selected = t.id === 'settings' ? shownScreen === 'settings' || shownScreen === 'cash' || shownScreen === 'close' || shownScreen === 'bill' : shownScreen === t.id;
+    return (
+      <button
+        key={t.id}
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        onClick={() => {
+          setRound(null);
+          setScreen(t.id);
+        }}
+        className={`relative flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-[11px] font-semibold leading-tight ${
+          selected ? 'bg-raised text-ink' : 'text-ink-3 hover:bg-surface hover:text-ink-2'
+        }`}
+      >
+        {selected && <span aria-hidden="true" className="absolute -left-2 bottom-3.5 top-3.5 w-[3px] rounded-r-[3px] bg-primary" />}
+        <Icon name={t.icon} className="h-[22px] w-[22px]" />
+        <span>{t.label}</span>
+        {t.id === 'settings' && attention && (
+          <span
+            aria-hidden="true"
+            data-testid="settings-warning-dot"
+            className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-sunk bg-warn"
+          />
+        )}
+      </button>
+    );
+  };
+
+  return withAlerts(
+    <div className="flex h-screen bg-canvas text-ink">
+      <aside className="flex w-[84px] shrink-0 flex-col items-center gap-1 border-r border-line-soft bg-sunk pb-3.5 pt-[18px]">
+        <BrandMark className="mb-3 h-[34px] w-10 shrink-0" />
+        <nav
+          role="tablist"
+          aria-label="Screens"
+          aria-orientation="vertical"
+          className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+        >
+          {TABS.filter((t) => t.id !== 'settings' && available(t.id) && (t.id !== 'tables' || dineIn || owed.tables) && (t.id !== 'reservations' || dineIn || bookings || owed.reservations)).map((t) => tabButton(t))}
+          <div aria-hidden="true" className="min-h-0 flex-1" />
+          {solo &&
+            ([['Setup guide', 'check', solo.openGuide], ['Back office', 'dashboard', solo.openBackOffice]] as const).map(([label, icon, go]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={go}
+                className="flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-center text-[11px] font-semibold leading-tight text-ink-3 hover:bg-surface hover:text-ink-2"
+              >
+                <Icon name={icon} className="h-[22px] w-[22px]" />
+                <span>{label}</span>
+              </button>
+            ))}
+          {TABS.filter((t) => t.id === 'settings').map((t) => tabButton(t))}
+        </nav>
+        {/* In the rail, so it never lies over the selling screen. */}
+        <CounterHelp screen={`counter:${shownScreen}`} staff={staff} className="mt-1" />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <SuspendedBanner />
+        {solo?.banner}
+        {solo?.status}
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <CurrentScreen
+            screen={shownScreen}
+            round={has('tables') || owed.tables ? round : null}
+            setRound={setRound}
+            staff={staff}
+            onClosed={setClosed}
+            onNewOrder={onNewOrder}
+            openCollect={openCollect}
+            onCollectOpened={onCollectOpened}
+            onLock={lock}
+            onGo={setScreen}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}

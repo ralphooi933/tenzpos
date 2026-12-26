@@ -1,0 +1,675 @@
+<!doctype html>
+<!-- data-type: software. Built with the design-taste-frontend kit in ./assets (system.css, motion, layout, moments).
+     Screens in the page are drawn in HTML and CSS from the real counter (src/counter/ui) and back office (src/backoffice/ui);
+     the Event sketch is a planned screen and is drawn as an outline.
+     Availability labels, the download link and the GitHub link come from site/plans.ts (filled in at build time).
+     Copy is kept in plain sentences in this file and in site/plans.ts, ready to translate. -->
+<html lang="en" data-type="software" data-radius="soft" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TenzPOS: open-source POS app for small shops in Malaysia</title>
+<meta name="description" content="A POS does not have to cost thousands of ringgit. TenzPOS is open source: free to run yourself, or hosted by us from RM348 a year, on an Android tablet.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TenzPOS: a POS that does not cost thousands">
+<meta property="og:description" content="Open-source point of sale for stalls, cafes, bakeries and small shops. Free to self-host, or hosted from RM348 a year.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="./tenzpos-abstract-t.svg" type="image/svg+xml">
+<meta name="theme-color" content="#07111f">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="stylesheet" href="/site/assets/system.css" vite-ignore>
+<link rel="stylesheet" href="/site/assets/ui/cards.css" vite-ignore>
+<link rel="stylesheet" href="/site/assets/motion/motion.css" vite-ignore>
+<link rel="stylesheet" href="/site/assets/layout/layout.css" vite-ignore>
+<link rel="stylesheet" href="/site/assets/icons/icon.css" vite-ignore>
+<link rel="stylesheet" href="./site.css">
+<link rel="stylesheet" href="./legal.css">
+<script src="/site/assets/guard.js"></script>
+</head>
+<body>
+<!-- type: software
+     deal: hero split, nav centre, close type, footer columns, rhythm surface-pairs, buttons arrow, mark: the client's own logo
+     moments: pinned-chapters in #counter (the three screens of a sale)
+     screens: hero 1, counter 2, features 1, backoffice 1, choose 1, plans 1, event 2, need 1, tax 1, faq 1, close 1 -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top" aria-label="TenzPOS home"><img src="./tenzpos-logo-dark.svg" alt="TenzPOS" width="124" height="30"></a>
+    <nav class="nav__links" id="nav-links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
+      <div class="nav__item"><a class="nav__link" href="#plans">Plans</a></div>
+      <div class="nav__item"><a class="nav__link" href="#event">Events</a></div>
+      <div class="nav__item"><a class="nav__link" href="#need">Devices</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="/backoffice.html">Sign in</a>
+      <a class="btn btn--primary" href="#choose">Find your plan<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>For stalls, cafes and small shops</p>
+        <h1 id="hero-h">A POS doesn&rsquo;t have to cost thousands</h1>
+        <p class="hero__lead">All you need is a tablet to start. TenzPOS is open source: free to run yourself, or hosted by us from RM348 a year.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="#choose">Find your plan<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#counter">See a sale</a>
+        </div>
+        <button type="button" class="replay" data-replay="hero-demo" hidden>Replay the sale in the picture</button>
+      </div>
+      <div class="hero__media tz-frame tz-demo span-6 start-7" id="hero-demo" data-demo="4" data-autoplay role="img" aria-label="The TenzPOS counter screen: item tiles on the left and the current order on the right, four lines, total RM 33.81, with an Offline, 3 sales saved badge">
+        <div class="tz-box"><div class="tz-ui tz-sell">
+          <div class="tz-main">
+            <div class="tz-bar">
+              <span class="tz-search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></span>
+              <span class="tz-chip is-on">All</span><span class="tz-chip">Bread</span><span class="tz-chip">Buns</span><span class="tz-chip">Drinks</span>
+            </div>
+            <div class="tz-cat">Bread</div>
+            <div class="tz-tiles">
+              <span class="tz-tile" data-tap="1"><em data-at="1">2</em><b>Butter croissant</b><i>RM 4.50</i></span>
+              <span class="tz-tile" data-tap="2"><em data-at="2">1</em><b>Pandan loaf</b><i>RM 12.80</i></span>
+              <span class="tz-tile" data-tap="3"><em data-at="3">1</em><b>Kaya toast set</b><i>RM 6.90</i></span>
+              <span class="tz-tile"><b>Baguette</b><i>RM 5.50</i></span>
+              <span class="tz-tile"><b>Milk bun</b><i>RM 2.80</i></span>
+              <span class="tz-tile"><b>Wholemeal loaf</b><i>RM 9.90</i></span>
+            </div>
+            <div class="tz-cat">Buns</div>
+            <div class="tz-tiles">
+              <span class="tz-tile"><b>Cream bun</b><i>RM 2.80</i></span>
+              <span class="tz-tile"><b>Red bean bun</b><i>RM 2.60</i></span>
+              <span class="tz-tile"><b>Egg tart</b><i>RM 2.80</i></span>
+            </div>
+            <div class="tz-cat">Drinks</div>
+            <div class="tz-tiles">
+              <span class="tz-tile" data-tap="4"><em data-at="4">1</em><b>Teh tarik</b><i>RM 3.20</i></span>
+              <span class="tz-tile"><b>Kopi O</b><i>RM 2.60</i></span>
+              <span class="tz-tile"><b>Iced coffee</b><i>RM 5.50</i></span>
+              <span class="tz-tile"><b>Milo ais</b><i>RM 3.80</i></span>
+              <span class="tz-tile"><b>Mineral water</b><i>RM 1.50</i></span>
+              <span class="tz-tile"><b>Lemon tea</b><i>RM 3.50</i></span>
+            </div>
+          </div>
+          <div class="tz-cart">
+            <div class="tz-cart-h"><span>Order</span><span class="tz-pill tz-pill--warn">Offline, 3 saved</span></div>
+            <div class="tz-lines">
+              <div class="tz-line" data-at="1"><span class="tz-q">2</span><b>Butter croissant</b><span class="tz-p">9.00</span></div>
+              <div class="tz-line" data-at="2"><span class="tz-q">1</span><b>Pandan loaf</b><span class="tz-p">12.80</span></div>
+              <div class="tz-line" data-at="3"><span class="tz-q">1</span><b>Kaya toast set</b><span class="tz-p">6.90</span></div>
+              <div class="tz-line" data-at="4"><span class="tz-q">1</span><b>Teh tarik</b><span class="tz-p">3.20</span></div>
+            </div>
+            <div class="tz-sub">
+              <div><span>Subtotal</span><span><i data-on="0">RM 0.00</i><i data-on="1">RM 9.00</i><i data-on="2">RM 21.80</i><i data-on="3">RM 28.70</i><i data-on="4">RM 31.90</i></span></div>
+              <div><span>SST 6%</span><span><i data-on="0">RM 0.00</i><i data-on="1">RM 0.54</i><i data-on="2">RM 1.31</i><i data-on="3">RM 1.72</i><i data-on="4">RM 1.91</i></span></div>
+              <div class="tz-total"><span>Total</span><b><i data-on="0">RM 0.00</i><i data-on="1">RM 9.54</i><i data-on="2">RM 23.11</i><i data-on="3">RM 30.42</i><i data-on="4">RM 33.81</i></b></div>
+            </div>
+            <div class="tz-pay">
+              <div class="tz-seg"><span>Now</span><span>Later</span></div>
+              <span class="tz-btn tz-btn--lime">Pay&nbsp;<i data-on="0">RM 0.00</i><i data-on="1">RM 9.54</i><i data-on="2">RM 23.11</i><i data-on="3">RM 30.42</i><i data-on="4">RM 33.81</i></span>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- COUNTER: pinned-chapters, the three screens of one sale -->
+  <section class="section" id="counter" data-moment="pinned-chapters" aria-labelledby="counter-h">
+    <div class="wrap mo-pc__grid">
+      <div class="mo-pc__text">
+        <h2 id="counter-h">A sale on the TenzPOS counter</h2>
+        <ol class="mo-pc__steps">
+          <li class="mo-pc__step">
+            <h3>Tap items to build the sale</h3>
+            <p>Item tiles, category tabs and search. The order shows each line, the discount and the SST as you tap.</p>
+            <figure class="mo-pc__visual"><div class="tz-box" role="img" aria-label="The counter's sell screen with the current order and a Pay RM 33.81 button"><div class="tz-ui tz-sell">
+              <div class="tz-main">
+                <div class="tz-bar"><span class="tz-search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></span><span class="tz-chip is-on">All</span><span class="tz-chip">Bread</span><span class="tz-chip">Buns</span><span class="tz-chip">Drinks</span></div>
+                <div class="tz-cat">Buns</div>
+                <div class="tz-tiles">
+                  <span class="tz-tile"><b>Cream bun</b><i>RM 2.80</i></span>
+                  <span class="tz-tile"><b>Red bean bun</b><i>RM 2.60</i></span>
+                  <span class="tz-tile"><b>Butter bun</b><i>RM 3.00</i></span>
+                  <span class="tz-tile"><b>Egg tart</b><i>RM 2.80</i></span>
+                  <span class="tz-tile"><b>Muffin</b><i>RM 4.50</i></span>
+                  <span class="tz-tile"><b>Cookie tin</b><i>RM 8.00</i></span>
+                </div>
+                <div class="tz-cat">Drinks</div>
+                <div class="tz-tiles">
+                  <span class="tz-tile"><em>1</em><b>Teh tarik</b><i>RM 3.20</i></span>
+                  <span class="tz-tile"><b>Kopi O</b><i>RM 2.60</i></span>
+                  <span class="tz-tile"><b>Milo ais</b><i>RM 3.80</i></span>
+                </div>
+              </div>
+              <div class="tz-cart">
+                <div class="tz-cart-h"><span>Order</span></div>
+                <div class="tz-lines">
+                  <div class="tz-line"><span class="tz-q">2</span><b>Butter croissant</b><span class="tz-p">9.00</span></div>
+                  <div class="tz-line"><span class="tz-q">1</span><b>Pandan loaf</b><span class="tz-p">12.80</span></div>
+                  <div class="tz-line"><span class="tz-q">1</span><b>Kaya toast set</b><span class="tz-p">6.90</span></div>
+                  <div class="tz-line"><span class="tz-q">1</span><b>Teh tarik</b><span class="tz-p">3.20</span></div>
+                </div>
+                <div class="tz-sub">
+                  <div><span>Subtotal</span><span>RM 31.90</span></div>
+                  <div><span>SST 6%</span><span>RM 1.91</span></div>
+                  <div class="tz-total"><span>Total</span><b>RM 33.81</b></div>
+                </div>
+                <div class="tz-pay"><div class="tz-seg"><span>Now</span><span>Later</span></div><span class="tz-btn tz-btn--lime">Pay RM 33.81</span></div>
+              </div>
+            </div></div></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Take cash with 5-sen rounding</h3>
+            <p>Cash totals round to the nearest 5 sen and the rounding is saved on the sale. Pick the notes, see the change.</p>
+            <figure class="mo-pc__visual"><div class="tz-box" role="img" aria-label="The payment screen: total RM 33.80 rounded for cash, Cash selected, change RM 16.20"><div class="tz-ui tz-payment">
+              <div>
+                <div class="tz-sunk"><span>Total (cash, rounded)</span><b>RM 33.80</b></div>
+                <div class="tz-methods"><span class="tz-method is-on">Cash</span><span class="tz-method">DuitNow QR</span><span class="tz-method">E-wallet</span><span class="tz-method">Card</span></div>
+                <div class="tz-rows"><div><span>Subtotal</span><span>31.90</span></div><div><span>SST 6%</span><span>1.91</span></div><div><span>Rounding</span><span>-0.01</span></div></div>
+                <div class="tz-pay-done"><span class="tz-btn tz-btn--lime">Complete sale</span></div>
+              </div>
+              <div>
+                <div class="tz-change">Change RM 16.20</div>
+                <div class="tz-quick"><b>Cash received</b><span><span class="tz-btn tz-btn--sm">Exact</span><span class="tz-btn tz-btn--sm">RM10</span><span class="tz-btn tz-btn--sm">RM20</span><span class="tz-btn tz-btn--sm">RM50</span></span></div>
+                <div class="tz-keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>00</span><span>&larr;</span></div>
+              </div>
+            </div></div></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Print the sale receipt and open the drawer</h3>
+            <p>Print to a 58 mm or 80 mm Bluetooth or network printer. A cash drawer on the printer opens by itself, and any receipt can be reprinted.</p>
+            <figure class="mo-pc__visual"><div class="tz-box" role="img" aria-label="A receipt preview from Kopi Corner with four lines, SST, rounding and a total of RM 33.80, beside Printed, Open cash drawer and Done buttons"><div class="tz-ui tz-receipt">
+<pre class="tz-paper"><strong>          Kopi Corner</strong>
+--------------------------------
+Receipt: 000412
+08/12/2026 10:42
+Served by: Aiman
+--------------------------------
+2x Butter croissant         9.00
+1x Pandan loaf             12.80
+1x Kaya toast set           6.90
+1x Teh tarik                3.20
+--------------------------------
+Subtotal                   31.90
+SST                         1.91
+Rounding                   -0.01
+--------------------------------
+<strong>TOTAL                   RM 33.80</strong>
+Cash                       33.80
+Tendered                   50.00
+Change                     16.20
+--------------------------------
+    Thank you, see you again</pre>
+              <div class="tz-side">
+                <span class="tz-btn">Printed<small>Tap to print again</small></span>
+                <span class="tz-btn">Open cash drawer<small>Kick only, no receipt</small></span>
+                <span class="tz-btn tz-btn--lime">Done</span>
+              </div>
+            </div></div></figure>
+          </li>
+        </ol>
+      </div>
+      <div class="mo-pc__visuals frame"></div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="features-h">Features for your shop</h2>
+          <div class="tabs" role="tablist" aria-label="Features">
+            <button type="button" class="tab" role="tab" id="tab-stock" aria-selected="true" aria-controls="p-stock s-stock">Track stock</button>
+            <button type="button" class="tab" role="tab" id="tab-members" aria-selected="false" aria-controls="p-members s-members" tabindex="-1">Reward members</button>
+            <button type="button" class="tab" role="tab" id="tab-promos" aria-selected="false" aria-controls="p-promos s-promos" tabindex="-1">Run promotions</button>
+            <button type="button" class="tab" role="tab" id="tab-pins" aria-selected="false" aria-controls="p-pins s-pins" tabindex="-1">Set staff PINs</button>
+            <button type="button" class="tab" role="tab" id="tab-tables" aria-selected="false" aria-controls="p-tables s-tables" tabindex="-1">Serve tables</button>
+            <button type="button" class="tab" role="tab" id="tab-qr" aria-selected="false" aria-controls="p-qr s-qr" tabindex="-1">Take QR orders</button>
+          </div>
+          <div class="tab-text">
+            <div role="tabpanel" id="p-stock" aria-labelledby="tab-stock"><p>Stock-in, sales, refunds and wastage are written down. You see what is left and what is running low.</p></div>
+            <div role="tabpanel" id="p-members" aria-labelledby="tab-members" hidden><p>Look up a member at the counter. They earn points on each sale and spend them later.</p></div>
+            <div role="tabpanel" id="p-promos" aria-labelledby="tab-promos" hidden><p>Buy 2 get 1, any 3 for RM 10, money off a bill, or a voucher code. Set the dates and hours.</p></div>
+            <div role="tabpanel" id="p-pins" aria-labelledby="tab-pins" hidden><p>Each person has a PIN and a role. A refund asks for the owner&rsquo;s PIN.</p></div>
+            <div role="tabpanel" id="p-tables" aria-labelledby="tab-tables" hidden><p>Keep an order open per table, send it to the kitchen screen or kitchen printer, and take payment at the end.</p></div>
+            <div role="tabpanel" id="p-qr" aria-labelledby="tab-qr" hidden><p>Customers scan the code on the table and order from their phone. Your staff accept it at the counter. <strong>Hosted and self-hosted only.</strong></p></div>
+          </div>
+        </div>
+        <div class="span-6 start-7 screens">
+          <div role="tabpanel" id="s-stock" aria-labelledby="tab-stock"><div class="tz-frame screen" role="img" aria-label="The Stock screen: what is on hand, reserved and available, and recent movements">
+<div class="tz-box"><div class="tz-ui tz-stock">
+            <div class="tz-stock-h"><b>Stock</b><span class="tz-pill tz-pill--live">Synced 10 min ago</span></div>
+            <div class="tz-th"><span>Item</span><span class="tz-r">On hand</span><span class="tz-r">Reserved</span><span class="tz-r">Available</span></div>
+            <div class="tz-tr"><span>Butter bun <span class="t3">BU231</span></span><span class="tz-r">43</span><span class="tz-r">12</span><span class="tz-r">31</span></div>
+            <div class="tz-tr"><span>Egg tart <span class="t3">EG411</span> <span class="tz-low">Low</span></span><span class="tz-r">4</span><span class="tz-r">0</span><span class="tz-r">4</span></div>
+            <div class="tz-tr"><span>Pandan loaf <span class="t3">PA121</span></span><span class="tz-r">17</span><span class="tz-r">3</span><span class="tz-r">14</span></div>
+            <div class="tz-mv tz-mv--first"><span class="k t3">Butter bun, recent</span><span></span><span></span></div>
+            <div class="tz-mv"><span class="k in">Stock-in</span><span class="t2">Morning bake, Aiman</span><span class="n tz-up">+60</span></div>
+            <div class="tz-mv"><span class="k out">Sale</span><span class="t2">Receipt 000412</span><span class="n">-1</span></div>
+            <div class="tz-mv"><span class="k r">Refund</span><span class="t2">Returned to stock</span><span class="n">+1</span></div>
+            <div class="tz-mv"><span class="k w">Wastage</span><span class="t2">Dropped on the floor</span><span class="n tz-down">-2</span></div>
+          </div></div></div>
+          </div>
+          <div role="tabpanel" id="s-members" aria-labelledby="tab-members" hidden><div class="tz-frame screen" role="img" aria-label="A member at the counter with 144 points and what they can redeem">
+            <div class="tz-box"><div class="tz-ui tz-mini">
+              <div class="tz-card"><b>Member: Siti Aminah</b><div class="tz-kv"><span>Points</span><b>144</b><span>This sale</span><b>+33</b><span>Visits</span><b>12</b></div><div class="tz-bar2"><i></i></div></div>
+              <div class="tz-card"><div class="tz-kv"><span>Redeem 100 points</span><b>RM 5.00 off</b></div><span class="tz-btn tz-btn--lime tz-btn--start">Redeem</span></div>
+            </div></div>
+          </div></div>
+          <div role="tabpanel" id="s-promos" aria-labelledby="tab-promos" hidden><div class="tz-frame screen" role="img" aria-label="The Create campaign screen with a summary of an evening buns offer">
+            <div class="tz-box"><div class="tz-ui tz-wiz">
+            <div class="tz-steps"><span class="is-on" data-n="1">General information</span><span data-n="2">Discount</span><span data-n="3">Terms &amp; conditions</span></div>
+            <div class="tz-card"><b>General information</b>
+              <div class="tz-field">Campaign name<div class="tz-input">Evening buns</div></div>
+              <div class="tz-field">Description (optional)<div class="tz-input t3">Three buns for less after 5 pm</div></div>
+              <div class="tz-two"><div class="tz-field">Start date<div class="tz-input">08/12/2026</div></div><div class="tz-field">End date (optional)<div class="tz-input t3">dd/mm/yyyy</div></div></div>
+              <div class="tz-field">Trigger<div class="tz-radio"><span><b>Making order</b><small>Applies when a customer makes an order.</small></span></div></div>
+              <div class="tz-two"><div class="tz-field">Start time (optional)<div class="tz-input">05:00 PM</div></div><div class="tz-field">End time (optional)<div class="tz-input t3">--:-- --</div></div></div>
+            </div>
+            <div class="tz-card tz-summary tz-summary-card"><b>Summary</b>
+              <div><span>Campaign name</span>Evening buns</div>
+              <div><span>Campaign period</span>08/12/2026 – Never ends</div>
+              <div><span>Time limitation</span>After 5 pm</div>
+              <div><span>Available at</span>All locations</div>
+            </div>
+          </div></div></div>
+          </div>
+          <div role="tabpanel" id="s-pins" aria-labelledby="tab-pins" hidden><div class="tz-frame screen" role="img" aria-label="The owner PIN pad with three of four digits entered">
+<div class="tz-box"><div class="tz-ui tz-mini">
+              <b class="tz-h13 tz-c">Owner PIN</b>
+              <div class="tz-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              <div class="tz-pin"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+            </div></div></div>
+          </div>
+          <div role="tabpanel" id="s-tables" aria-labelledby="tab-tables" hidden><div class="tz-frame screen" role="img" aria-label="Six tables, two in use, beside a kitchen ticket for table 3">
+            <div class="tz-box"><div class="tz-ui tz-mini tz-split">
+              <div class="tz-tables"><span class="on">T1</span><span>T2</span><span class="on">T3</span><span>T4</span><span>T5</span><span>T6</span></div>
+              <div class="tz-card"><b>Kitchen: table 3</b><div class="tz-kv"><span>Kaya toast set</span><b>2</b><span>Teh tarik, less sweet</span><b>2</b><span>Egg tart</span><b>1</b></div><span class="tz-btn tz-btn--lime tz-btn--start">Ready</span></div>
+            </div></div>
+          </div></div>
+          <div role="tabpanel" id="s-qr" aria-labelledby="tab-qr" hidden><div class="tz-frame screen" role="img" aria-label="A customer's phone ordering from table 4">
+            <div class="tz-box"><div class="tz-ui tz-mini tz-phone">
+              <div class="tz-handset"><b>Table 4</b><div class="tz-line"><span class="tz-q">1</span><b>Iced coffee</b><span class="tz-p">5.50</span></div><div class="tz-line"><span class="tz-q">1</span><b>Butter croissant</b><span class="tz-p">4.50</span></div><span class="tz-btn tz-btn--lime">Send order</span></div>
+            </div></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="backoffice" aria-labelledby="backoffice-h">
+    <div class="wrap">
+      <div class="grid grid--top bo-head">
+        <h2 id="backoffice-h" class="span-5">Sales reports you can read</h2>
+        <p class="t-lead span-6 start-7">See today&rsquo;s sales, best sellers and stock from a phone or laptop. Hosted and self-hosted shops also get a daily report by email.</p>
+      </div>
+      <div class="tz-frame fill" role="img" aria-label="The back office dashboard: sidebar with Dashboard, Catalog, Promotions, Stock and more, then cards for bill nett, bill count, item count and average bill, and a sales trend chart">
+        <div class="tz-app"><div class="tz-box"><div class="tz-ui tz-bo">
+          <div class="tz-side-nav">
+            <div class="tz-brand"><svg viewBox="14 16 100 84" aria-hidden="true"><path fill="#A8FF00" d="M14 16h100l-18 18H77v66H51V34H32z"/><path fill="#00E5FF" d="M14 16h46L42 34H32z"/><path fill="#8B5CF6" d="M77 34h19L78 50H77z"/></svg>TenzPOS</div>
+            <div class="tz-shop"><b>Kopi Corner</b><small>Owner</small></div>
+            <span class="tz-nav is-on">Dashboard</span><span class="tz-nav">Catalog</span><span class="tz-nav">Promotions</span><span class="tz-nav">Stock</span><span class="tz-nav">Pre-orders</span><span class="tz-nav">Sales</span><span class="tz-nav">Staff</span><span class="tz-nav">Export</span><span class="tz-nav">Devices</span><span class="tz-nav">Settings</span>
+          </div>
+          <div class="tz-content">
+            <div class="tz-title">Dashboard</div>
+            <div class="tz-filters"><span class="tz-chip">Kopi Corner</span><span class="tz-chip">08 Dec – 08 Dec 2026</span><span class="tz-chip">Compared to previous period</span><span class="tz-chip">12:00AM – 11:59PM</span></div>
+            <div class="tz-metrics">
+              <div class="tz-metric"><span>Bill nett</span><b><small>RM</small>1,284.60</b><em class="tz-up">&#9650; 13.7%</em></div>
+              <div class="tz-metric"><span>Bill count</span><b>38</b><em class="tz-down">&#9660; 4%</em></div>
+              <div class="tz-metric"><span>Item count</span><b>126</b><em class="tz-up">&#9650; 9%</em></div>
+              <div class="tz-metric"><span>Average bill</span><b><small>RM</small>33.80</b><em class="tz-up">&#9650; 18.2%</em></div>
+              <div class="tz-metric"><span>SST</span><b><small>RM</small>72.71</b><em class="t3">No change</em></div>
+              <div class="tz-metric"><span>Discount</span><b><small>RM</small>41.20</b><em class="tz-up">&#9650; 6%</em></div>
+              <div class="tz-metric"><span>Refunds</span><b><small>RM</small>0.00</b><em class="t3">No change</em></div>
+              <div class="tz-metric"><span>Unpaid pre-orders</span><b>2</b><em class="t3">RM 168.60 to collect</em></div>
+            </div>
+            <div class="tz-trend">
+              <div><b>Sales trend</b><small>Revenue (RM) by hour</small></div>
+              <svg viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><g stroke="#1e3352" stroke-width="1"><path d="M0 30H600M0 75H600M0 120H600"/></g><path d="M0 130 L50 118 L100 96 L150 104 L200 70 L250 52 L300 78 L350 60 L400 34 L450 58 L500 84 L550 100 L600 112 V150 H0Z" fill="#00E5FF" fill-opacity=".1"/><path d="M0 130 L50 118 L100 96 L150 104 L200 70 L250 52 L300 78 L350 60 L400 34 L450 58 L500 84 L550 100 L600 112" fill="none" stroke="#00E5FF" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+            </div>
+          </div>
+        </div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="choose" aria-labelledby="choose-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="choose-h">Which plan is right for you</h2>
+          <p class="t-lead">Answer a few short questions. Nothing is saved or sent.</p>
+          <div class="art"><svg viewBox="0 0 320 120" role="img" aria-label="One tablet, your own server, or our server">
+            <g class="art-a"><rect x="14" y="30" width="70" height="50" rx="7"/><path d="M26 45h30M26 55h18" class="soft"/></g>
+            <g class="art-b"><rect x="128" y="26" width="64" height="22" rx="5"/><rect x="128" y="54" width="64" height="22" rx="5"/><circle cx="178" cy="37" r="3" class="fill"/><circle cx="178" cy="65" r="3" class="fill"/></g>
+            <g class="art-c"><path d="M248 74h44a17 17 0 0 0 2-34 24 24 0 0 0-45-5 20 20 0 0 0-1 39z"/></g>
+            <path d="M92 55h28M200 55h34" class="soft dash"/>
+          </svg></div>
+        </div>
+        <div class="helper span-6 start-7" id="helper" role="group" aria-label="Plan helper">
+          <fieldset data-q="use"><legend>Is this for a shop, or for an event or market stall?</legend>
+            <label><input type="radio" name="use" value="shop"><span>A shop or cafe</span></label>
+            <label><input type="radio" name="use" value="event"><span>An event or market stall</span></label>
+          </fieldset>
+          <fieldset data-q="devices" hidden><legend>How many tablets or phones will take orders?</legend>
+            <label><input type="radio" name="devices" value="one"><span>Just one</span></label>
+            <label><input type="radio" name="devices" value="many"><span>Two or more</span></label>
+          </fieldset>
+          <fieldset data-q="extras" hidden><legend>Do you need QR table orders, a kitchen screen, more outlets, a report by email, or sales on your phone?</legend>
+            <label><input type="radio" name="extras" value="no"><span>No</span></label>
+            <label><input type="radio" name="extras" value="yes"><span>Yes, at least one</span></label>
+          </fieldset>
+          <fieldset data-q="tech" hidden><legend>Can you set up your own server by following a guide?</legend>
+            <label><input type="radio" name="tech" value="yes"><span>Yes, I like tech</span></label>
+            <label><input type="radio" name="tech" value="no"><span>No, do it for me</span></label>
+          </fieldset>
+          <div class="helper__result" id="helper-result" role="status" aria-live="polite">
+            <p class="helper__hint" data-hint>Your suggestion appears here.</p>
+            <div data-answer hidden>
+              <p class="helper__plan" data-title></p>
+              <p data-why></p>
+              <p class="helper__note" data-note></p>
+              <div class="btn-row"><a class="btn btn--primary" data-cta href="#plans">See the plans</a><button type="button" class="btn btn--secondary" data-again>Start again</button></div>
+            </div>
+          </div>
+          <noscript><p>Compare the plans below to choose.</p></noscript>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="plans" aria-labelledby="plans-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="plans-h">Three plans to choose from</h2></div>
+      <div class="plans">
+        <article class="card plan" data-plan="solo">
+          <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="6" width="28" height="36" rx="4"/><path d="M20 36h8"/></svg><!--if solo--><!--else--><span class="badge">Coming soon</span><!--end--></div>
+          <h3>Solo</h3>
+          <p class="price"><b>Free</b></p>
+          <p class="plan__suits">One counter, one device: a stall, a kiosk, a small cafe.</p>
+          <dl>
+            <div><dt>You need</dt><dd>One Android tablet or phone (Android 7 or newer)<!--if computer-->, or a computer<!--else-->. A computer version is coming soon<!--end-->. Internet only for Google Drive backup.</dd></div>
+            <div><dt>Your data</dt><dd>On your device, backed up to your own Google Drive.</dd></div>
+            <div><dt>Not included</dt><dd>QR table ordering, a separate kitchen screen, several outlets, the daily report email.</dd></div>
+          </dl>
+          <!--if solo--><a class="btn btn--secondary" href="{{apk}}">Download the app</a><!--else--><button class="btn btn--secondary" type="button" disabled>Download coming soon</button><!--end-->
+        </article>
+        <article class="card plan" data-plan="self">
+          <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="8" width="32" height="13" rx="3"/><rect x="8" y="27" width="32" height="13" rx="3"/><path d="M14 14.5h2M14 33.5h2"/></svg></div>
+          <h3>Self-hosted</h3>
+          <p class="price"><b>Free</b></p>
+          <p class="plan__suits">Someone comfortable with tech who wants several tablets at no cost.</p>
+          <dl>
+            <div><dt>You need</dt><dd>A free Supabase account, a free web host such as Cloudflare Pages, a computer for setup, and about an hour with the guide.</dd></div>
+            <div><dt>Your data</dt><dd>On your own server.</dd></div>
+            <div><dt>Not included</dt><dd>Nothing is left out. Hosting, backups and updates are your job.</dd></div>
+          </dl>
+          <a class="btn btn--secondary" href="{{github}}/blob/master/docs/self-host.md">Read the setup guide</a>
+        </article>
+        <article class="card plan is-featured" data-plan="hosted">
+          <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 37h23a9 9 0 0 0 1-18 13 13 0 0 0-24-3 11 11 0 0 0 0 21z"/></svg></div>
+          <h3>Hosted by us</h3>
+          <p class="price"><b>RM348</b><span>/year and up</span></p>
+          <p class="plan__suits">Several tablets, the back office on your phone, no technical work.</p>
+          <dl>
+            <div><dt>You need</dt><dd>An Android tablet, and internet to sync. The counter keeps selling offline and catches up later.</dd></div>
+            <div><dt>Your data</dt><dd>On our server in Singapore.</dd></div>
+            <div><dt>Starter, RM348 a year</dt><dd>1 outlet and 2 devices. The counter, back office, stock, members and daily report email.</dd></div>
+            <div><dt>Pro, RM708 a year</dt><dd>3 outlets and 6 devices, QR table ordering, the kitchen display screen and priority email help.</dd></div>
+            <div><dt>How you pay</dt><dd>A card renews by itself each year until you cancel. FPX bank transfer does not: we email you a payment link before the year ends. 14-day free trial, no card.</dd></div>
+          </dl>
+          <a class="btn btn--primary" href="#signup">Start free trial<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="books" aria-labelledby="books-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="books-h">Bookkeeping, if you want it</h2>
+        <p>Your sales, stock and cash written into accounts, with supplier bills and their photos, invoices to customers, bank matching, money reports and an export for your accountant. It is free on Solo and self-hosted. On hosted plans it is an add-on to Starter or Pro, with a 14-day free trial.</p>
+      </div>
+      <div class="plans plans--two">
+        <article class="card plan" data-plan="books">
+          <h3>Bookkeeping</h3>
+          <p class="price"><b>RM228</b><span>/year</span></p>
+          <p>1,000 photos of supplier bills a year.</p>
+        </article>
+        <article class="card plan" data-plan="books-plus">
+          <h3>Bookkeeping Plus</h3>
+          <p class="price"><b>RM468</b><span>/year</span></p>
+          <p>5,000 photos of supplier bills a year.</p>
+        </article>
+      </div>
+      <p>If the add-on ends, your books stay readable and you can still export them. Subscribe again and the gap is filled in.</p>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="event" aria-labelledby="event-h">
+    <div class="wrap">
+      <div class="grid grid--top bo-head">
+        <div class="span-6 stack-4">
+          <!--if event--><!--else--><span class="badge">Coming soon</span><!--end-->
+          <h2 id="event-h">TenzPOS Event, for short events</h2>
+          <p class="t-lead">For a 2-day to 1-week market, bazaar, fair or pop-up.<!--if event--><!--else--> Event mode is in the app; the Event plans are not on sale yet.<!--end--></p>
+          <button type="button" class="replay" data-replay="event-demo" hidden>Play the planned checkout</button>
+        </div>
+        <div class="span-6 start-7">
+          <div class="tz-frame screen tz-demo event-demo" id="event-demo" data-demo="3" role="img" aria-label="A sketch of the planned Event checkout: items added, the seller's own DuitNow QR shown to the customer, then marked paid">
+            <div class="tz-box"><div class="tz-ui tz-mini tz-split tz-ghost">
+              <div class="tz-card"><b>Order</b>
+                <div class="tz-kv"><span data-at="1">2 x Nasi lemak</span><b data-at="1">10.00</b><span data-at="1">1 x Iced lemon tea</span><b data-at="1">3.00</b></div>
+                <div class="tz-kv tz-total"><span>Total</span><b><i data-on="0">RM 0.00</i><i data-on="1">RM 13.00</i><i data-on="2">RM 13.00</i><i data-on="3">RM 13.00</i></b></div>
+              </div>
+              <div class="tz-card tz-c"><b data-at="2">Your DuitNow QR</b><div class="tz-qr" data-at="2"><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i></div><span class="tz-btn tz-btn--lime" data-at="3">Paid</span></div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+        <div class="plans">
+          <article class="card plan" data-plan="event-device">
+            <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="6" width="28" height="36" rx="4"/><path d="M20 36h8"/></svg></div>
+            <h3>One device</h3>
+            <p class="price"><b>Free</b></p>
+            <p>One tablet or phone at your booth. Your data stays on it, with Google Drive backup.</p>
+          </article>
+          <article class="card plan" data-plan="event-hosted">
+            <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 37h23a9 9 0 0 0 1-18 13 13 0 0 0-24-3 11 11 0 0 0 0 21z"/></svg></div>
+            <h3>Hosted by us</h3>
+            <p class="price"><b>RM20</b><span>for 30 days</span></p>
+            <p>Paid once and never renews, so it fits a one-week event. Buying again adds 30 days. Up to 2 devices, and live sales on your phone. Afterwards you can still read and export.</p>
+          </article>
+          <article class="card plan" data-plan="event-self">
+            <div class="plan__top"><svg class="ill ill--sm" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="8" width="32" height="13" rx="3"/><rect x="8" y="27" width="32" height="13" rx="3"/><path d="M14 14.5h2M14 33.5h2"/></svg></div>
+            <h3>Self-hosted</h3>
+            <p class="price"><b>Free</b></p>
+            <p>The same as hosted, on your own server. You look after it.</p>
+          </article>
+        </div>
+    </div>
+  </section>
+
+  <section class="section" id="event-kit" aria-labelledby="event-kit-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="event-kit-h">What an event booth needs</h2><p>A phone or tablet, a power bank, and a small Bluetooth printer if you want paper receipts.</p></div>
+      <div class="art art--wide" role="img" aria-label="A phone, a small receipt printer and a power bank"><svg viewBox="0 0 640 130" >
+        <rect x="90" y="12" width="62" height="106" rx="11"/><path d="M110 108h22" class="soft"/>
+        <path d="M282 56V26h72v30"/><rect x="260" y="56" width="116" height="54" rx="11"/><path d="M286 88h64v34h-64z" class="soft"/><circle cx="358" cy="72" r="4" class="fill"/>
+        <rect x="486" y="46" width="94" height="56" rx="12"/><path d="M528 56l-12 20h14l-8 16" class="accent"/>
+      </svg></div>
+      <div class="grid grid--top">
+        <article class="card span-6">
+          <h3>What Event is planned to include</h3>
+          <ul class="plan-list">
+            <li>A quick menu with big buttons</li>
+            <li>Cash with change, or your own DuitNow or e-wallet QR on screen</li>
+            <li>Stock by count: &ldquo;I brought 200&rdquo;</li>
+            <li>A cash count to open and close each day</li>
+            <li>A summary at the end of the event, plus a spreadsheet</li>
+          </ul>
+        </article>
+        <article class="card span-6">
+          <h3>What it leaves out</h3>
+          <ul class="plan-list">
+            <li>Members, points and vouchers</li>
+            <li>Tables, kitchen screen and QR table ordering</li>
+            <li>Suppliers, recipes, purchasing and stock-takes</li>
+            <li>Reservations, several outlets and e-invoice export</li>
+          </ul>
+          <p>Open a shop later and switch the full features on. Your data stays.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="need" aria-labelledby="need-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="need-h">Devices you need to start</h2><p><!--if solo-->Already have a tablet? You can start with RM0.<!--else-->Already have a tablet? You can start with RM0: self-host, or try the hosted plan free for 14 days.<!--end--></p></div>
+      <div class="grid needs">
+        <article class="card span-3">
+          <div class="art art--card" role="img" aria-label="A tablet and a phone"><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="6" y="8" width="62" height="56" rx="6"/><path d="M14 20h28M14 30h20M14 40h24" class="soft"/><rect x="48" y="38" width="12" height="18" rx="2" class="fill"/><rect x="74" y="24" width="18" height="40" rx="4"/></svg></div>
+          <h3>A device</h3>
+          <p>An Android tablet, Android 7 or newer. A phone runs it too, but the selling screen is made for a tablet&rsquo;s width.<!--if computer--> A computer works too.<!--else--> A computer version is coming soon.<!--end--></p>
+          <p>Events: a phone or tablet, and a power bank.</p>
+        </article>
+        <article class="card span-3" id="printers">
+          <div class="art art--card" role="img" aria-label="A small receipt printer"><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M30 26V6h36v20"/><rect x="14" y="26" width="68" height="34" rx="7"/><path d="M28 46h40v20H28z" class="soft"/><circle cx="70" cy="37" r="2.5" class="fill"/></svg></div>
+          <h3>A receipt printer, if you want one</h3>
+          <p>Most 58 or 80 mm ESC/POS printers, on Bluetooth or Wi-Fi.<!--if usb--> USB too.<!--else--> USB is coming.<!--end--><!--if languages--> Chinese, Tamil and other scripts print too.<!--else--> Receipts in other languages are coming.<!--end--></p>
+          <p>Guided setup with a test page. Known to work: CODENEX LP8801TM.</p>
+        </article>
+        <article class="card span-3">
+          <div class="art art--card" role="img" aria-label="A cash drawer"><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M20 14h56l8 24H12z"/><rect x="8" y="38" width="80" height="24" rx="4"/><path d="M40 50h16" class="soft"/></svg></div>
+          <h3>Extras</h3>
+          <p>A cash drawer that plugs into the printer opens when you take cash.</p>
+        </article>
+        <article class="card span-3">
+          <div class="art art--card" role="img" aria-label="A Wi-Fi signal"><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M16 30c18-17 46-17 64 0M28 43c11-10 29-10 40 0"/><circle cx="48" cy="56" r="5" class="fill"/></svg></div>
+          <h3>Internet</h3>
+          <p>Solo: only for backup. Hosted and self-hosted: to sync, though the counter sells without it.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="tax" aria-labelledby="tax-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-6 stack-5">
+          <h2 id="tax-h">SST works today. E-invoice does not yet.</h2>
+          <div class="note"><h3>SST is supported</h3><p>Set your own SST rate and it shows on your receipts. Check the rate with your accountant.</p></div>
+          <div class="note note--warn"><h3>E-invoice (MyInvois) is not ready</h3><p>{{einvoice}}</p></div>
+        </div>
+        <div class="span-6 start-7 tz-frame screen tz-receipt-frame" role="img" aria-label="A sample receipt from Kopi Corner showing the SST line and the total">
+          <div class="tz-box"><div class="tz-ui tz-receipt">
+<pre class="tz-paper"><strong>          Kopi Corner</strong>
+--------------------------------
+2x Butter croissant         9.00
+1x Pandan loaf             12.80
+1x Kaya toast set           6.90
+1x Teh tarik                3.20
+--------------------------------
+Subtotal                   31.90
+<strong>SST 6%                      1.91</strong>
+Rounding                   -0.01
+<strong>TOTAL                   RM 33.80</strong></pre>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="faq-h">Questions shop owners ask</h2>
+          <div class="tz-frame tz-sync-frame" role="img" aria-label="The counter's sync screen while offline: three sales saved on the tablet, waiting to upload"><div class="tz-box"><div class="tz-ui tz-sync">
+            <div class="tz-sync-h"><span>Sync</span><span class="tz-pill tz-pill--warn">Offline, 3 sales saved</span></div>
+            <div class="tz-lines">
+              <div class="tz-line"><span class="tz-q">1</span><b>Receipt 000409</b><span class="t3">Waiting to upload</span><span class="tz-p">RM 12.60</span></div>
+              <div class="tz-line"><span class="tz-q">2</span><b>Receipt 000410</b><span class="t3">Waiting to upload</span><span class="tz-p">RM 8.40</span></div>
+              <div class="tz-line"><span class="tz-q">3</span><b>Receipt 000411</b><span class="t3">Waiting to upload</span><span class="tz-p">RM 33.80</span></div>
+            </div>
+            <div class="tz-btn tz-btn--lime">Sync now</div>
+          </div></div></div>
+        </div>
+        <div class="span-6 start-7">
+      <div class="qa">
+        <div><h3>Is it really free?</h3><p><!--if solo-->Solo and self-hosting cost nothing.<!--else-->Self-hosting costs nothing. Solo, also free, is coming soon.<!--end--> If you outgrow your host&rsquo;s free plan, you pay that host. Hosted by us is RM348 a year for Starter or RM708 for Pro.</p></div>
+        <div><h3>What is open source?</h3><p>All of TenzPOS, under the AGPL-3.0 licence. You may run it and change it. If you offer a changed copy to others online, you share your changes.</p></div>
+        <div><h3>What happens if I stop paying?</h3><p>After 7 days&rsquo; grace the back office becomes read-only. Your counter keeps selling and holds new sales until you pay again. QR ordering and the report email stop. Records are kept, and you can still export them.</p></div>
+        <div><h3>Can I move from Solo to Hosted later?</h3><p>Yes. A one-step move in the app copies your data into a new, empty shop on the server.</p></div>
+        <div><h3>Does it work without internet?</h3><p>Yes. The counter saves each sale on the device and uploads it when the internet returns. The back office needs a connection to show new sales.</p></div>
+        <div><h3>Can I use SST and e-invoice?</h3><p>SST, yes. E-invoice, not yet. Do not choose TenzPOS if you must issue e-invoices now.</p></div>
+      </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing" id="signup" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Start your free 14-day trial</h2>
+        <p>Hosted by us, no card needed. Then from RM348 a year.</p>
+      </div>
+      <form class="signup" id="signup-form" novalidate>
+        <div class="field">
+          <label for="shop">Shop name</label>
+          <input id="shop" name="shop" type="text" autocomplete="organization" maxlength="80" required aria-required="true" aria-describedby="shop-err" aria-errormessage="shop-err">
+          <p class="field__error" id="shop-err" role="alert" hidden></p>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required aria-required="true" aria-describedby="email-err" aria-errormessage="email-err">
+          <p class="field__error" id="email-err" role="alert" hidden></p>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required aria-required="true" aria-describedby="password-err" aria-errormessage="password-err">
+          <p class="field__error" id="password-err" role="alert" hidden></p>
+        </div>
+<!--hosted-only-->
+        <div class="field signup-terms">
+          <label class="signup-terms__label" for="terms"><input id="terms" name="terms" type="checkbox" required aria-required="true" aria-describedby="terms-err" aria-errormessage="terms-err"><span>I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+          <p class="field__error" id="terms-err" role="alert" hidden></p>
+        </div>
+<!--/hosted-only-->
+        <div class="field field--action"><span class="field__spacer" aria-hidden="true">&nbsp;</span><button class="btn btn--primary" type="submit" id="signup-btn">Start free trial<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></div>
+        <p class="signup-note" id="form-msg" role="status" aria-live="polite" tabindex="-1"></p>
+      </form>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top" aria-label="TenzPOS home"><img src="./tenzpos-logo-dark.svg" alt="TenzPOS" width="124" height="30" loading="lazy"></a>
+          <p class="footer__lede">Point of sale for small shops in Malaysia. Open source.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#plans">Plans</a></li><li><a href="#event">Events</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#need">Devices</a></li><li><a href="#faq">FAQ</a></li><li><a href="/help.html">Help centre</a></li><li><a href="/backoffice.html">Sign in</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Source</h3><ul><li><a href="{{github}}">GitHub</a></li><li><a href="{{github}}/blob/master/LICENSE">AGPL-3.0 licence</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 TenzPOS. Prices are in Malaysian ringgit (RM).</span>
+        <span class="footer__links"><a href="/terms.html">Terms of Service</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/privacy-ms.html" hreflang="ms" lang="ms">Notis Privasi</a></span>
+        <p class="footer__note">No accountant or tax agent has checked the bookkeeping, SST or e-invoice features, and no lawyer has reviewed the legal pages. Check your figures before you rely on them.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/site/assets/loader.js"></script>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

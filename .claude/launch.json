@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "counter", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"], "port": 5173 },
+    { "name": "backoffice-demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "backoffice:demo"], "port": 5174 },
+    { "name": "local-sync", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "npm run build && npx vite preview --host --port 4173 --strictPort"], "port": 4173 }
+  ]
+}

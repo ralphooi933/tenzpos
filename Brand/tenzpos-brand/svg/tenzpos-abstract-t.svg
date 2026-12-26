@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">TenzPOS abstract T symbol</title>
+  <desc id="desc">A geometric T built from a lime top bar, cyan shoulder, and purple terminal accent.</desc>
+  <path fill="#A8FF00" d="M14 16h100l-18 18H77v66H51V34H32z"/>
+  <path fill="#00E5FF" d="M14 16h46L42 34H32z"/>
+  <path fill="#8B5CF6" d="M77 34h19L78 50H77z"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 150" role="img" aria-labelledby="title desc">
+  <title id="title">TenzPOS light-background logo</title>
+  <desc id="desc">TenzPOS logo for light backgrounds.</desc>
+  <g transform="translate(12 15)">
+    <path fill="#0B1A2F" d="M14 16h100L96 34H77v66H51V34H32z"/>
+    <path fill="#00E5FF" d="M14 16h46L42 34H32z"/>
+    <path fill="#8B5CF6" d="M77 34h19L78 50H77z"/>
+  </g>
+  <text x="150" y="97" fill="#0B1A2F" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="70" font-weight="800" letter-spacing="-3">TenzPOS</text>
+</svg>

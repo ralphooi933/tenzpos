@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- App-icon glyph (256 unit space) scaled by 0.3 and centred in the 66dp adaptive safe zone. -->
+    <group
+        android:scaleX="0.3"
+        android:scaleY="0.3"
+        android:translateX="15.6"
+        android:translateY="17.55">
+        <path
+            android:fillColor="#A8FF00"
+            android:pathData="M47,54h162l-29,29h-31v106H107V83H76z" />
+        <path
+            android:fillColor="#00E5FF"
+            android:pathData="M47,54h75L92,83H76z" />
+        <path
+            android:fillColor="#8B5CF6"
+            android:pathData="M149,83h31l-29,26h-2z" />
+    </group>
+</vector>

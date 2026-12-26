@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">TenzPOS app icon</title>
+  <desc id="desc">Rounded square app icon with the abstract T symbol.</desc>
+  <rect width="256" height="256" rx="56" fill="#0B1A2F"/>
+  <path fill="#A8FF00" d="M47 54h162l-29 29h-31v106H107V83H76z"/>
+  <path fill="#00E5FF" d="M47 54h75L92 83H76z"/>
+  <path fill="#8B5CF6" d="M149 83h31l-29 26h-2z"/>
+</svg>

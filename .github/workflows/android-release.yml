@@ -1,0 +1,119 @@
+# Builds the signed release APK (to install directly) and AAB (for Google Play).
+# Runs ONLY when started by hand. The signing key comes only from repository secrets (see docs/android-build.md).
+# There is no debug-key or throwaway-key fallback: a missing secret stops the run.
+# Every action is pinned to a full commit SHA; the version is in the comment after it.
+name: Android release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+
+jobs:
+  build:
+    name: Build signed APK and AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The signing key is used only after someone approves the run: add required reviewers to this environment and keep the
+    # ANDROID_* secrets in it (docs/android-build.md).
+    environment: android-release
+    steps:
+      - name: Check signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          MISSING=""
+          [ -n "$KEYSTORE_B64" ] || MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || MISSING="$MISSING ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || MISSING="$MISSING ANDROID_KEY_PASSWORD"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing repository secrets:$MISSING. Add them (see docs/android-build.md)."
+            exit 1
+          fi
+
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          # No cache: what another run saved must not end up in a signed build.
+          package-manager-cache: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        env:
+          # Optional: turns on Google Drive backup in the app (docs/google-drive-setup.md). Not a secret.
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: npm run build
+
+      - name: Sync web app into Android project
+        run: npx cap sync android
+
+      - name: Apply Android project settings and version code
+        env:
+          ANDROID_RELEASE_RUN: ${{ github.run_number }}
+        run: node scripts/android-configure.ts
+
+      - name: Build signed APK and AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TENZPOS_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TENZPOS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TENZPOS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export TENZPOS_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$TENZPOS_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$TENZPOS_KEYSTORE_FILE"
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Check the APK signature and collect the files
+        id: collect
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK" > certs.txt
+          cat certs.txt
+          if grep -q "CN=Android Debug" certs.txt; then
+            echo "::error::The keystore in ANDROID_KEYSTORE_BASE64 is a debug key. Make a release key (docs/android-build.md)."
+            exit 1
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | grep -oE '[0-9]+')
+          NAME="tenzpos-$VERSION-$CODE"
+          mkdir -p out
+          cp "$APK" "out/$NAME.apk"
+          cp "$AAB" "out/$NAME.aab"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION, version code $CODE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.collect.outputs.name }}-release
+          path: out/
+          retention-days: 90
+          if-no-files-found: error

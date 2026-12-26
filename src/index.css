@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* TenzPOS tokens (calm navy). Lime is the one main action, cyan is data/sync/focus, purple is pre-orders. */
+@theme {
+  --color-canvas: #0b1a2f;
+  --color-sunk: #081425;
+  --color-surface: #10223a;
+  --color-raised: #16304f;
+  --color-line: #1e3352;
+  --color-line-soft: #172a45;
+  --color-ink: #eef3fa;
+  --color-ink-2: #b4c3d8;
+  --color-ink-3: #8a9dba;
+  --color-primary: #a8ff00;
+  --color-primary-hover: #b6ff2e;
+  --color-primary-press: #93e000;
+  --color-on-primary: #0b1a2f;
+  --color-live: #00e5ff;
+  --color-preorder: #8b5cf6;
+  --color-preorder-ink: #c9b8ff;
+  --color-warn: #ffb547;
+  --color-danger: #ff7a7a;
+  --color-danger-strong: #e5484d;
+  --color-success: #5be3a1;
+  --font-sans: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    accent-color: #00e5ff;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-live);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
+}
+
+/* Printing a purchase order: only the printable view is shown, on the page's own white. */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}
+
+/* The back office opened on the tablet itself (Solo mode): finger-sized controls. */
+.solo-office :is(button, select, input:not([type='checkbox'], [type='radio']), nav a) {
+  min-height: 44px;
+}

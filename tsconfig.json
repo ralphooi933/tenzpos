@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "site", "tests", "vite.config.ts", "vitest.config.ts", "supabase/functions/_shared"],
+  "exclude": [
+    // The Edge Function entry uses the Deno global and npm: specifiers, which tsc under Node cannot
+    // resolve. It stays so thin that every branch is a call into a module that is checked here.
+    "supabase/functions/daily-report/index.ts",
+    // Billing entries and their Deno wiring (Deno global) for the same reason.
+    "supabase/functions/billing-*/index.ts",
+    "supabase/functions/_shared/billing/wire.ts"
+  ]
+}
