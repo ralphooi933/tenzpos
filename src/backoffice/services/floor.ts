@@ -26,6 +26,7 @@ export interface DiningTable {
 const REASONS: Record<string, string> = {
   'bad name': 'Enter a shorter name (areas up to 40 characters, tables up to 20)',
   'that name is already used': 'Another table at this outlet already has that name',
+  'that area name is already used': 'Another area at this outlet already has that name',
   'the table has an open order': 'This table has an open order. Take payment or move it first.',
   'a table there has an open order': 'A table in this area has an open order. Take payment or move it first.',
   'unknown area': 'Unknown area',

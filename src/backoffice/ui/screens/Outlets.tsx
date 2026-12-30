@@ -42,6 +42,8 @@ export function Outlets() {
       setDraft(null);
       await reload();
     } catch (err) {
+      // (It may have been saved and only the answer lost: show it.)
+      await reload().catch(() => undefined);
       setFormError(messageOf(err));
     } finally {
       setBusy(false);

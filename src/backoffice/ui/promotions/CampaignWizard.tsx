@@ -4,6 +4,7 @@ import { fromCampaign, fromCondition, hasErrors, newCampaignForm, newCondition, 
 import { loadCatalog, type CatalogData } from '../../services/catalog';
 import { saveCampaign, type CampaignWithConditions } from '../../services/promotions';
 import { useBoDeps } from '../BoDepsContext';
+import { useFormId } from '../useFormId';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button, errorBoxClass } from '../../../ui';
 import { TypePicker } from './ConditionCard';
@@ -32,6 +33,8 @@ export function CampaignWizard({
   onClose(message?: string): void;
 }) {
   const deps = useBoDeps();
+  // A new campaign has its id from the start: saving again after a lost answer changes that one instead of adding another.
+  const [newId] = useFormId();
   const [init] = useState(() => {
     const form = existing ? fromCampaign(existing.campaign) : newCampaignForm(todayMyt(deps));
     const conds = existing ? existing.conditions.map(fromCondition) : [];
@@ -122,7 +125,7 @@ export function CampaignWizard({
       const usable = isDraft ? conds.filter((c) => !hasErrors(validateConditionForm(c))) : conds;
       const saved = await saveCampaign(
         deps,
-        toCampaignInput(form, existing?.campaign ?? null, { isDraft, promotionImage: null, active }),
+        { ...toCampaignInput(form, existing?.campaign ?? null, { isDraft, promotionImage: null, active }), ...(existing ? {} : { id: newId }) },
         usable.map(toConditionInput),
         existing ?? undefined,
       );

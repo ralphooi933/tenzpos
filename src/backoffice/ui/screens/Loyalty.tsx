@@ -132,7 +132,13 @@ export function Loyalty() {
           void run(async () => {
             const sen = spend.trim() === '' ? 0 : parseRM(spend);
             if (sen === null) throw new Error('Enter the spend as RM');
-            await saveTier(deps, { name, minSpendSen: sen, multiplierBp: Math.round(Number(mult) * 10000) });
+            try {
+              await saveTier(deps, { name, minSpendSen: sen, multiplierBp: Math.round(Number(mult) * 10000) });
+            } catch (e) {
+              // (It may have been saved and only the answer lost: show it.)
+              await listTiers(deps).then(setTiers, () => undefined);
+              throw e;
+            }
             setName('');
             setSpend('');
             setMult('1');

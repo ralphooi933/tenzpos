@@ -7,8 +7,20 @@ import { ROUTES } from '../../../src/backoffice/ui/routes';
 import { getCampaign, listCampaigns, saveCampaign, type ConditionInput } from '../../../src/backoffice/services/promotions';
 import { loadCatalog, saveCategory, saveItemForm } from '../../../src/backoffice/services/catalog';
 import type { BoDeps } from '../../../src/backoffice/deps';
+import { GatewayError } from '../../../src/backoffice/data/gateway';
 import { sharedServer } from '../../server/harness';
 import { bootOwner, renderBo } from '../helpers';
+
+/** The first save reaches the server, but its answer is lost. */
+const loseFirst = (d: BoDeps, name: string): BoDeps => {
+  let lost = false;
+  const rpc = d.gw.rpc.bind(d.gw);
+  return { ...d, gw: { ...d.gw, rpc: (async (n: string, a?: Record<string, unknown>) => {
+    const r = await rpc(n, a);
+    if (n === name && !lost) { lost = true; throw new GatewayError('network', 'Failed to fetch'); }
+    return r;
+  }) as typeof d.gw.rpc } };
+};
 
 afterEach(cleanup);
 
@@ -52,6 +64,19 @@ describe('Promotion screen', () => {
 
   it('is registered as the Promotion route', () => {
     expect(ROUTES.find((r) => r.path === '/promotions')?.label).toBe('Promotion');
+  });
+
+  it('a new campaign saved again after a lost answer is there once, with what was typed last', async () => {
+    const user = userEvent.setup();
+    renderBo(<Promotions />, loseFirst(deps, 'bo_save_campaign'));
+    await user.click(await screen.findByRole('button', { name: '+ Create Campaign' }));
+    await user.type(await screen.findByLabelText(/^Campaign name/), 'Raya');
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+    await screen.findByRole('alert');
+    await user.type(screen.getByLabelText(/^Campaign name/), ' sale');
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+    expect(await screen.findByText('Raya sale')).toBeInTheDocument();
+    expect((await listCampaigns(deps)).length).toBe(1);
   });
 
   it('shows an empty state', async () => {

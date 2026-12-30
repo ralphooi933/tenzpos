@@ -113,6 +113,18 @@ export function Roles() {
     reload().catch((e: unknown) => setError(reasonOf(e)));
   }, [reload]);
 
+  async function save(d: Draft) {
+    try {
+      await saveRole(deps, d);
+    } catch (e) {
+      // (It may have been saved and only the answer lost: show it.)
+      await reload().catch(() => undefined);
+      throw e;
+    }
+    setEditing(null);
+    await reload();
+  }
+
   async function remove(r: RoleRow) {
     setError(null);
     try {
@@ -135,7 +147,7 @@ export function Roles() {
           New role
         </Button>
       </div>
-      {editing && !editing.id ? <RoleForm draft={editing} onCancel={() => setEditing(null)} onSave={async (d) => { await saveRole(deps, d); setEditing(null); await reload(); }} /> : null}
+      {editing && !editing.id ? <RoleForm draft={editing} onCancel={() => setEditing(null)} onSave={save} /> : null}
       {error ? (
         <p role="alert" className={`mt-2 ${errorBoxClass}`}>
           {error}
@@ -176,11 +188,7 @@ export function Roles() {
                   key={r.id}
                   draft={editing}
                   onCancel={() => setEditing(null)}
-                  onSave={async (d) => {
-                    await saveRole(deps, d);
-                    setEditing(null);
-                    await reload();
-                  }}
+                  onSave={save}
                 />
               ) : null}
             </li>

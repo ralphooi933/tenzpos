@@ -186,8 +186,8 @@ export function Staff() {
         <AddForm
           manager={manager}
           onAdd={async (a) => {
-            await addStaff(deps, a);
-            await reload();
+            // (Also after a failure: it may have been saved and only the answer lost.)
+            await addStaff(deps, a).finally(() => reload().catch((e: unknown) => setError(reasonOf(e))));
           }}
         />
       </fieldset>
