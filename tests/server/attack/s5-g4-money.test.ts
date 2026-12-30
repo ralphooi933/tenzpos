@@ -33,8 +33,8 @@ const ctxOf = (c: Cfg): PricingContext => ({
   nonSstItemIds: c.taxed1 ? [] : ['i1'],
 });
 
-describe('g4 money', () => {
-  it('g4-01 by hand: 2 x 4.50 + 8.00 with oat milk 1.50, service 10%, SST 6% on the charge too', async () => {
+describe('money', () => {
+  it('by hand: 2 x 4.50 + 8.00 with oat milk 1.50, service 10%, SST 6% on the charge too', async () => {
     await apply({ sst: true, sstBp: 600, scBp: 1000, sstOnSc: true, p1: 450, p2: 800, addon: 150, taxed1: true });
     const r = await place(w, body(w, {}, [{ variant_id: 'v1', qty: 2 }, { variant_id: 'v2', qty: 1, addons: ['ad1'] }]));
     // lines 900 + 950 = 1850; charge 185; SST 54 + 57 + 11 (11.1) = 122; total 2157
@@ -45,7 +45,7 @@ describe('g4 money', () => {
     expect([p.totalBeforeRoundingSen, p.totalSen, p.roundingAdjustmentSen]).toEqual([2157, 2155, -2]);
   });
 
-  it('g4-02 QR totals equal the tablet\'s for the same lines, before and after accepting (120 random carts)', async () => {
+  it('QR totals equal the tablet\'s for the same lines, before and after accepting (120 random carts)', async () => {
     const r = rng(11);
     const bad: string[] = [];
     for (let i = 0; i < 120; i++) {
@@ -71,7 +71,7 @@ describe('g4 money', () => {
     expect(bad.slice(0, 5)).toEqual([]);
   });
 
-  it('g4-03 40 random sales refunded unit by unit: charge, SST and cash add back exactly, unflagged', async () => {
+  it('40 random sales refunded unit by unit: charge, SST and cash add back exactly, unflagged', async () => {
     const r = rng(5);
     const problems: string[] = [];
     for (let i = 0; i < 40; i++) {
@@ -111,7 +111,7 @@ describe('g4 money', () => {
         const done = (id: string) => prior.reduce((s, x) => s + x.lines.filter((l: any) => l.saleLineId === id).reduce((a2: number, l: any) => a2 + l.qty, 0), 0);
         const lines = [...picks].map(([id, qty]) => ({ saleLineId: id, qty, ...refundLineAmount(saleLines.find((l) => l.id === id)! as any, done(id), qty) }));
         const charge = refundChargeFor(sale, saleLines as any, prior, lines);
-        const tot = refundTotalsFor(sale, prior, [...lines, { netSen: charge.chargeSen, sstSen: charge.sstSen }], 'cash', units.length === 0, { method: true, sale: true });
+        const tot = refundTotalsFor(sale, prior, [...lines, { netSen: charge.chargeSen, sstSen: charge.sstSen }], 'cash', units.length === 0, true);
         const rid = `r${i}-${k++}`;
         const ra = refundAction(rid, sid, lines.map((l) => [l.saleLineId, l.qty] as [string, number]), {});
         // Rebuild with the real amounts, then approve again.
@@ -124,7 +124,7 @@ describe('g4 money', () => {
           variant_id: p.lines[Number(l.saleLineId.split('-l')[1])]!.variantId, unit_cost_sen: 1 }));
         const got = await errorOf(dev(w, 'sync_push_refund', approve(ra, 'refund', 'own1')));
         if (!got.startsWith('ANSWERED')) { problems.push(`sale ${i} refund ${k}: ${got} total ${tot.totalSen}`); break; }
-        prior.push({ totalSen: tot.totalSen, lines });
+        prior.push({ totalSen: tot.totalSen, totalBeforeRoundingSen: tot.totalBeforeRoundingSen, lines });
       }
       const s = (await rows(w, `select coalesce(sum(total_sen),0)::int t, coalesce(sum(service_charge_sen),0)::int c, coalesce(sum(service_charge_sst_sen),0)::int s from refunds where sale_id = $1`, [sid]))[0];
       if (s.t !== p.totalSen || s.c !== sc || s.s !== scs) problems.push(`sale ${i} ${JSON.stringify(c)} back ${JSON.stringify(s)} of ${p.totalSen}/${sc}/${scs}`);
@@ -136,7 +136,7 @@ describe('g4 money', () => {
     console.log('SUMMARY after refunding everything', JSON.stringify(sum).slice(0, 600));
   });
 
-  it('g4-04 a refund claiming more service charge than the sale took is refused', async () => {
+  it('a refund claiming more service charge than the sale took is refused', async () => {
     const a = saleAction('s1', { sst_sen: 0, service_charge_sen: 90, total_before_rounding_sen: 990, total_sen: 990, change_sen: 10 });
     await dev(w, 'sync_push_sale', a);
     const ra = refundAction('r1', 's1', [['s1-l0', 1]]);
@@ -146,7 +146,7 @@ describe('g4 money', () => {
     expect(await errorOf(dev(w, 'sync_push_refund', approve(ra, 'refund', 'own1')))).toMatch(/over-refund/);
   });
 
-  it('g4-05 how far a bill split line by line can drift from the whole bill', async () => {
+  it('how far a bill split line by line can drift from the whole bill', async () => {
     const r = rng(9);
     let worst = 0;
     for (let i = 0; i < 2000; i++) {

@@ -1,4 +1,4 @@
-// Fixes from the second attack on the merged work that its own tests do not cover.
+// Cases in the merged Solo work that its own tests do not cover.
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoot } from 'react-dom/client';

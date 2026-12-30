@@ -12,7 +12,7 @@ import {
   type DateRange, type PresetId, type TimeWindow,
 } from '../../services/dashboardPeriod';
 import { Button, errorBoxClass } from '../../../ui';
-import { loadSettings } from '../../services/settings';
+import { loadShopHeader } from '../../services/settings';
 import { useBoDeps } from '../BoDepsContext';
 import { useShop } from '../ShopContext';
 import { downloadBlob, type Download } from '../download';
@@ -74,8 +74,8 @@ export function Dashboard({ download = downloadBlob }: { download?: Download } =
 
   useEffect(() => {
     let live = true;
-    loadSettings(deps)
-      .then((s) => live && s.business.businessName.trim() !== "" && setShopName(s.business.businessName.trim()))
+    loadShopHeader(deps)
+      .then((h) => live && String(h.business_name ?? '').trim() !== "" && setShopName(String(h.business_name).trim()))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -214,7 +214,7 @@ export function Dashboard({ download = downloadBlob }: { download?: Download } =
 
           {shop.role === 'manager' || !has('members') ? null : <MembersCard />}
 
-          {has('devices') && <TabletsPanel devices={data.devices} now={now} />}
+          {has('devices') && data.devices && <TabletsPanel devices={data.devices} now={now} />}
         </div>
       ) : metricsError === null && error === null ? (
         <p className="mt-4 text-sm text-ink-3" role="status">

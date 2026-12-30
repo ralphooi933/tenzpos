@@ -175,32 +175,44 @@ async function workbookOf(sheets: Sheet[], c: ExportContext): Promise<Uint8Array
   return new Uint8Array(buf as ArrayBuffer);
 }
 
+// The PDF's built-in font has Western European letters only (Windows-1252). No Chinese font ships with the app,
+// so other letters are shown as (?) with a note, never as broken signs.
+const UNPRINTABLE = /[^\t\n\r\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]+/g;
+export const PDF_LETTERS_NOTE = 'Names shown as (?) use letters this PDF cannot print. Download the Excel file to see them.';
+
 async function pdfOf(sheets: Sheet[], c: ExportContext): Promise<Uint8Array> {
   const [{ jsPDF }, at] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const autoTable = at.autoTable ?? at.default;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const every = [c.shopName, ...sheets.flatMap((s) => [s.label, ...s.tables.flatMap((t) => [t.title, ...t.rows.flat().map(String)])])];
+  const lost = every.some((s) => s.search(UNPRINTABLE) >= 0);
+  const print = (s: string) => s.replace(UNPRINTABLE, '(?)');
   sheets.forEach((sheet, idx) => {
     if (idx > 0) doc.addPage();
     let y = 48;
     doc.setFontSize(16);
-    doc.text(c.shopName, 40, y);
+    doc.text(print(c.shopName), 40, y);
     y += 20;
     doc.setFontSize(12);
-    doc.text(sheet.label, 40, y);
+    doc.text(print(sheet.label), 40, y);
     y += 16;
     doc.setFontSize(9);
+    if (lost) {
+      doc.text(PDF_LETTERS_NOTE, 40, y);
+      y += 12;
+    }
     for (const [k, v] of headerLines(sheet.label, c).filter(([k]) => k !== 'Shop' && k !== 'Metric')) {
-      doc.text(`${k}: ${v}`, 40, y);
+      doc.text(print(`${k}: ${v}`), 40, y);
       y += 12;
     }
     y += 6;
     for (const t of sheet.tables) {
       doc.setFontSize(10);
-      doc.text(t.title, 40, y);
+      doc.text(print(t.title), 40, y);
       autoTable(doc, {
         startY: y + 6,
-        head: [t.columns.map((col) => col.header)],
-        body: t.rows.map((r) => r.map((v, i) => cellText(t.columns[i]!.kind, v))),
+        head: [t.columns.map((col) => print(col.header))],
+        body: t.rows.map((r) => r.map((v, i) => print(cellText(t.columns[i]!.kind, v)))),
         styles: { fontSize: 8 },
         headStyles: { fillColor: [164, 0, 0] },
         columnStyles: Object.fromEntries(t.columns.map((col, i) => [i, { halign: col.kind === 'text' ? 'left' : 'right' }])),

@@ -5,8 +5,7 @@ import { toCamel } from '../../counter/sync/mapping';
 import { GatewayError, selectAll, type Filter, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
 import { loadCatalog } from './catalog';
-import { listPricingRules } from './promotions';
-import { loadSettings } from './settings';
+import { pricingRulesOf } from './promotions';
 import { loadPaymentTypes } from './paymentTypes';
 
 export interface PreorderRow {
@@ -94,9 +93,11 @@ function asRow(r: Row): PreorderRow {
   };
 }
 
-async function callRpc<T>(deps: BoDeps, name: string, p: Record<string, unknown>): Promise<T> {
+const callRpc = <T>(deps: BoDeps, name: string, p: Record<string, unknown>): Promise<T> => callNamed<T>(deps, name, { p });
+
+async function callNamed<T>(deps: BoDeps, name: string, args: Record<string, unknown>): Promise<T> {
   try {
-    return await deps.gw.rpc<T>(name, { p });
+    return await deps.gw.rpc<T>(name, args);
   } catch (e) {
     if (e instanceof GatewayError && e.kind === 'rejected') throw new ValidationError(REASONS[e.reason] ?? e.reason);
     throw e;
@@ -132,11 +133,30 @@ export interface CreatePreorderArgs {
 }
 
 /**
+ * What pricing and recording a pre-order needs, from the server: a manager with only the pre-order permission
+ * cannot read settings, promotions or staff, and a hidden table reads as empty, not as refused.
+ */
+async function preorderSetup(deps: BoDeps) {
+  const r = await callNamed<{
+    sst: { enabled: boolean; rateBp: number } | null;
+    campaigns: Row[];
+    promotions: Row[];
+    owners: Array<{ id: string; name: string }>;
+  }>(deps, 'bo_preorder_pricing', {});
+  return { sst: r.sst ?? { enabled: false, rateBp: 0 }, rules: pricingRulesOf(r.campaigns, r.promotions), owners: r.owners };
+}
+
+/** The active owners a pre-order change can be recorded under. */
+export async function preorderOwners(deps: BoDeps): Promise<Array<{ id: string; name: string }>> {
+  return (await preorderSetup(deps)).owners;
+}
+
+/**
  * The whole sale of a pre-order as the server takes it, priced in the browser with the same
  * rules as the counter: current promotions, SST from settings, no voucher or manual discount.
  */
 export async function pricePreorder(deps: BoDeps, a: Pick<CreatePreorderArgs, 'lines' | 'paymentMethod'>) {
-  const [catalog, rules, settings, payTypes] = await Promise.all([loadCatalog(deps), listPricingRules(deps), loadSettings(deps), loadPaymentTypes(deps)]);
+  const [catalog, { rules, sst }, payTypes] = await Promise.all([loadCatalog(deps), preorderSetup(deps), loadPaymentTypes(deps)]);
   const paymentKind = payTypes.find((t) => t.id === a.paymentMethod)?.kind ?? legacyKindOf(a.paymentMethod);
   const items = new Map(catalog.items.map((i) => [i.id, i]));
   const byId = new Map(catalog.variants.map((v) => [v.id, v]));
@@ -157,7 +177,7 @@ export async function pricePreorder(deps: BoDeps, a: Pick<CreatePreorderArgs, 'l
     campaigns: rules.campaigns,
     vouchers: [],
     now: deps.now(),
-    sst: { enabled: settings.business.sst.enabled, rateBp: settings.business.sst.rateBp },
+    sst,
     nonSstItemIds: catalog.items.filter((i) => i.sstApplicable === false).map((i) => i.id),
     itemLimits: Object.fromEntries(
       catalog.items
@@ -197,7 +217,8 @@ function checkFields(a: { customerName: string; pickupAt: string; lines: Array<{
   }
 }
 
-export async function createPreorder(deps: BoDeps, a: CreatePreorderArgs): Promise<{ preorderId: string; receiptNo: string }> {
+/** `savedAt` is set when an earlier send of this form had already saved it: nothing was added now. */
+export async function createPreorder(deps: BoDeps, a: CreatePreorderArgs): Promise<{ preorderId: string; receiptNo: string; savedAt?: string }> {
   checkFields(a);
   if (a.phone.trim() === '') throw new ValidationError('A phone number is required');
   const { priced, named, paymentKind } = await pricePreorder(deps, a);
@@ -262,8 +283,8 @@ export async function createPreorder(deps: BoDeps, a: CreatePreorderArgs): Promi
       sst_sen: n.line.sstSen,
     })),
   };
-  const res = await callRpc<{ status: string; preorderId: string; receiptNo: string }>(deps, 'bo_create_preorder', payload);
-  return { preorderId: res.preorderId, receiptNo: res.receiptNo };
+  const res = await callRpc<{ status: string; preorderId: string; receiptNo: string; at?: string }>(deps, 'bo_create_preorder', payload);
+  return { preorderId: res.preorderId, receiptNo: res.receiptNo, ...(res.status === 'duplicate' && res.at ? { savedAt: res.at } : {}) };
 }
 
 /**
@@ -319,16 +340,8 @@ export async function cancelPreorder(
 
 /** An active owner staff row to record an edit under (the owner is signed in by email, not PIN). */
 async function ownerStaffId(deps: BoDeps): Promise<string> {
-  const rows = await deps.gw.select('staff', {
-    filters: [
-      { col: 'role', op: 'eq', value: 'owner' },
-      { col: 'active', op: 'eq', value: true },
-    ],
-    order: [{ col: 'id' }],
-    limit: 1,
-  });
-  const id = rows[0]?.id;
-  if (typeof id !== 'string') throw new ValidationError('There is no active owner to record the change under');
+  const id = (await preorderOwners(deps))[0]?.id;
+  if (id === undefined) throw new ValidationError('There is no active owner to record the change under');
   return id;
 }
 
@@ -352,7 +365,6 @@ export async function listPreorderConflicts(deps: BoDeps): Promise<PreorderConfl
 
 /** How a pre-order's sale was paid, so a cancel offers that method (or cash). Null when the sale is not found. */
 export async function loadPreorderPayment(deps: BoDeps, saleId: string): Promise<{ paymentMethod: PaymentMethod } | null> {
-  const rows = await deps.gw.select('sales', { filters: [{ col: 'id', op: 'eq', value: saleId }], limit: 1 });
-  const m = rows[0]?.payment_method;
+  const m = await callNamed<string | null>(deps, 'bo_preorder_payment', { p_sale_id: saleId });
   return typeof m === 'string' ? { paymentMethod: m as PaymentMethod } : null;
 }

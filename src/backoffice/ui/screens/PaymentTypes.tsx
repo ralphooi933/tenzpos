@@ -15,6 +15,8 @@ interface Draft {
   needsReference: boolean;
   active: boolean;
   sortOrder: string;
+  /** The type as it was when Edit was pressed. */
+  was?: PaymentType;
 }
 
 const blank = (next: number): Draft => ({ name: '', kind: 'other', opensDrawer: false, needsReference: false, active: true, sortOrder: String(next) });
@@ -43,6 +45,7 @@ export function PaymentTypes() {
     try {
       await savePaymentType(deps, {
         id: draft.id,
+        was: draft.was,
         name: draft.name,
         kind: draft.kind,
         opensDrawer: draft.opensDrawer,
@@ -62,7 +65,7 @@ export function PaymentTypes() {
   async function toggleActive(t: PaymentType) {
     setError(null);
     try {
-      await savePaymentType(deps, { ...t, active: !t.active });
+      await savePaymentType(deps, { ...t, active: !t.active, was: t });
       await reload();
     } catch (err) {
       setError(reasonOf(err));
@@ -107,7 +110,7 @@ export function PaymentTypes() {
                       aria-label={`Edit ${t.name}`}
                       onClick={() => {
                         setFormError(null);
-                        setDraft({ ...t, sortOrder: String(t.sortOrder) });
+                        setDraft({ ...t, sortOrder: String(t.sortOrder), was: t });
                       }}
                     >
                       Edit

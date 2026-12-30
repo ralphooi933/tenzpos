@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { markPaired } from './fixtures';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { addAuthUser, addUser, as, sharedServer } from './harness';
 
@@ -71,6 +72,7 @@ describe('core schema', () => {
 
   it('checks the device_id format on provisioning', async () => {
     const uid = await addAuthUser(db);
+    await markPaired(db, uid);
     await expect(
       as(db, owner, (tx) => tx.query('select provision_device($1, $2)', [uid, 't1!'])),
     ).rejects.toThrow(/app_users_role_device_check/);
@@ -78,6 +80,7 @@ describe('core schema', () => {
 
   it('provisions a device that require_device recognises', async () => {
     const uid = await addAuthUser(db);
+    await markPaired(db, uid);
     await as(db, owner, (tx) => tx.query('select provision_device($1, $2)', [uid, 'T2']));
     const r = await as(db, uid, (tx) => tx.query<{ d: string }>('select require_device() as d'));
     expect(r.rows[0]!.d).toBe('T2');
@@ -108,7 +111,7 @@ describe('core schema', () => {
       await tx.query(insertVariant());
     });
     await as(db, owner, (tx) => tx.query(`update variants set price_sen = 500 where id = 'v1'`));
-    await as(db, owner, (tx) => tx.query(`delete from variants where id = 'v1'`));
+    await db.query(`delete from variants where id = 'v1'`);
     const log = await as(db, owner, (tx) =>
       tx.query<{ seq: string; op: string }>(
         `select seq::text as seq, op from change_log where table_name = 'variants' and row_id = 'v1' order by seq`,

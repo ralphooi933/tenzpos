@@ -4,14 +4,14 @@ import { priceCart, type ManualDiscount } from '../../../../domain';
 import { discountPercent } from '../../../../domain/permissions';
 import type { Staff } from '../../../db/schema';
 import { loadKitchenConfig } from '../../../services/kitchen';
-import { recordAuditEvent } from '../../../services/permissions';
+import { checkDiscount, discountApprovalOf, recordAuditEvent } from '../../../services/permissions';
 import type { Approval } from '../../components/Approval';
 import { CartLineSheet } from '../../components/CartLineSheet';
 import { ManualDiscountDialog } from '../../components/ManualDiscountDialog';
 import { MemberDialog } from '../../components/MemberDialog';
 import { VoucherDialog } from '../../components/VoucherDialog';
 import { useDeps } from '../../DepsContext';
-import type { UseCart } from '../../useCart';
+import { hasManualDiscount, type UseCart } from '../../useCart';
 
 type Editing = { kind: 'line'; lineId: string; name: string } | { kind: 'cart' } | null;
 
@@ -29,10 +29,25 @@ export function useCartDialogs(cartApi: UseCart, staff: Staff, approval: Approva
   const [lineSheet, setLineSheet] = useState<string | null>(null);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [memberOpen, setMemberOpen] = useState(false);
-  // The manager (staff id) who allowed this sale's manual discount when the cashier's own role did not.
-  const [discountApprover, setDiscountApprover] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // A discount someone else gave or had approved (the till was locked and another person signed in) is checked again for
+  // this person: kept if they may give it themselves, else taken off.
+  const { discountOwner, setDiscountOwner, dropDiscounts } = cartApi;
+  const someoneElses = !!ctx && hasManualDiscount(cart) && discountOwner?.by !== staff.id;
   useEffect(() => {
-    if (cart.lines.length === 0) setDiscountApprover(null);
+    if (!someoneElses) return;
+    const priced = priceCart(cart, ctx!);
+    void checkDiscount(deps, staff.id, discountPercent(priced.manualDiscountSen, priced.subtotalSen), null).then(({ ok }) => {
+      if (ok) setDiscountOwner({ by: staff.id, approval: null });
+      else {
+        dropDiscounts();
+        setNotice('The discount was taken off because someone else gave it. Add it again if it is still needed.');
+      }
+    });
+    // Only a change of whose discount it is matters here; the amount is checked again when the sale is paid.
+  }, [someoneElses, staff.id]);
+  useEffect(() => {
+    if (cart.lines.length === 0) setNotice(null);
   }, [cart.lines.length]);
   // Remarks are offered only when the shop has kitchen stations.
   const hasKitchen = useLiveQuery(() => loadKitchenConfig(deps).then((c) => (c?.stations.length ?? 0) > 0), [deps]);
@@ -61,10 +76,13 @@ export function useCartDialogs(cartApi: UseCart, staff: Staff, approval: Approva
   }
 
   function saveDiscount(target: NonNullable<Editing>, d: ManualDiscount | null) {
+    let pct = 0;
     const apply = (by: Staff | null) => {
       if (target.kind === 'cart') cartApi.setCartManual(d);
       else cartApi.setLineManual(target.lineId, d);
-      if (by) setDiscountApprover(by.id);
+      // Removing one discount leaves the others as they were approved.
+      if (d !== null) cartApi.setDiscountOwner({ by: staff.id, approval: by ? discountApprovalOf(deps, by.id, pct) : null });
+      setNotice(null);
       setEditing(null);
     };
     if (d === null || !ctx) {
@@ -80,8 +98,9 @@ export function useCartDialogs(cartApi: UseCart, staff: Staff, approval: Approva
       },
       ctx,
     );
+    pct = discountPercent(next.manualDiscountSen, next.subtotalSen);
     approval.require('manual_discount', apply, {
-      discountPct: discountPercent(next.manualDiscountSen, next.subtotalSen),
+      discountPct: pct,
       title: 'Ask a manager to allow this discount',
     });
   }
@@ -136,7 +155,7 @@ export function useCartDialogs(cartApi: UseCart, staff: Staff, approval: Approva
     discountSale: () => setEditing({ kind: 'cart' }),
     openVoucher: () => setVoucherOpen(true),
     openMember: () => setMemberOpen(true),
-    discountApprover,
+    notice,
     dialogs,
   };
 }

@@ -113,7 +113,8 @@ describe('open orders on the server', () => {
     expect(await flags('s1')).toEqual([]);
     expect(await flags('s2')).toEqual([]);
     expect((await pay('s3', 'o1', [['l1', 2]], 'T2')).status).toBe('ok');
-    expect(await flags('s3')).toEqual(['paid_twice']);
+    // (T2 has no shift of its own here, which is said too.)
+    expect(await flags('s3')).toEqual(['paid_twice', 'no_shift']);
     await pay('s4', 'nowhere', [['l1', 1]]);
     expect(await flags('s4')).toEqual(['open_order_unknown']);
     expect(await fx.count(db, `select 1 from sales`)).toBe(4);
@@ -278,7 +279,7 @@ describe('open orders on the server', () => {
         const items: Array<[string, number]> = rnd(2) ? [[l.id, 1 + rnd(l.qty)]] : lines.map((x) => [x.id, x.qty]);
         const sale = `s${++n}`;
         await pay(sale, current.id, items, dev);
-        expect(await flags(sale)).toEqual([]);
+        expect(await flags(sale)).toEqual(dev === 'T1' ? [] : ['no_shift']);
         paidSen += (await one<{ t: number }>(`select total_sen as t from sales where id = $1`, [sale])).t;
         const after = payLines(current, items.map(([lineId, qty]) => ({ lineId, qty })));
         paidLinesSen += linesTotalSen(openLines(current)) - linesTotalSen(openLines(after));

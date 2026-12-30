@@ -1,5 +1,6 @@
 import { priceCart, lineDiscountSen, orderLabels, totalDiscountSen, type BillInput, type OrderSlipInput, type PaymentType, type ReceiptInput } from '../../domain';
 import { loadPricingContext } from './catalog';
+import { ValidationError } from './errors';
 import type { Deps } from './deps';
 import { allPicks, orderCart } from './tableOrders';
 import type { LocalOrder, PosDb, Preorder, Sale, SaleLine, Settings } from '../db/schema';
@@ -122,22 +123,28 @@ export async function billInput(deps: Deps, order: LocalOrder, tableName: string
   const ctx = await loadPricingContext(deps);
   const picks = allPicks(order);
   const priced = priceCart({ ...orderCart(order, picks), paymentMethod: 'card' }, ctx);
+  const byId = new Map(priced.lines.map((l) => [l.lineId, l]));
   const settings = await deps.db.settings.get('settings');
-  const gross = priced.lines.map((l) => l.unitPriceSen * l.qty);
+  // A bill with a line missing or wrong must never reach a guest.
+  const lines = picks.map((p) => {
+    const line = order.lines.find((l) => l.id === p.lineId)!;
+    const sum = byId.get(p.lineId);
+    if (!sum) throw new ValidationError(`The bill was not printed: ${line.name} has no price. Connect this tablet so it can update, then try again.`);
+    return {
+      name: line.name,
+      qty: p.qty,
+      grossSen: sum.grossSen,
+      ...(line.addons.length > 0 ? { addons: line.addons.map((a) => a.name) } : {}),
+    };
+  });
+  if (priced.errors.length > 0) throw new ValidationError('The bill was not printed: an item on it cannot be priced. Check the order, then try again.');
+  const gross = lines.map((l) => l.grossSen);
   const service = priced.serviceChargeSen ?? 0;
   return {
     businessName: settings?.businessName ?? '',
     tableName,
     at: deps.now().toISOString(),
-    lines: picks.map((p, i) => {
-      const line = order.lines.find((l) => l.id === p.lineId)!;
-      return {
-        name: line.name,
-        qty: p.qty,
-        grossSen: gross[i] ?? 0,
-        ...(line.addons.length > 0 ? { addons: line.addons.map((a) => a.name) } : {}),
-      };
-    }),
+    lines,
     discountSen: gross.reduce((a, b) => a + b, 0) + service + priced.sstSen - priced.totalSen,
     serviceChargeSen: service,
     sstSen: priced.sstSen,

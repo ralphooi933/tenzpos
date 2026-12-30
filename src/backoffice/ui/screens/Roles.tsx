@@ -11,6 +11,8 @@ interface Draft {
   name: string;
   permissions: Permission[];
   maxDiscountPct: number;
+  /** The role as it was when Edit was pressed. */
+  was?: RoleRow;
 }
 
 function RoleForm({ draft, onSave, onCancel }: { draft: Draft; onSave(d: Draft): Promise<void>; onCancel(): void }) {
@@ -33,7 +35,7 @@ function RoleForm({ draft, onSave, onCancel }: { draft: Draft; onSave(d: Draft):
     setBusy(true);
     setError(null);
     try {
-      await onSave({ id: draft.id, name, permissions: [...perms], maxDiscountPct: Number(pct === '' ? '0' : pct) });
+      await onSave({ id: draft.id, was: draft.was, name, permissions: [...perms], maxDiscountPct: Number(pct === '' ? '0' : pct) });
     } catch (err) {
       setError(reasonOf(err));
       setBusy(false);
@@ -158,7 +160,7 @@ export function Roles() {
                   <Button
                     aria-label={`Edit ${r.name}`}
                     className="text-sm"
-                    onClick={() => setEditing({ id: r.id, name: r.name, permissions: r.permissions, maxDiscountPct: r.maxDiscountPct })}
+                    onClick={() => setEditing({ id: r.id, name: r.name, permissions: r.permissions, maxDiscountPct: r.maxDiscountPct, was: r })}
                   >
                     Edit
                   </Button>

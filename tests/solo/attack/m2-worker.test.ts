@@ -49,7 +49,7 @@ function worker() {
 }
 
 describe('after switching this browser to a server', () => {
-  it('[S13] the open page still gets every file of its own version, and nothing saved comes back', async () => {
+  it('the open page still gets every file of its own version, and nothing saved comes back', async () => {
     const w = worker();
     await w.run('install');
     await w.run('activate');

@@ -129,35 +129,9 @@ export function reversePoints(args: {
   return Math.max(0, share(upTo) - share(Math.min(saleNetSen, alreadyRefundedNetSen)));
 }
 
-export type LedgerKind = 'earn' | 'redeem' | 'adjust' | 'expire' | 'reverse' | 'restore';
-
-export interface PointsEntry {
-  kind: LedgerKind;
-  /** Signed: earns and restores are positive, redeems, expiries and reversals negative, adjustments either. */
-  points: number;
-  /** For an earn, when it expires (ISO instant); null = never. */
-  expiresAt?: string | null;
-}
-
 /** The balance is always the sum of the ledger. */
 export function ledgerBalance(entries: readonly { points: number }[]): number {
   return entries.reduce((s, e) => s + e.points, 0);
-}
-
-/**
- * Points that have expired and are still unspent at `now`. The oldest points are spent first, so what is
- * past its expiry date is the expired earns minus everything taken out since (redeemed, expired, reversed),
- * and never more than the balance.
- */
-export function expirablePoints(entries: readonly PointsEntry[], nowIso: string): number {
-  const now = Date.parse(nowIso);
-  let expiredEarned = 0;
-  let taken = 0;
-  for (const e of entries) {
-    if (e.kind === 'earn' && e.expiresAt && Date.parse(e.expiresAt) <= now) expiredEarned += e.points;
-    if (e.kind === 'redeem' || e.kind === 'expire' || e.kind === 'reverse') taken += -e.points;
-  }
-  return Math.max(0, Math.min(ledgerBalance(entries), expiredEarned - taken));
 }
 
 /** `months` calendar months after `iso` (the day is clamped to the end of a shorter month). */

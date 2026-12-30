@@ -7,12 +7,14 @@ import { loadCatalog } from '../../services/catalog';
 import {
   listPreorderConflicts,
   listPreorders,
+  preorderOwners,
   updatePreorder,
   type PreorderConflict,
   type PreorderOutcome,
   type PreorderRow,
 } from '../../services/preorders';
-import { listStaff, type StaffRow } from '../../services/staff';
+import { listStaff } from '../../services/staff';
+import { formatMytDateTime } from '../../format';
 import { useBoDeps } from '../BoDepsContext';
 import { Button, Chip, errorBoxClass } from '../../../ui';
 import { addDays } from '../../services/dashboardPeriod';
@@ -36,12 +38,13 @@ export function Preorders() {
   const [tab, setTab] = useState<Tab>('today');
   const [rows, setRows] = useState<PreorderRow[] | null>(null);
   const [conflicts, setConflicts] = useState<PreorderConflict[]>([]);
-  const [owners, setOwners] = useState<StaffRow[]>([]);
+  const [owners, setOwners] = useState<Array<{ id: string; name: string }>>([]);
   const [staffNames, setStaffNames] = useState<Map<string, string>>(new Map());
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | undefined>(undefined);
   const [editing, setEditing] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
@@ -61,11 +64,12 @@ export function Preorders() {
 
   useEffect(() => {
     let live = true;
-    Promise.all([listStaff(deps), loadCatalog(deps)])
-      .then(([staff, cat]) => {
+    Promise.all([listStaff(deps), preorderOwners(deps), loadCatalog(deps)])
+      .then(([staff, activeOwners, cat]) => {
         if (!live) return;
-        setStaffNames(new Map(staff.map((s) => [s.id, s.name])));
-        setOwners(staff.filter((s) => s.role === 'owner' && s.active));
+        // Without the staff permission the list is empty; the owners still come with the pre-order permission.
+        setStaffNames(new Map([...activeOwners, ...staff].map((s) => [s.id, s.name])));
+        setOwners(activeOwners);
         setCatalog(cat);
       })
       .catch((e: unknown) => live && setError(messageOf(e)));
@@ -141,7 +145,7 @@ export function Preorders() {
 
       {receipt ? (
         <p role="status" className="mt-2 rounded-xl bg-success/10 px-3 py-2 text-success ring-1 ring-success/40">
-          Saved. Receipt {receipt}
+          {savedAt ? `This was already saved at ${formatMytDateTime(savedAt)} as receipt ${receipt}. Nothing was added again: check the order in the list.` : `Saved. Receipt ${receipt}`}
         </p>
       ) : null}
       {notice ? (
@@ -163,9 +167,10 @@ export function Preorders() {
           outlets={outlets}
           startOutletId={filterOutlet}
           onClose={() => setShowNew(false)}
-          onSaved={async (receiptNo) => {
+          onSaved={async (receiptNo, savedAt) => {
             setShowNew(false);
             setReceipt(receiptNo);
+            setSavedAt(savedAt);
             await reload();
           }}
         />

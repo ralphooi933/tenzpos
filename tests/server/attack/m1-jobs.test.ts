@@ -40,7 +40,7 @@ describe('the nightly points expiry', () => {
     expect(held).toBe(0);
   });
 
-  it('gets past endless and impossible dates (held up)', async () => {
+  it('gets past endless and impossible dates', async () => {
     const { user, shop } = await k.newOwner();
     const ids = [randomUUID(), randomUUID(), randomUUID()];
     const r = await k.run(user, shop, { staff: [boss()], members: ids.map((id, i) => ({ ...member(id, 5000 + i), points_balance: [2147483647, -2147483648, 5][i], created_at: 'infinity' })),
@@ -106,7 +106,7 @@ describe('a commit and the shops beside it', () => {
 });
 
 describe('removing an imported shop', () => {
-  it('still works, also with a strange file (held up)', async () => {
+  it('still works, also with a strange file', async () => {
     const { user, shop } = await k.newOwner('Gone');
     const other = await k.newOwner('Stays');
     const cat = randomUUID();

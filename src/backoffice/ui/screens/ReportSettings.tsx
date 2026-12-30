@@ -49,7 +49,7 @@ export function ReportSettings({ saved, onSaved }: { saved: SavedReport; onSaved
     setReportError(null);
     setBusy(true);
     try {
-      await saveReport(deps, { emails: [emailsText], sendTime });
+      await saveReport(deps, { emails: [emailsText], sendTime }, { emails: [saved.emails], sendTime: saved.sendTime });
       const fresh = asSaved((await loadSettings(deps)).report);
       setEmailsText(fresh.emails);
       setSendTime(fresh.sendTime);

@@ -51,7 +51,7 @@ async function subscribe(id = shop, price = 'price_m', sub = 'sub_1', created = 
 }
 
 describe('billing_apply_event', () => {
-  it('checkout binds customer and subscription and sets plan, status in one update, only through an operation (findings 2, 7)', async () => {
+  it('checkout binds customer and subscription and sets plan, status in one update, only through an operation', async () => {
     await subscribe();
     // Bound and active; the plan itself changes only with a paid invoice.
     expect(await row()).toMatchObject({ plan: 'trial', plan_status: 'active', cus: 'cus_1', sub: 'sub_1' });
@@ -59,7 +59,7 @@ describe('billing_apply_event', () => {
     expect(await row()).toMatchObject({ plan: 'starter', plan_status: 'active' });
   });
 
-  it('refuses to bind any subscription without a matching operation of that shop (finding 2)', async () => {
+  it('refuses to bind any subscription without a matching operation of that shop', async () => {
     expect(await apply('checkout', { shop, op: null, price: 'price_m', patch: { plan_status: 'active' } })).toBe('ignored');
     expect(await apply('checkout', { shop, op: '99999999-9999-4999-8999-999999999999', price: 'price_m', patch: { plan_status: 'active' } })).toBe('ignored');
     const other = await addShop(db);
@@ -70,7 +70,7 @@ describe('billing_apply_event', () => {
     expect(await row()).toMatchObject({ plan: 'trial', cus: null, sub: null });
   });
 
-  it('ignores events with no customer, subscription, event id or a valid created (findings 1, 5)', async () => {
+  it('ignores events with no customer, subscription, event id or a valid created', async () => {
     const op = (await begin('price_m')).op_id;
     const ok = { shop, op, price: 'price_m', patch: { plan_status: 'active' } };
     expect(await apply('checkout', { ...ok, customer: null })).toBe('ignored');
@@ -91,7 +91,7 @@ describe('billing_apply_event', () => {
     expect(await row()).toMatchObject({ plan_status: 'active', sub: 'sub_1' });
   });
 
-  it('after cancellation only a subscription from one of the shop\'s operations may replace it (findings 2, 4)', async () => {
+  it('after cancellation only a subscription from one of the shop\'s operations may replace it', async () => {
     await subscribe();
     expect(await apply('subscription', { created: at(1), patch: { plan_status: 'canceled' } })).toBe('applied');
     // a stranger subscription on the same customer cannot rebind a cancelled shop
@@ -106,7 +106,7 @@ describe('billing_apply_event', () => {
     expect((await row()).plan_status).toBe('active');
   });
 
-  it('invoice events must match the shop subscription, resolve by customer, and never bind (finding 5)', async () => {
+  it('invoice events must match the shop subscription, resolve by customer, and never bind', async () => {
     await subscribe();
     expect(await apply('invoice', { sub: 'sub_other', created: at(1), patch: { plan_status: 'past_due' } })).toBe('ignored');
     const bystander = await addShop(db);
@@ -116,7 +116,7 @@ describe('billing_apply_event', () => {
     expect(await apply('invoice', { customer: 'cus_new', sub: 'sub_new', created: at(3) })).toBe('unknown_shop');
   });
 
-  it('orders status by (created, event id): older is stale, equal timestamps compare by event id (finding 5)', async () => {
+  it('orders status by (created, event id): older is stale, equal timestamps compare by event id', async () => {
     await subscribe(shop, 'price_m', 'sub_1', at(0));
     await apply('subscription', { id: 'evt_b', created: at(10), patch: { plan_status: 'past_due' } });
     expect(await apply('subscription', { id: 'evt_z', created: at(5), patch: { plan_status: 'active' } })).toBe('stale');
@@ -135,7 +135,7 @@ describe('billing_apply_event', () => {
     expect(await row()).toMatchObject({ plan_status: 'canceled' });
   });
 
-  it('one Stripe customer per shop: the unique index is real (finding 6 of round 1)', async () => {
+  it('one Stripe customer per shop: the unique index is real', async () => {
     await subscribe();
     const other = await addShop(db);
     const op = (await begin('price_m', other)).op_id;
@@ -172,7 +172,7 @@ describe('billing_claim_event tokens', () => {
     expect((await claim()).status).toBe('claimed');
   });
 
-  it('a stale worker cannot finish or release a reclaimed claim (finding 3)', async () => {
+  it('a stale worker cannot finish or release a reclaimed claim', async () => {
     const old = await claim();
     await db.query(`update billing_events set claimed_at = now() - interval '10 minutes'`);
     const fresh = await claim();
@@ -193,7 +193,7 @@ describe('billing_claim_event tokens', () => {
 });
 
 describe('billing_checkout_ops', () => {
-  it('same plan resumes the in-flight op with the same op_id, then reuses the open session (finding 1)', async () => {
+  it('same plan resumes the in-flight op with the same op_id, then reuses the open session', async () => {
     const a = await begin('price_m');
     expect(a.status).toBe('ok');
     expect((await begin('price_m')).op_id).toBe(a.op_id);
@@ -251,7 +251,7 @@ describe('billing_checkout_ops', () => {
   });
 });
 
-describe('billing functions: hardening (finding 6)', () => {
+describe('billing functions: hardening', () => {
   const sigs = [
     `public.billing_claim_event('e', 't')`,
     `public.billing_finish_event('e', gen_random_uuid())`,

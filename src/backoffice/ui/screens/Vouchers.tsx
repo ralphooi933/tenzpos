@@ -12,6 +12,7 @@ import {
 } from '../../services/vouchers';
 import { Badge, Button, errorBoxClass } from '../../../ui';
 import { useBoDeps } from '../BoDepsContext';
+import { useFormId } from '../useFormId';
 import { DateField } from '../../../shared/DateField';
 import { Field, dateBoxClass, inputClass } from '../components/Field';
 import { MoneyInput } from '../components/MoneyInput';
@@ -113,6 +114,7 @@ function VoucherForm({
   const [f, setF] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [formId] = useFormId();
   const set = (patch: Partial<FormState>) => setF((p) => ({ ...p, ...patch }));
   const itemName = new Map(catalog.items.map((i) => [i.id, i.name]));
   const itemActive = new Map(catalog.items.map((i) => [i.id, i.active]));
@@ -130,7 +132,8 @@ function VoucherForm({
     setBusy(true);
     setError(null);
     try {
-      await onSave(built.value);
+      // A new voucher sent again after a lost answer is the same voucher.
+      await onSave({ ...built.value, id: built.value.id ?? formId });
     } catch (err) {
       setError(reasonOf(err));
     } finally {

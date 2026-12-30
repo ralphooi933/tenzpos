@@ -67,6 +67,16 @@ describe('device binding follows the device login shop', () => {
     expect(await deps.db.categories.count()).toBe(before);
   });
 
+  it('refuses a login of another shop while Sync problems is not empty', async () => {
+    await bindDevice(deps, client(), creds, transport);
+    await deps.db.meta.put({ key: 'shopId', value: randomUUID() });
+    await deps.db.syncProblems.add({ row: { actionId: 'x', kind: 'sale', recordId: 'r', payload: {} as never, createdAt: 'now' }, error: 'e', at: 'now' });
+    const e = await bindDevice(deps, client(), creds, transport).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ValidationError);
+    expect((e as Error).message).toMatch(/under Sync problems/);
+    expect(await deps.db.syncProblems.count()).toBe(1);
+  });
+
   it('a change of shop wipes every shop-scoped store, outbox history included, and says so', async () => {
     await bindDevice(deps, client(), creds, transport);
     const shift = await openShift(deps, aina, 0);
@@ -74,13 +84,11 @@ describe('device binding follows the device login shop', () => {
     await deps.db.outbox.clear();
     await deps.db.meta.put({ key: 'shopId', value: randomUUID() });
     await deps.db.meta.put({ key: 'pinFails', value: 3 });
-    await deps.db.syncProblems.add({ row: { actionId: 'x', kind: 'sale', recordId: 'r', payload: {} as never, createdAt: 'now' }, error: 'e', at: 'now' });
     await deps.db.syncConflicts.add({ kind: 'voucher', recordId: 'v', local: {}, server: {}, at: 'now' });
     await deps.db.settings.put({ ...(await deps.db.settings.get('settings'))!, businessName: 'Old Shop Sdn Bhd', holidays: ['2026-01-01'] });
     const r = await bindDevice(deps, client(), creds, transport);
     expect(r).toMatchObject({ shopId: DEFAULT_SHOP, shopChanged: true });
     expect(await deps.db.shifts.get(shift.id)).toBeUndefined();
-    expect(await deps.db.syncProblems.count()).toBe(0);
     expect(await deps.db.syncConflicts.count()).toBe(0);
     expect(await deps.db.meta.get('pinFails')).toBeUndefined();
     const s = (await deps.db.settings.get('settings'))!;

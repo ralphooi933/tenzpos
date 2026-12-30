@@ -5,6 +5,7 @@ import { formatDateTimeDMY } from '../../../domain';
 import { APP_VERSION } from '../../../shared/appVersion';
 import { backupFileName, exportBackup, importBackup, MAX_BACKUP_BYTES } from '../../sync/backup';
 import { dismissProblem, retryProblems } from '../../sync/problems';
+import { shiftRefused } from '../drawerWords';
 import { redeemPairingCode } from '../../sync/pair';
 import { syncConfig, unsyncedMessage } from '../../sync/pull';
 import { downloadBlob } from '../../../shared/download';
@@ -235,7 +236,7 @@ export function SyncSettings() {
       try {
         parsed = JSON.parse(await f.text());
       } catch {
-        throw new ValidationError('Not a bakery POS backup');
+        throw new ValidationError('Not a TenzPOS backup');
       }
       const r = await importBackup(deps, parsed);
       setNote({ ok: true, text: `Imported ${r.imported}, skipped ${r.skipped}` });
@@ -328,7 +329,8 @@ export function SyncSettings() {
                   {solo ? (
                     <>A <span className="font-semibold">{p.row.kind}</span> from {formatDateTimeDMY(p.at)} could not be saved. Tap Try again.</>
                   ) : (
-                    <><span className="font-semibold">{p.row.kind}</span> {p.row.recordId} — {p.error}</>
+                    <><span className="font-semibold">{p.row.kind}</span> {p.row.recordId} — {p.row.kind === 'shift' && p.error === 'rejected: shift already open'
+                      ? shiftRefused(data.settings?.outlet?.drawerSharedWith) : p.error}</>
                   )}
                 </span>
                 <Button

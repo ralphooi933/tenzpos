@@ -83,7 +83,7 @@ describe('backoffice pre-orders', () => {
 
       expect(
         await one(db, `select device_id, shift_id, source, voucher_code, voucher_status, status, receipt_no, preorder_id, total_sen, business_date::text as d from sales where id = 's-p1'`),
-      ).toEqual({ device_id: 'BO', shift_id: null, source: 'preorder', voucher_code: null, voucher_status: 'none', status: 'completed', receipt_no: 'BO-000001', preorder_id: 'p1', total_sen: 900, d: '2026-11-21' });
+      ).toEqual({ device_id: 'BO', shift_id: null, source: 'preorder', voucher_code: null, voucher_status: 'none', status: 'completed', receipt_no: 'BO-000001', preorder_id: 'p1', total_sen: 900, d: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10) }); // the server's date, not the browser's
       expect(await one(db, `select device_id, sale_id, line_index, qty from sale_lines where sale_id = 's-p1'`)).toEqual({
         device_id: 'BO', sale_id: 's-p1', line_index: 0, qty: 2,
       });
@@ -96,7 +96,7 @@ describe('backoffice pre-orders', () => {
     it('answers a replay by request_id with duplicate and creates nothing', async () => {
       await create({ id: 'p1', requestId: 'r1' });
       const again = await create({ id: 'p-other', requestId: 'r1' });
-      expect(again).toEqual({ status: 'duplicate', preorderId: 'p1', receiptNo: 'BO-000001' });
+      expect(again).toEqual({ status: 'duplicate', preorderId: 'p1', receiptNo: 'BO-000001', at: expect.any(String) });
       expect(await count(db, `select 1 from preorders`)).toBe(1);
       expect(await count(db, `select 1 from sales`)).toBe(1);
       expect(await one(db, `select max_seq from device_receipt_seq where device_id = 'BO'`)).toEqual({ max_seq: 1 });

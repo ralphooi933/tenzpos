@@ -103,7 +103,7 @@ export function CancelPanel({
   onClose,
 }: {
   row: PreorderRow;
-  owners: StaffRow[];
+  owners: Array<{ id: string; name: string }>;
   onDone(outcome: PreorderOutcome): Promise<void>;
   onClose(): void;
 }) {

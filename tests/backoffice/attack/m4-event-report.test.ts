@@ -25,7 +25,7 @@ const myt = (day: string, time: string) => new Date(`2026-11-${day}T${time}:00+0
 const sh = (id: string, over: object) => push(db, t1, 'sync_push_shift', { action_id: randomUUID(), shift: shift(id, over as never) });
 
 describe('a night market that closes after midnight', () => {
-  it('EV-11 one day of the event shows the cash of the same sales', async () => {
+  it('one day of the event shows the cash of the same sales', async () => {
     await startEvent(deps(), { name: 'Night market', startsOn: '2026-11-21', endsOn: '2026-11-22', floatSen: 10000 });
     await sh('n1', { opened_at: myt('21', '18:00') });
     await push(db, t1, 'sync_push_sale', saleAction('late', { shift_id: 'n1', created_at: myt('22', '00:30') }));
@@ -40,7 +40,7 @@ describe('a night market that closes after midnight', () => {
 });
 
 describe('an event somebody forgot to end', () => {
-  it('EV-12 does not take the next week of shop sales into its report', async () => {
+  it('does not take the next week of shop sales into its report', async () => {
     await startEvent(deps(), { name: 'Bazaar', startsOn: '2026-11-21', endsOn: '2026-11-21', floatSen: 0 });
     await sh('a', { opened_at: myt('21', '10:00') });
     await push(db, t1, 'sync_push_sale', saleAction('at-event', { shift_id: 'a', created_at: myt('21', '12:00') }));

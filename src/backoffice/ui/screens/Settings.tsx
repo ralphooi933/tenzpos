@@ -119,7 +119,8 @@ export function Settings() {
     if (parsedRate === null && business!.sst.enabled) return;
     setBusy(true);
     try {
-      await saveBusiness(deps, current);
+      const { was } = await saveBusiness(deps, current);
+      setBusiness((b) => (b ? { ...b, was } : b));
       setSaved(true);
     } catch (err) {
       setSaveError(reasonOf(err));

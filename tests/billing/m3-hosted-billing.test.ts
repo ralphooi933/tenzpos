@@ -1,4 +1,4 @@
-// Attack round 3, hosted service: billing, webhook and purge handlers, with fakes.
+// Hosted service: billing, webhook and purge handlers, with fakes.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mapEvent } from '../../supabase/functions/_shared/billing/events.ts';
@@ -32,7 +32,7 @@ function stopRenewal(subscription: string | null, stripeStatus = 200, stripeBody
   return { run, asked };
 }
 
-describe('m3: stopping the renewal of a shop that is leaving', () => {
+describe('stopping the renewal of a shop that is leaving', () => {
   it('H3b: does not say "done" for a Stripe customer whose subscription the server has not learned about yet', async () => {
     const { run, asked } = stopRenewal(null);
     const res = await run();
@@ -40,28 +40,28 @@ describe('m3: stopping the renewal of a shop that is leaving', () => {
     expect({ ok: res.status === 200, askedStripe: asked.length > 0 }).not.toEqual({ ok: true, askedStripe: false });
   });
 
-  it('H11: a subscription that is already over counts as stopped', async () => {
+  it('a subscription that is already over counts as stopped', async () => {
     const { run } = stopRenewal('sub_dead', 404, { error: { type: 'invalid_request_error', code: 'resource_missing' } });
     expect((await run()).status).toBe(200);
   });
 });
 
-describe('m3: money taken back', () => {
-  it('H6: a refund or a lost dispute is not ignored', () => {
+describe('money taken back', () => {
+  it('a refund or a lost dispute is not ignored', () => {
     const ev = (type: string) => mapEvent({ id: 'evt_1', type, created: 1_800_000_000, data: { object: { id: 'x', customer: 'cus_1', charge: 'ch_1', amount_refunded: 20900 } } }, prices);
     expect([ev('charge.refunded'), ev('charge.dispute.created')]).not.toContain(null);
   });
 });
 
-describe('m3: deploy settings', () => {
-  it('H12: config.toml keeps the JWT gate off for billing-webhook, like the other self-authorizing functions', () => {
+describe('deploy settings', () => {
+  it('config.toml keeps the JWT gate off for billing-webhook, like the other self-authorizing functions', () => {
     const toml = readFileSync(new URL('../../supabase/config.toml', import.meta.url), 'utf8');
     expect(toml).toMatch(/\[functions\.billing-webhook\]\s*\r?\nverify_jwt = false/);
   });
 });
 
-describe('m3: purge', () => {
-  it('H10: a shop its owner kept while the run was busy loses nothing', async () => {
+describe('purge', () => {
+  it('a shop its owner kept while the run was busy loses nothing', async () => {
     const touched: string[] = [];
     const h = createPurgeHandler({
       cronSecret: 's',

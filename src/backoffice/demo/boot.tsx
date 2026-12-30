@@ -12,7 +12,7 @@ import { migrationSql, migrationVersion } from './migrations';
 import { blobToDataUrl } from '../ui/components/imageResize';
 
 // The name carries the seed version and the newest migration, so a database saved before a schema change is not reused.
-const DB_NAME = `bakery-bo-demo-${DEMO_SEED_VERSION}-${migrationVersion()}`;
+const DB_NAME = `tenzpos-bo-demo-${DEMO_SEED_VERSION}-${migrationVersion()}`;
 
 /** A server in this browser: the real migrations plus sample data, kept in IndexedDB. */
 export async function openDemoServer(dataDir: string | null = `idb://${DB_NAME}`): Promise<PGlite> {

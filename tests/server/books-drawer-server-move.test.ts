@@ -31,7 +31,7 @@ it('the kept drawer rows travel to a server, nothing is booked twice, and the ne
   await db.query(`select app.books_after_cleanup($1)`, [o.shop]);
   const before = await cash(o.shop); expect(before.c).toBe(49000);
   const rows: Record<string, any[]> = {};
-  for (const t of ['outlets', 'staff', 'books_settings', 'books_accounts', 'journal_entries', 'journal_lines', 'books_skipped']) {
+  for (const t of ['outlets', 'staff', 'cash_drawers', 'books_settings', 'books_accounts', 'journal_entries', 'journal_lines', 'books_skipped']) {
     const cols = (await one('select cols from app.import_tables where tbl = $1', [t]))[0].cols;
     rows[t] = (await one(`select to_jsonb(x) as r from (select ${cols.join(', ')} from ${t} where shop_id = $1) x`, [o.shop])).map((r) => r.r);
   }

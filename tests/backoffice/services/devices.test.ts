@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { markPaired } from '../../server/fixtures';
 import type { PGlite } from '@electric-sql/pglite';
 import { listDevices, provisionDevice, revokeDevice } from '../../../src/backoffice/services/devices';
 import { ValidationError } from '../../../src/counter/services/errors';
@@ -18,6 +19,7 @@ describe('devices service', () => {
   it('lists nothing, then a provisioned tablet that has not reported', async () => {
     expect(await listDevices(deps)).toEqual([]);
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 't1');
     expect(await listDevices(deps)).toEqual([
       {
@@ -38,6 +40,7 @@ describe('devices service', () => {
 
   it('shows the report a tablet sent', async () => {
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 'T1');
     await db.query(`insert into device_status values ('T1', '2026-11-25T01:00:00Z', 2, 1, '1.0')`);
     const [d] = await listDevices(deps);
@@ -49,6 +52,7 @@ describe('devices service', () => {
     'refuses the device id %j before calling the server',
     async (id) => {
       const u = await addFreshUser(db, false);
+      await markPaired(db, u.userId);
       await expect(provisionDevice(deps, u.email, id)).rejects.toThrow(ValidationError);
       expect(await listDevices(deps)).toEqual([]);
     },
@@ -61,13 +65,16 @@ describe('devices service', () => {
 
   it('refuses an id another tablet has', async () => {
     const a = await addFreshUser(db, false);
+    await markPaired(db, a.userId);
     const b = await addFreshUser(db, false);
+    await markPaired(db, b.userId);
     await provisionDevice(deps, a.email, 'T1');
     await expect(provisionDevice(deps, b.email, 'T1')).rejects.toThrow(/already in use/);
   });
 
   it('revokes, then re-provisioning brings it back', async () => {
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 'T1');
     await revokeDevice(deps, 'T1');
     expect((await listDevices(deps))[0]!.revokedAt).not.toBeNull();

@@ -1,9 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { BrandLogo, Button, errorBoxClass } from '../../../ui';
 import type { Staff } from '../../db/schema';
 import { openShift } from '../../services/shift';
 import { NumberPad } from '../components/NumberPad';
 import { useDeps } from '../DepsContext';
+import { drawerBusy } from '../drawerWords';
 import { SoloLinks } from '../SoloContext';
 
 export function OpenShift({
@@ -28,6 +30,7 @@ export function OpenShift({
   const [floatSen, setFloatSen] = useState(initialFloatSen);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyOn = useLiveQuery(async () => (await deps.db.settings.get('settings'))?.outlet?.drawerOpenOn, [deps]);
 
   async function open() {
     setBusy(true);
@@ -48,6 +51,7 @@ export function OpenShift({
       <h1 className="text-[clamp(1.5rem,4.5vh,2.25rem)] leading-tight font-bold text-ink">{title}</h1>
       <p className="text-lg text-ink-2">Signed in as {staff.name}</p>
       <p className="mb-3 text-base text-ink-2">{hint}</p>
+      {busyOn ? <p role="status" className={`mb-3 max-w-xl text-center text-lg font-medium ${errorBoxClass}`}>{drawerBusy(busyOn)}</p> : null}
       <NumberPad value={floatSen} onChange={setFloatSen} />
       <p role="alert" className={`my-1 min-h-6 text-lg font-medium ${error ? errorBoxClass : ''}`}>
         {error}

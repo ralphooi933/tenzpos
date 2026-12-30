@@ -5,6 +5,7 @@ import { ValidationError } from '../../counter/services/errors';
 import { selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
 import { loadCatalog } from './catalog';
+import { assertUnchanged, snapshot } from './unchanged';
 
 /** A campaign and its discount conditions, in display order. */
 export interface CampaignWithConditions {
@@ -77,16 +78,21 @@ export async function listCampaigns(deps: BoDeps): Promise<CampaignWithCondition
     selectAll(deps.gw, 'campaigns', { order: [{ col: 'created_at', desc: true }, { col: 'name' }, { col: 'id' }] }),
     selectAll(deps.gw, 'promotions', { order: [{ col: 'campaign_id' }, { col: 'display_order' }, { col: 'id' }] }),
   ]);
-  const grouped = new Map<string, Promotion[]>();
+  return grouped(campaigns, conditions);
+}
+
+/** Campaign rows and condition rows, put together. */
+function grouped(campaigns: Row[], conditions: Row[]): CampaignWithConditions[] {
+  const byCampaign = new Map<string, Promotion[]>();
   for (const row of conditions) {
     const p = asCondition(row);
-    const list = grouped.get(p.campaignId);
+    const list = byCampaign.get(p.campaignId);
     if (list) list.push(p);
-    else grouped.set(p.campaignId, [p]);
+    else byCampaign.set(p.campaignId, [p]);
   }
   return campaigns.map((r) => {
     const campaign = asCampaign(r);
-    return { campaign, conditions: (grouped.get(campaign.id) ?? []).sort(byOrder) };
+    return { campaign, conditions: (byCampaign.get(campaign.id) ?? []).sort(byOrder) };
   });
 }
 
@@ -127,6 +133,17 @@ async function checkCatalogRefs(deps: BoDeps, conditions: Promotion[]): Promise<
   }
 }
 
+function sameCampaign(now: CampaignWithConditions, input: CampaignInput, conditions: ConditionInput[]): boolean {
+  const at = (v: unknown) => (typeof v === 'string' && v !== '' ? new Date(v).getTime() : null);
+  const head = (c: CampaignInput) => [
+    c.name.trim(), c.description ?? '', c.triggerType, at(c.startsAt), at(c.endsAt), c.timeLimitationType, c.daysOfWeek ?? null,
+    c.startTime?.slice(0, 5) ?? null, c.endTime?.slice(0, 5) ?? null, c.targetAudienceType, c.targetAudienceConfig ?? {}, c.locationScope,
+    c.locationIds ?? [], c.promotionImage ?? null, c.active, c.isDraft,
+  ];
+  const lines = (list: ConditionInput[]) => list.map((p) => [p.name.trim(), p.discountType, p.rule, p.scope, p.optionalSettings ?? {}]);
+  return snapshot(head(now.campaign)) === snapshot(head(input)) && snapshot(lines(now.conditions)) === snapshot(lines(conditions));
+}
+
 /**
  * Saves a campaign and its conditions in one step: the campaign's conditions become exactly
  * `conditions` (listed ids updated, new ids added, the rest deleted), in that order. Validates
@@ -136,8 +153,15 @@ export async function saveCampaign(
   deps: BoDeps,
   input: CampaignInput,
   conditions: ConditionInput[],
+  /** The campaign as the screen loaded it, when editing one. */
+  was?: CampaignWithConditions,
 ): Promise<CampaignWithConditions> {
   const id = input.id ?? deps.newId();
+  if (was) {
+    const now = await getCampaign(deps, id);
+    // Already stored as the form says (own save, answer lost): save again rather than blame someone else.
+    if (!now || sameCampaign(now, input, conditions) === false) assertUnchanged(snapshot(was), now);
+  }
   const name = input.name.trim();
   const campaign: Campaign = { ...input, id, name, createdAt: deps.now().toISOString() };
   const list: Promotion[] = conditions.map((c, i) => ({
@@ -214,8 +238,16 @@ export async function campaignAnalytics(deps: BoDeps, id: string): Promise<Campa
   };
 }
 
-/** Every campaign and every condition as flat lists: what pricing a cart (pre-orders) needs. */
+/** Every campaign and every condition as flat lists. */
 export async function listPricingRules(deps: BoDeps): Promise<{ campaigns: Campaign[]; promotions: Promotion[] }> {
-  const rows = await listCampaigns(deps);
+  return flat(await listCampaigns(deps));
+}
+
+/** Campaign and condition rows as the flat lists pricing a cart (pre-orders) needs. */
+export function pricingRulesOf(campaigns: Row[], conditions: Row[]): { campaigns: Campaign[]; promotions: Promotion[] } {
+  return flat(grouped(campaigns, conditions));
+}
+
+function flat(rows: CampaignWithConditions[]): { campaigns: Campaign[]; promotions: Promotion[] } {
   return { campaigns: rows.map((r) => r.campaign), promotions: rows.flatMap((r) => r.conditions) };
 }

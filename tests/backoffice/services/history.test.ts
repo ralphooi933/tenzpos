@@ -135,7 +135,7 @@ describe('history service', () => {
 
   describe('deleteHistory gates', () => {
     const args = (over: Record<string, unknown> = {}) => ({
-      beforeDate: BEFORE, ownerPin: OWNER_PIN, typedConfirmation: CONFIRM, staffId, exportedRanges: ALL, ...over,
+      beforeDate: BEFORE, ownerPin: OWNER_PIN, typedConfirmation: CONFIRM, exportedRanges: ALL, ...over,
     });
 
     it('a wrong PIN fails before the server function is called', async () => {

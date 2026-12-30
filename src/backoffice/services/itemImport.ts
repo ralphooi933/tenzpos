@@ -25,6 +25,12 @@ export const IMPORT_COLUMNS = [
   'open_price_max',
 ] as const;
 
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const IMPORT_MAX_ROWS = 5000;
+export const NOT_UTF8 = 'That CSV file is not saved as UTF-8, so names would be broken. Save it as "CSV UTF-8" or as .xlsx and try again.';
+export const TOO_BIG_FILE = 'That file is too large (5 MB at most). Split it into smaller files.';
+export const TOO_MANY_ROWS = 'That file has too many rows (5,000 at most). Split it into smaller files.';
+
 const REQUIRED_COLUMNS = ['category', 'item', 'variant', 'price'] as const;
 const LINE_KEY = '__line';
 
@@ -174,8 +180,16 @@ function cellText(v: unknown): string {
 /** The rows of an `.xlsx` (first sheet) or `.csv` file as text, keyed by the import columns, plus `__line`. */
 export async function parseImportFile(file: { name: string; bytes: Uint8Array }): Promise<Array<Record<string, string>>> {
   const name = file.name.toLowerCase();
+  if (file.bytes.byteLength > IMPORT_MAX_BYTES) throw new Error(TOO_BIG_FILE);
   if (name.endsWith('.csv')) {
-    const g = parseCsv(new TextDecoder('utf-8').decode(file.bytes));
+    let decoded: string;
+    try {
+      decoded = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
+    } catch {
+      throw new Error(NOT_UTF8);
+    }
+    const g = parseCsv(decoded);
+    if (g.rows.length > IMPORT_MAX_ROWS + 1) throw new Error(TOO_MANY_ROWS);
     return toRecords(g.rows, g.lines, true);
   }
   if (name.endsWith('.xlsx')) {
@@ -189,6 +203,7 @@ export async function parseImportFile(file: { name: string; bytes: Uint8Array })
     }
     const ws = wb.worksheets[0];
     if (!ws) throw new Error('The workbook has no sheet');
+    if (ws.rowCount > IMPORT_MAX_ROWS + 1) throw new Error(TOO_MANY_ROWS);
     const width = Math.max(ws.columnCount, 1);
     const grid: string[][] = [];
     for (let r = 1; r <= ws.rowCount; r++) {
@@ -367,6 +382,12 @@ function planUpdate(
   const dearest = clearanceSen ?? current?.priceSen ?? null;
   if (priceOk && dearest !== null && dearest > priceSen && clearanceSen === null) {
     errors.push(`Price cannot go below the clearance price (${formatRM(dearest)})`);
+  }
+  if (
+    key(variant) !== key(match.name) &&
+    existing.variants.some((v) => v.id !== match.id && v.itemId === match.itemId && v.active && !v.isClearance && key(v.name) === key(variant))
+  ) {
+    errors.push('Another variant of this item already has that name');
   }
   if (clearanceSen !== null && !match.active) errors.push('The base variant is archived, so it cannot have a clearance version');
   const clearanceChange = clearanceSen !== null && (!current || !current.active || current.priceSen !== clearanceSen);

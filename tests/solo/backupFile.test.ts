@@ -52,7 +52,7 @@ describe('the backup file', () => {
     expect(await problem(readBackup(bad))).toBe('damaged');
     expect(await problem(readBackup(file.slice(0, file.length - 500)))).toBe('damaged');
     expect(await problem(readBackup(file.slice(0, 20)))).toBe('damaged');
-    expect(await problem(readBackup(new TextEncoder().encode('{"format":"bakery-pos-backup"}')))).toBe('not-backup');
+    expect(await problem(readBackup(new TextEncoder().encode('{"format":"tenzpos-tablet-backup"}')))).toBe('not-backup');
   });
 
   it('refuses a header that was edited, even with a matching checksum', async () => {

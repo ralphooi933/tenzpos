@@ -3,6 +3,9 @@ import {
   escapeLike,
   GatewayError,
   rejectedReason,
+  NO_SHOP_RPCS,
+  SHOP_HEADER,
+  shopScope,
   type Filter,
   type Gateway,
   type Row,
@@ -107,6 +110,20 @@ export function createSupabaseGateway(client: SupabaseClient): Gateway {
   client.auth.onAuthStateChange?.((event) => {
     if (event === 'PASSWORD_RECOVERY') recovery = true;
   });
+  const shop = shopScope();
+  /** Adds the shop on screen to one request. */
+  const scoped = <B>(request: B): B => {
+    const id = shop.id();
+    if (id) (request as unknown as { setHeader(name: string, value: string): void }).setHeader(SHOP_HEADER, id);
+    return request;
+  };
+  const send = async <T>(call: () => PromiseLike<Result<T>>): Promise<T | null> => {
+    try {
+      return await run(call);
+    } catch (e) {
+      throw shop.seen(e as GatewayError);
+    }
+  };
   const from = (table: string) => client.from(table) as unknown as {
     select(cols: string): Builder;
     insert(rows: Row[]): Builder;
@@ -116,44 +133,51 @@ export function createSupabaseGateway(client: SupabaseClient): Gateway {
   };
 
   return {
+    shop,
+
     async select(table, opts: SelectOpts = {}) {
-      const data = await run(() => {
+      const data = await send(() => {
         let q = applyFilters(from(table).select(selectColumns(table)), opts.filters);
         for (const o of opts.order ?? []) q = q.order(o.col, { ascending: !o.desc });
         if (opts.offset !== undefined) q = q.range(opts.offset, opts.offset + (opts.limit ?? 1000) - 1);
         else if (opts.limit !== undefined) q = q.limit(opts.limit);
-        return q;
+        return scoped(q);
       });
       return data ?? [];
     },
 
     async insert(table, rows) {
-      return (await run(() => from(table).insert(rows).select(selectColumns(table)))) ?? [];
+      return (await send(() => scoped(from(table).insert(rows).select(selectColumns(table))))) ?? [];
     },
 
     async upsert(table, rows, onConflict) {
-      return (await run(() => from(table).upsert(rows, { onConflict }).select(selectColumns(table)))) ?? [];
+      return (await send(() => scoped(from(table).upsert(rows, { onConflict }).select(selectColumns(table))))) ?? [];
     },
 
     async update(table, patch, filters) {
-      return (await run(() => applyFilters(from(table).update(patch), filters).select(selectColumns(table)))) ?? [];
+      return (await send(() => scoped(applyFilters(from(table).update(patch), filters).select(selectColumns(table))))) ?? [];
     },
 
     async remove(table, filters) {
-      return ((await run(() => applyFilters(from(table).delete(), filters).select(selectColumns(table)))) ?? []).length;
+      return ((await send(() => scoped(applyFilters(from(table).delete(), filters).select(selectColumns(table))))) ?? []).length;
     },
 
     async rpc<T>(name: string, args: Record<string, unknown> = {}) {
-      const data = await run<T>(
-        () => client.rpc(name, args) as unknown as PromiseLike<Result<T>>,
-      );
+      const data = await send<T>(() => {
+        const call = client.rpc(name, args) as unknown as PromiseLike<Result<T>>;
+        return NO_SHOP_RPCS.has(name) ? call : scoped(call);
+      });
       return data as T;
     },
 
     async invoke<T>(name: string, body: unknown) {
       let res: { data: T | null; error: unknown };
       try {
-        res = (await client.functions.invoke(name, { body: body as Record<string, unknown> })) as {
+        const id = shop.id();
+        res = (await client.functions.invoke(name, {
+          body: body as Record<string, unknown>,
+          ...(id ? { headers: { [SHOP_HEADER]: id } } : {}),
+        })) as {
           data: T | null;
           error: unknown;
         };

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { as, DEFAULT_SHOP, sharedServer } from './harness';
 import { one, push, seedPushServer, type Json } from './fixtures';
 
-/* Attack 4: the server's side of counting, of ending late and of a tablet that has not heard the shop left Event. */
+/* The server's side of counting, of ending late and of a tablet that has not heard the shop left Event. */
 
 const server = sharedServer();
 

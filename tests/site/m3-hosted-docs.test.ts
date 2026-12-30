@@ -1,4 +1,4 @@
-// Attack round 3, hosted service: the go-live guide's order, and promises on the legal pages that the product breaks.
+// Hosted service: the go-live guide's order, and promises on the legal pages that the product breaks.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -7,8 +7,8 @@ const guide = read('docs/go-live-hosted.md');
 const step = (n: number) => guide.split(`<a id="step-${n}"></a>`)[1]!.split('<a id="step-')[0]!;
 const text = (p: string) => read(p).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
-describe('m3: go-live guide', () => {
-  it('H13: does not leave public sign-up open while Stripe takes test cards, or cleans up afterwards', () => {
+describe('go-live guide', () => {
+  it('does not leave public sign-up open while Stripe takes test cards, or cleans up afterwards', () => {
     // Step 8 switches sign-up on, step 12 publishes the page, step 13 is test mode, step 18 is live mode.
     const keptShut = /(sign-ups|to sign up\*\*:) \*{0,2}OFF\b/i.test(step(8));
     const cleaned = /plan_status|billing_subscriptions|paid with a test card/i.test(step(18));
@@ -16,7 +16,7 @@ describe('m3: go-live guide', () => {
   });
 });
 
-describe('m3: legal pages against the product', () => {
+describe('legal pages against the product', () => {
   it('H14a: the terms do not say a lapsed shop cannot export its members (it can)', () => {
     expect(text('terms.html')).not.toMatch(/Members screen, so its CSV export is locked/);
   });

@@ -17,8 +17,8 @@ const salesTotals = async (x: World) => {
 };
 const status = async (x: World, a: Json, dev: string) => errorOf(act(x, a, dev));
 
-describe('g3 deposits', () => {
-  it('g3-01 taking or forfeiting a deposit is never a sale, SST or points', async () => {
+describe('deposits', () => {
+  it('taking or forfeiting a deposit is never a sale, SST or points', async () => {
     const pts = async () => JSON.stringify(await rows(w, `select count(*)::int n from sales`)) + JSON.stringify((await rows(w, `select tablename from pg_tables where schemaname='public' and tablename like '%points%' or tablename='member_ledger'`)));
     const before = [await salesTotals(w), await pts()];
     await book(w, 'r1'); await take(w, 'r1', 'd1');
@@ -30,7 +30,7 @@ describe('g3 deposits', () => {
     for (const name of ['sales_by_payment', 'sales_by_item', 'tax', 'sales_by_staff']) expect(JSON.stringify(await report(w, name, ...R()))).not.toContain('5000');
   });
 
-  it('g3-02 a bill smaller than the deposit refunds the rest exactly; bigger pays the balance', async () => {
+  it('a bill smaller than the deposit refunds the rest exactly; bigger pays the balance', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 5000); await act(w, action('seat', ref('r1')));
     await sell(w, paidWith('s1', 'd1', 900));
     expect(await dep(w, 'd1')).toMatchObject({ status: 'applied', sale_id: 's1' });
@@ -46,7 +46,7 @@ describe('g3 deposits', () => {
     expect(sum(dash.byMethod as any[], (m) => m.billNettSen)).toBe(1800);
   });
 
-  it('g3-03 voiding a sale that used a deposit leaves drawer, reports and deposit consistent', async () => {
+  it('voiding a sale that used a deposit leaves drawer, reports and deposit consistent', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 500);
     await sell(w, paidWith('s1', 'd1', 500));
     const v = fx.refundAction('v1', 's1', [['s1-l0', 1], ['s1-l1', 1]], { is_void: true, total_before_rounding_sen: 900, total_sen: 900, created_at: new Date().toISOString() });
@@ -64,26 +64,24 @@ describe('g3 deposits', () => {
     expect((await depReport(w)).conflicts).toBeGreaterThan(0);
   });
 
-  it('g3-04 a deposit cannot be refunded or forfeited without a manager proof', async () => {
+  // Money given back at the counter is kept however its approval looks by the time it syncs (a role or PIN changed at the
+  // office), and said, as a refund is. What no honest tablet sends is still refused.
+  it('a refund without a provable manager approval is flagged; a made-up one is refused', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1');
     await w.db.exec(`insert into staff (id, name, role, pin) values ('cash1', 'Cashier', 'staff', '{}'), ('sup1','Sup','staff','{}');
       update staff set role_id = (select r.id from shop_roles r where r.shop_id = staff.shop_id and r.preset = 'cashier') where id = 'cash1';`);
     await fx.enrollKeys(w.db, 'cash1');
     const good = () => settle('settle', 'r1', 'd1', 'refund');
-    const variants: [string, Json][] = [];
-    const a1 = good(); delete a1.approval_proof; variants.push(['no proof', a1]);
-    const a2 = good(); delete a2.approval_proof; delete a2.approved_by; variants.push(['no approver', a2]);
-    const a3 = good(); (a3.approval_proof as Json).mac = 'AAAA'; variants.push(['bad mac', a3]);
-    variants.push(['cashier approves', settle('settle', 'r1', 'd1', 'refund', 'T1', 5000, 'cash1')]);
-    const a4 = good(); a4.action_id = randomUUID(); variants.push(['proof replayed on another action', a4]);
-    const a5 = good(); (a5.settle as Json).sen = 100; variants.push(['amount changed after proof', a5]);
-    const a6 = good(); a6.approved_by = 'stf1'; variants.push(['approver swapped', a6]);
-    const a7 = settle('seat', 'r1', 'd1', 'forfeit'); variants.push(['settle on seat', a7]);
-    const a8 = settle('save', 'r1', 'd1', 'refund'); variants.push(['settle on save', a8]);
-    const a9 = settle('take', 'r1', 'd1', 'refund'); variants.push(['settle on take', a9]);
-    const a10 = good(); (a10.settle as Json).shift_id = 'sh2'; variants.push(['other tablet drawer', a10]);
+    const refused: [string, Json][] = [];
+    const a2 = good(); delete a2.approval_proof; delete a2.approved_by; refused.push(['no approver', a2]);
+    const a5 = good(); (a5.settle as Json).sen = 100; refused.push(['amount changed after proof', a5]);
+    refused.push(['settle on seat', settle('seat', 'r1', 'd1', 'forfeit')]);
+    refused.push(['settle on save', settle('save', 'r1', 'd1', 'refund')]);
+    refused.push(['settle on take', settle('take', 'r1', 'd1', 'refund')]);
+    const a10 = good(); (a10.settle as Json).shift_id = 'sh2'; refused.push(['other tablet drawer', a10]);
+    const a11 = good(); a11.approved_by = 'nobody'; refused.push(['approver the shop never had', a11]);
     const bad: string[] = [];
-    for (const [n, a] of variants) {
+    for (const [n, a] of refused) {
       const e = await status(w, a, 'T1');
       if ((await dep(w, 'd1')).status !== 'held') { bad.push(`${n}: settled! ${e}`); break; }
     }
@@ -91,9 +89,24 @@ describe('g3 deposits', () => {
     for (const s of [[{ id: 'd1', kind: 'refund' }], 'refund', null]) await status(w, action('cancel', ref('r1'), { settle: s }), 'T1');
     expect((await dep(w, 'd1')).status).toBe('held');
     expect(bad).toEqual([]);
+
+    const flagged: [string, (r: string, d: string) => Json][] = [
+      ['no proof', (r, d) => { const a = settle('settle', r, d, 'refund'); delete a.approval_proof; return a; }],
+      ['bad mac', (r, d) => { const a = settle('settle', r, d, 'refund'); (a.approval_proof as Json).mac = 'AAAA'; return a; }],
+      ['cashier approves', (r, d) => settle('settle', r, d, 'refund', 'T1', 5000, 'cash1')],
+      ['proof replayed on another action', (r, d) => { const a = settle('settle', r, d, 'refund'); a.action_id = randomUUID(); return a; }],
+    ];
+    for (const [i, [name, make]] of flagged.entries()) {
+      const r = `r${i + 2}`, d = `d${i + 2}`;
+      await book(w, r); await take(w, r, d);
+      await act(w, make(r, d));
+      expect({ name, status: (await dep(w, d)).status }).toEqual({ name, status: 'refunded' });
+      const said = await rows(w, `select kind from owner_flags where record_id = '${r}' and kind in ('approval_unverified', 'no_permission')`);
+      expect({ name, said: said.length > 0 }).toEqual({ name, said: true });
+    }
   });
 
-  it('g3-05 proof amount is bound to the deposit, not to what the tablet says it is', async () => {
+  it('proof amount is bound to the deposit, not to what the tablet says it is', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 50000);
     // a manager approved "5 sen back"; the server refunds the whole RM500
     const e = await status(w, settle('settle', 'r1', 'd1', 'refund', 'T1', 5), 'T1');
@@ -171,7 +184,7 @@ describe('g3 deposits', () => {
     });
   }
 
-  it('g3-06 deposit method, amount and ownership checks', async () => {
+  it('deposit method, amount and ownership checks', async () => {
     await book(w, 'r1'); await book(w, 'r2');
     const bad: string[] = [];
     for (const m of ['credit', 'deposit', 'nope', '']) {
@@ -187,7 +200,7 @@ describe('g3 deposits', () => {
     expect(bad).toEqual([]);
   });
 
-  it('g3-07 a sale at another outlet or with a made-up deposit is at least flagged', async () => {
+  it('a sale at another outlet or with a made-up deposit is at least flagged', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 900);
     await sell(w, paidWith('s-other', 'd1', 900, 'T2'), 'T2');
     const [s1] = await rows(w, `select review_flags, outlet_id from sales where id = 's-other'`);
@@ -198,7 +211,7 @@ describe('g3 deposits', () => {
     expect(s1.review_flags.length).toBeGreaterThan(0);
   });
 
-  it('g3-08 back office: a deposit settles once; cash refund refused; needs refund permission; held one blocks cancel', async () => {
+  it('back office: a deposit settles once; cash refund refused; needs refund permission; held one blocks cancel', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 5000);
     await book(w, 'r2'); await take(w, 'r2', 'd2', 5000, 'T1', { method: 'card' });
     const ba = (p: Json, u = w.owner) => rpc(w, u, 'bo_reservation_action($1::jsonb)', [JSON.stringify(p)]);
@@ -220,7 +233,7 @@ describe('g3 deposits', () => {
     }
   });
 
-  it('g3-09 the daily report deposits section agrees with the deposits report', async () => {
+  it('the daily report deposits section agrees with the deposits report', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 5000);
     await book(w, 'r2'); await take(w, 'r2', 'd2', 2000); await act(w, settle('cancel', 'r2', 'd2', 'refund', 'T1', 2000));
     const [s] = await rows(w, `select report_snapshot($1, $2::date) r`, [DEFAULT_SHOP, today()]);
@@ -228,7 +241,7 @@ describe('g3 deposits', () => {
     expect(s.r.deposits).toEqual({ takenSen: 7000, appliedSen: 0, refundedSen: 2000, forfeitedSen: 0, heldSen: 5000 });
   });
 
-  it('g3-10 lapsed shop: tablet deposit actions already made offline, and back office writes', async () => {
+  it('lapsed shop: tablet deposit actions already made offline, and back office writes', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1', 5000);
     await w.db.query(`update shops set plan = 'starter', plan_status = 'canceled', trial_ends_at = null, current_period_end = now() - interval '60 days' where id = $1`, [DEFAULT_SHOP]);
     const tries: [string, () => Promise<unknown>][] = [

@@ -28,7 +28,7 @@ beforeEach(async () => {
   `);
 });
 
-describe('1. server-only phone secrets', () => {
+describe('server-only phone secrets', () => {
   it('a signed-in back-office user cannot read the salt or the phone hash', async () => {
     for (const u of [owner, manager]) {
       await expect(asUser(u, `select phone_salt from loyalty_settings`)).rejects.toThrow(/permission denied/);
@@ -78,7 +78,7 @@ describe('the back office column lists', () => {
   });
 });
 
-describe('2. a refund approved with a valid proof is audited as verified', () => {
+describe('a refund approved with a valid proof is audited as verified', () => {
   beforeEach(async () => {
     await fx.push(db, t1, 'sync_push_sale', fx.saleAction('s1'));
   });
@@ -104,7 +104,7 @@ describe('2. a refund approved with a valid proof is audited as verified', () =>
   });
 });
 
-describe('3. audit_purge_runs keys', () => {
+describe('audit_purge_runs keys', () => {
   it('has a foreign key to shops and a (shop_id, id) key', async () => {
     const fk = await db.query(
       `select 1 from pg_constraint where conrelid = 'audit_purge_runs'::regclass and contype = 'f' and confrelid = 'shops'::regclass`);

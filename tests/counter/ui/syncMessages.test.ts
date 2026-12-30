@@ -3,7 +3,7 @@ import { PinError, ValidationError } from '../../../src/counter/services/errors'
 import { AuthSyncError, RejectedSyncError, TransientSyncError } from '../../../src/counter/sync/transport';
 import { syncErrorMessage } from '../../../src/counter/ui/syncMessages';
 
-/* Fix wave item 13: what staff see when a sync action fails. Never raw error text. */
+/* What staff see when a sync action fails. Never raw error text. */
 describe('syncErrorMessage', () => {
   it('says what to do for each kind of failure', () => {
     expect(syncErrorMessage(new TransientSyncError('fetch failed: ECONNRESET 10.0.0.1'))).toBe('No connection — try again');

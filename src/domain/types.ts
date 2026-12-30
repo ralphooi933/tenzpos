@@ -243,6 +243,8 @@ export interface CartInput {
 
 export interface PricingContext {
   variants: Record<string, Variant>;
+  /** Every item size, archived ones too: prices lines fixed when ordered. Absent = `variants`. */
+  allVariants?: Record<string, Variant>;
   promotions: Promotion[];
   /** Campaigns the promotions may belong to; a promotion whose campaign is missing here is not active. */
   campaigns?: Campaign[];

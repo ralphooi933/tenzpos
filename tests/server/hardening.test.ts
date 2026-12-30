@@ -10,7 +10,7 @@ import {
   stockAction, type Json,
 } from './fixtures';
 
-/* Stage 3 fix wave, server items 1–7 and 22 (see the fix-wave report). */
+/* What the server refuses or corrects in what a tablet sends. */
 
 let db: PGlite;
 let t1: string;
@@ -37,7 +37,7 @@ function saleWith(id: string, sale: Json, line0: Json = {}): Json {
 
 const BAD_TOTALS = 'rejected: bad totals';
 
-describe('item 1: sale totals are checked', () => {
+describe('sale totals are checked', () => {
   it('accepts the consistent fixture sale', async () => {
     expect((await push(t1, 'sync_push_sale', saleAction('s1'))).status).toBe('ok');
   });
@@ -115,7 +115,7 @@ describe('payment reference', () => {
   });
 });
 
-describe('item 1: refund totals are checked', () => {
+describe('refund totals are checked', () => {
   beforeEach(async () => {
     await push(t1, 'sync_push_sale', saleAction('s1'));
   });
@@ -178,7 +178,7 @@ describe('item 1: refund totals are checked', () => {
   });
 });
 
-describe('item 1: cash movements are checked', () => {
+describe('cash movements are checked', () => {
   it('rejects a zero or negative amount and an unknown kind', async () => {
     await expect(push(t1, 'sync_push_cash', cashAction('cm1', { sen: 0 }))).rejects.toThrow(BAD_TOTALS);
     await expect(push(t1, 'sync_push_cash', cashAction('cm2', { sen: -5 }))).rejects.toThrow(BAD_TOTALS);
@@ -188,7 +188,7 @@ describe('item 1: cash movements are checked', () => {
   });
 });
 
-describe('item 2: stock movements', () => {
+describe('stock movements', () => {
   it('rejects a movement for a variant the server does not have, on every RPC', async () => {
     const s = stockAction([movement('in1', { type: 'baked_in', qty: 5, variant_id: 'ghost', request_id: 'req-in1' })]);
     await expect(push(t1, 'sync_push_stock', s)).rejects.toThrow('rejected: unknown variant');
@@ -260,7 +260,7 @@ describe('item 2: stock movements', () => {
   });
 });
 
-describe('item 3: shift compare-and-swap', () => {
+describe('shift compare-and-swap', () => {
   const closed = (over: Json = {}) =>
     shift('sh1', { closed_at: '2026-11-21T10:00:00.000Z', closed_by: 'stf1', counted_cash_sen: 15000, expected_cash_sen: 15000, version: 2, ...over });
 
@@ -294,7 +294,7 @@ describe('item 3: shift compare-and-swap', () => {
   });
 });
 
-describe('item 4: a second open shift from the same device', () => {
+describe('a second open shift from the same device', () => {
   it('auto-closes the old shift, flags it and accepts the new one', async () => {
     const r = await push(t1, 'sync_push_shift', shiftAction(shift('sh2', { opened_at: '2026-11-21T05:00:00.000Z', version: 1 }), 0));
     expect(r).toEqual({ status: 'ok' });
@@ -308,7 +308,8 @@ describe('item 4: a second open shift from the same device', () => {
     });
   });
 
-  it('still rejects an open shift from another device', async () => {
+  it('still rejects an open shift from another device in a shared drawer', async () => {
+    await db.query(`insert into device_drawers (shop_id, device_id, outlet_id, drawer_id) select shop_id, 'T2', outlet_id, drawer_id from shifts where id = 'sh1'`);
     await expect(
       push(t2, 'sync_push_shift', shiftAction(shift('sh3', { device_id: 'T2', version: 1 }), 0)),
     ).rejects.toThrow('rejected: shift already open');
@@ -316,7 +317,7 @@ describe('item 4: a second open shift from the same device', () => {
   });
 });
 
-describe('item 5: changing the opening float needs an owner', () => {
+describe('changing the opening float needs an owner', () => {
   it('on an open shift too', async () => {
     const edit = shift('sh1', { opening_float_sen: 5000, version: 2 });
     await expect(push(t1, 'sync_push_shift', shiftAction(edit, 1))).rejects.toThrow('rejected: approver not owner');
@@ -326,7 +327,7 @@ describe('item 5: changing the opening float needs an owner', () => {
   });
 });
 
-describe('item 6: hardening', () => {
+describe('hardening', () => {
   it('every security definer function, and preorder_moves_forward, pins search_path to pg_catalog, public, pg_temp', async () => {
     const r = await db.query<{ name: string; schema: string; config: string[] | null }>(
       `select p.proname as name, n.nspname as schema, p.proconfig as config from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -349,7 +350,7 @@ describe('item 6: hardening', () => {
   });
 });
 
-describe('item 7: sync_pull skips an unknown table', () => {
+describe('sync_pull skips an unknown table', () => {
   it('returns the other changes and moves the cursor past it', async () => {
     const before = (await one<{ m: number }>(`select max(seq)::int as m from change_log`)).m;
     await db.exec(`insert into change_log (shop_id, table_name, row_id, op) values ('00000000-0000-4000-8000-000000000001', 'mystery', 'x1', 'upsert');
@@ -362,7 +363,7 @@ describe('item 7: sync_pull skips an unknown table', () => {
   });
 });
 
-describe('item 22: a pre-order id owned by another device', () => {
+describe('a pre-order id owned by another device', () => {
   it('is rejected as wrong device', async () => {
     await db.exec(`
       insert into preorders (id, device_id, customer_name, phone, pickup_at, notes, status, lines, sale_id, version, created_at, updated_at, staff_id)
@@ -374,7 +375,7 @@ describe('item 22: a pre-order id owned by another device', () => {
   });
 });
 
-describe('item 3: any server-side shift update bumps the version', () => {
+describe('any server-side shift update bumps the version', () => {
   it('so a tablet edit built on the older version conflicts', async () => {
     await db.exec(`update shifts set opening_float_sen = 0 where id = 'sh1'`); // an owner edit on the back office
     expect(await one(`select version from shifts`)).toEqual({ version: 2 });

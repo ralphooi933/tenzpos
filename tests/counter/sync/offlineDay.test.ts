@@ -18,7 +18,7 @@ import { FakeTimers } from './fakeTimers';
 import { pgliteTransport, seedServerFromDexie } from './pgliteTransport';
 
 /*
- * Review Focus 2: the tablet is offline for a whole trading day, driving the same services the
+ * The tablet is offline for a whole trading day, driving the same services the
  * counter screens call, while the scheduler keeps trying. Then the network comes back with three
  * responses lost after commit, and everything must arrive exactly once and agree with the tablet.
  */
@@ -152,8 +152,8 @@ describe('a whole day offline, then reconnecting', () => {
       if (i === 30) await refund(6, false); // duitnow, not restocked
       if (i === 32) await act(() => voidSale(deps, { requestId: 'void-20', staffId: aina, ownerPin: OWNER_PIN, saleId: sales[20]!.sale.id }));
       if (i === 36) await act(() => voidSale(deps, { requestId: 'void-24', staffId: aina, ownerPin: OWNER_PIN, saleId: sales[24]!.sale.id }));
-      // Sale 27 used RM5OFF. Spec 5.15 (design spec line 190): "a voucher used on a refunded sale
-      // is not made usable again"; the Stage 2 ruling applies it to voids too. So the void below
+      // Sale 27 used RM5OFF. The rule is that "a voucher used on a refunded sale
+      // is not made usable again"; and it applies to voids too. So the void below
       // must leave the voucher used, locally and on the server.
       if (i === 38) await act(() => voidSale(deps, { requestId: 'void-27', staffId: aina, ownerPin: OWNER_PIN, saleId: sales[27]!.sale.id }));
     }
@@ -241,9 +241,12 @@ describe('a whole day offline, then reconnecting', () => {
       { id: closed.id, closed: true, counted_cash_sen: 123_450, expected_cash_sen: closed.expectedCashSen },
     ]);
 
+    // An honest day raises no alert.
+    expect(await rows('select kind, detail from owner_flags')).toEqual([]);
+
     const voucherSales = localSales.filter((s) => s.summary.voucherCode !== null);
     expect(voucherSales).toHaveLength(10);
-    // The voided voucher sale still counts as a use (spec 5.15).
+    // The voided voucher sale still counts as a use.
     const voided = voucherSales.find((s) => s.id === sales[27]!.sale.id)!;
     expect(voided).toMatchObject({ status: 'voided', summary: { voucherCode: 'RM5OFF' } });
     expect(voucherSales.every((s) => s.voucherStatus === 'confirmed' && !s.voucherProvisional)).toBe(true);

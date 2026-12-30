@@ -85,9 +85,10 @@ describe('sync_push_sale', () => {
     await expect(push(t1, 'sync_push_sale', a)).rejects.toThrow('rejected: wrong device');
   });
 
-  it('accepts a voided sale snapshot', async () => {
+  it('keeps a sale sent as voided as completed (only a void voids it), and says so', async () => {
     await push(t1, 'sync_push_sale', saleAction('s1', { status: 'voided' }));
-    expect((await one<{ status: string }>(`select status from sales`)).status).toBe('voided');
+    expect((await one<{ status: string }>(`select status from sales`)).status).toBe('completed');
+    expect(await count(`select * from owner_flags where detail -> 'flags' ? 'status_differs'`)).toBe(1);
   });
 
   it('keeps the original voucherUsedCount in the stored result', async () => {
@@ -213,10 +214,13 @@ describe('sync_push_refund', () => {
     expect(await count(`select * from stock_movements where ref_id = 'r1' and type = 'refund_return'`)).toBe(1);
   });
 
-  it('rejects an approver without the refund permission (a cashier)', async () => {
+  it('keeps a refund approved by someone without the refund permission, and says so; an unknown approver is refused', async () => {
     await db.exec(`insert into staff (id, name, role, pin) values ('csh1', 'Cashier', 'staff', '{}')`);
+    const ghost = refundAction('r0', 's1', [['s1-l0', 1]], { approved_by: 'nobody' });
+    await expect(push(t1, 'sync_push_refund', ghost)).rejects.toThrow('rejected: approver lacks permission (refund)');
     const r = refundAction('r1', 's1', [['s1-l0', 1]], { approved_by: 'csh1' });
-    await expect(push(t1, 'sync_push_refund', r)).rejects.toThrow('rejected: approver lacks permission (refund)');
+    expect(await push(t1, 'sync_push_refund', r)).toEqual({ status: 'ok' });
+    expect(await count(`select * from owner_flags where kind = 'no_permission' and record_id = 'r1'`)).toBe(1);
   });
 
   it('rejects a refund for a sale the server does not have', async () => {
@@ -288,7 +292,7 @@ describe('sync_push_stock', () => {
 });
 
 describe('sync_push_shift', () => {
-  // Each update names the version it was built from (fix wave item 3; legacy rows: hardening.test.ts).
+  // Each update names the version it was built from (legacy rows: hardening.test.ts).
   const act = (s: Json, base: number) => ({ action_id: randomUUID(), shift: s, base_version: base });
 
   it('closes a shift, and changing a closed shift’s cash needs an owner', async () => {
@@ -307,8 +311,9 @@ describe('sync_push_shift', () => {
     await expect(push(t1, 'sync_push_shift', act(shift('sh1', { version: 3 }), 2))).rejects.toThrow('rejected: shift reopened');
   });
 
-  it('allows one open shift at a time, across devices', async () => {
+  it('allows one open shift at a time in a shared drawer', async () => {
     expect(await push(t1, 'sync_push_shift', { action_id: randomUUID(), shift: shift() })).toEqual({ status: 'ok' });
+    await db.query(`insert into device_drawers (shop_id, device_id, outlet_id, drawer_id) select shop_id, 'T2', outlet_id, drawer_id from shifts where id = 'sh1'`);
     await expect(
       push(t2, 'sync_push_shift', { action_id: randomUUID(), shift: shift('sh3', { device_id: 'T2' }) }),
     ).rejects.toThrow('rejected: shift already open');
@@ -418,16 +423,11 @@ describe('privileges', () => {
   });
 });
 
-describe('fix round 1: permanent rejections and conflict replay', () => {
-  it('rejects a sale whose shift the server does not have', async () => {
-    await db.exec(`insert into vouchers (id, code, kind, max_uses) values ('vc1', 'SAVE5', '{"type":"amount","sen":500}', 1)`);
-    const a = saleAction('s1', { shift_id: 'nope', voucher_code: 'SAVE5' });
-    await expect(push(t1, 'sync_push_sale', a)).rejects.toThrow('rejected: shift missing');
-    expect((await one<{ used_count: number }>(`select used_count from vouchers`)).used_count).toBe(0);
-  });
-
-  it('accepts a sale with no shift', async () => {
-    expect((await push(t1, 'sync_push_sale', saleAction('s1', { shift_id: null }))).status).toBe('ok');
+describe('permanent rejections and conflict replay', () => {
+  it('keeps a sale whose shift the server does not have, or with no shift, and says it is in no drawer count', async () => {
+    expect((await push(t1, 'sync_push_sale', saleAction('s1', { shift_id: 'nope' }))).status).toBe('ok');
+    expect((await push(t1, 'sync_push_sale', saleAction('s2', { shift_id: null }))).status).toBe('ok');
+    expect(await count(`select * from owner_flags where kind = 'sale_review' and detail -> 'flags' ? 'no_shift'`)).toBe(2);
   });
 
   it('replays a lost pre-order conflict as a conflict', async () => {

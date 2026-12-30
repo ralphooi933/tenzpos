@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ShopRole } from '../../services/auth';
-import { listRoles, setMemberRole, type RoleRow } from '../../services/roles';
+import { listRoles, myPermissions, setMemberRole, type RoleRow } from '../../services/roles';
 import { inviteMember, listTeam, removeMember, withdrawInvite, type Team as TeamData } from '../../services/team';
 import { useBoDeps } from '../BoDepsContext';
 import { useShop } from '../ShopContext';
@@ -13,7 +13,8 @@ const ROLE_LABEL: Record<ShopRole, string> = { owner: 'Owner', manager: 'Manager
 /** People who can sign in to this shop: its members and the invitations still waiting. */
 export function Team() {
   const deps = useBoDeps();
-  const { shopId, whoami } = useShop();
+  // Lapsed: only removing people and withdrawing invitations works.
+  const { shopId, whoami, readOnly } = useShop();
   const myRole = whoami?.shops.find((s) => s.id === shopId)?.role;
   const [team, setTeam] = useState<TeamData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +23,8 @@ export function Team() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [roles, setRoles] = useState<RoleRow[]>([]);
+  // A manager with a role of their own may invite tablet staff only.
+  const [limited, setLimited] = useState(false);
   // The person whose removal is waiting for a second click.
   const [removing, setRemoving] = useState<string | null>(null);
 
@@ -35,6 +38,13 @@ export function Team() {
 
   useEffect(() => {
     listRoles(deps).then(setRoles, () => undefined);
+    myPermissions(deps).then(
+      (p) => {
+        setLimited(!p.unrestricted);
+        if (!p.unrestricted) setRole('staff');
+      },
+      () => undefined,
+    );
   }, [deps]);
 
   async function changeOverride(userId: string, roleId: string) {
@@ -85,6 +95,7 @@ export function Team() {
       <p className="mt-1 max-w-2xl text-ink-2">
         People who sign in to this back office. They are asked to join when they sign in or sign up with the invited email address. An invitation lasts seven days.
       </p>
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
       <form
         aria-label="Invite form"
         noValidate
@@ -97,7 +108,7 @@ export function Team() {
         <Field label="Role">
           <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value as ShopRole)}>
             {myRole === 'owner' ? <option value="owner">Owner</option> : null}
-            <option value="manager">Manager</option>
+            {limited ? null : <option value="manager">Manager</option>}
             <option value="staff">Staff</option>
           </select>
         </Field>
@@ -118,6 +129,7 @@ export function Team() {
           </p>
         ) : null}
       </form>
+      </fieldset>
 
       <h2 className="mt-6 text-lg font-bold">Members</h2>
       {team ? (
@@ -131,6 +143,7 @@ export function Team() {
                     aria-label={`Back-office permissions for ${m.email ?? m.userId}`}
                     className={`${inputClass} !min-h-0 py-1 text-sm`}
                     value={m.roleId ?? ''}
+                    disabled={readOnly}
                     onChange={(e) => void changeOverride(m.userId, e.target.value)}
                   >
                     <option value="">Everything</option>

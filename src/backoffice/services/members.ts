@@ -2,10 +2,12 @@ import { formatMyPhone, isValidDateISO, normalizeMyPhone, validTopUpMethod } fro
 import { DEFAULT_LOYALTY, type LoyaltySettings, type Tier } from '../../domain/loyalty';
 import { ValidationError } from '../../counter/services/errors';
 import { toCamel, toSnake } from '../../counter/sync/mapping';
-import { selectAll, type Row } from '../data/gateway';
+import { GatewayError, selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
 import { toCsv } from './exportData';
-import { parseCsv } from './itemImport';
+import { assertUnchanged, snapshot } from './unchanged';
+import { AlreadySaved, alreadySaved, EARLIER_SAVE } from './saved';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, NOT_UTF8, parseCsv, TOO_BIG_FILE, TOO_MANY_ROWS } from './itemImport';
 
 export interface BoMember {
   id: string;
@@ -21,9 +23,14 @@ export interface BoMember {
   joinedOn: string;
   marketingConsent: boolean;
   active: boolean;
+  /** The editable fields as loaded, so a form left open writes only what the person changed. */
+  was?: MemberFields;
 }
 
+export type MemberFields = Pick<BoMember, 'phone' | 'name' | 'email' | 'birthday' | 'notes' | 'marketingConsent' | 'active'>;
+
 export interface MemberInput {
+  was?: MemberFields;
   id?: string;
   phone: string;
   name: string;
@@ -35,6 +42,12 @@ export interface MemberInput {
 }
 
 const asMember = (r: Row): BoMember => {
+  const m = memberOf(r);
+  const { phone, name, email, birthday, notes, marketingConsent, active } = m;
+  return { ...m, was: { phone, name, email, birthday, notes, marketingConsent, active } };
+};
+
+const memberOf = (r: Row): BoMember => {
   const c = toCamel(r);
   return {
     id: c.id as string,
@@ -98,7 +111,7 @@ export async function saveMember(deps: BoDeps, m: MemberInput): Promise<BoMember
   ]);
   if (clash.length > 0) throw new ValidationError('That phone number is already a member');
   const now = deps.now().toISOString();
-  const fields = {
+  const all: Record<string, unknown> = {
     phone: v.phone,
     name: v.name,
     email: v.email,
@@ -106,13 +119,16 @@ export async function saveMember(deps: BoDeps, m: MemberInput): Promise<BoMember
     notes: m.notes ?? '',
     marketingConsent: m.marketingConsent ?? false,
     active: m.active ?? true,
-    updatedAt: now,
   };
   if (existing.length > 0) {
-    const [row] = await deps.gw.update('members', toSnake(fields), [{ col: 'id', op: 'eq', value: id }]);
+    // With `was` (a form, or an import), a field the person did not touch keeps what is stored now.
+    const was = m.was as Record<string, unknown> | undefined;
+    const changed = Object.fromEntries(Object.entries(all).filter(([k, v]) => !was || (v ?? '') !== (was[k] ?? '')));
+    if (Object.keys(changed).length === 0) return asMember(existing[0]!);
+    const [row] = await deps.gw.update('members', toSnake({ ...changed, updatedAt: now }), [{ col: 'id', op: 'eq', value: id }]);
     return asMember(row!);
   }
-  const [row] = await deps.gw.insert('members', [toSnake({ id, ...fields, createdAt: now })]);
+  const [row] = await deps.gw.insert('members', [toSnake({ id, ...all, updatedAt: now, createdAt: now })]);
   return asMember(row!);
 }
 
@@ -131,7 +147,7 @@ export async function loadLoyaltySettings(deps: BoDeps): Promise<LoyaltySettings
   };
 }
 
-export async function saveLoyaltySettings(deps: BoDeps, s: LoyaltySettings): Promise<void> {
+export async function saveLoyaltySettings(deps: BoDeps, s: LoyaltySettings, was?: LoyaltySettings): Promise<void> {
   const ints = [s.earnPointsPerRm, s.redeemPointsPerRm, s.minRedeemPoints];
   if (!ints.every((n) => Number.isInteger(n) && n >= 0)) throw new ValidationError('Use whole numbers');
   if (s.earnPointsPerRm > 10000) throw new ValidationError('Points per RM1 is too high');
@@ -139,6 +155,7 @@ export async function saveLoyaltySettings(deps: BoDeps, s: LoyaltySettings): Pro
   if (s.expiryMonths !== null && (!Number.isInteger(s.expiryMonths) || s.expiryMonths < 1 || s.expiryMonths > 120)) {
     throw new ValidationError('Expiry must be 1 to 120 months, or none');
   }
+  if (was) assertUnchanged(snapshot(was), await loadLoyaltySettings(deps), s);
   await deps.gw.upsert(
     'loyalty_settings',
     [toSnake({ id: 'loyalty', enabled: s.enabled, earnPointsPerRm: s.earnPointsPerRm, redeemPointsPerRm: s.redeemPointsPerRm, minRedeemPoints: s.minRedeemPoints, expiryMonths: s.expiryMonths, updatedAt: deps.now().toISOString() })],
@@ -195,6 +212,8 @@ export interface LedgerRow {
   note: string;
   method: string | null;
   createdAt: string;
+  /** Who took a counter top-up (credit only). */
+  staffName?: string | null;
 }
 
 export async function pointsHistory(deps: BoDeps, memberId: string): Promise<LedgerRow[]> {
@@ -206,17 +225,31 @@ export async function pointsHistory(deps: BoDeps, memberId: string): Promise<Led
 }
 
 export async function creditHistory(deps: BoDeps, memberId: string): Promise<LedgerRow[]> {
+  // Who took each counter top-up.
+  const names = new Map((await selectAll(deps.gw, 'staff', { order: [{ col: 'id' }] })).map((s) => [s.id as string, s.name as string]));
   const rows = await selectAll(deps.gw, 'credit_ledger', {
     filters: [{ col: 'member_id', op: 'eq', value: memberId }],
     order: [{ col: 'created_at', desc: true }, { col: 'id' }],
   });
-  return rows.map((r) => ({ id: r.id as string, kind: r.kind as string, amount: Number(r.amount_sen), note: (r.note as string) ?? '', method: (r.method as string | null) ?? null, createdAt: r.created_at as string }));
+  return rows.map((r) => ({ id: r.id as string, kind: r.kind as string, amount: Number(r.amount_sen), note: (r.note as string) ?? '', method: (r.method as string | null) ?? null, createdAt: r.created_at as string, staffName: names.get(r.staff_id as string) ?? null }));
 }
 
-export async function adjustPoints(deps: BoDeps, memberId: string, points: number, note: string): Promise<number> {
-  if (!Number.isInteger(points) || points === 0) throw new ValidationError('Enter the points to add or take off');
-  const r = await deps.gw.rpc<{ balance: number }>('bo_member_points_adjust', { p: { member_id: memberId, points, note, request_id: deps.newId() } });
+/** Sends one ledger entry under the form's id; says so when the server had already done it. */
+async function ledger(deps: BoDeps, rpc: string, p: Row): Promise<number> {
+  let r: { balance: number; duplicate?: boolean; at?: string };
+  try {
+    r = await deps.gw.rpc(rpc, { p });
+  } catch (e) {
+    if (e instanceof GatewayError && e.reason === 'request id reused') throw new AlreadySaved(EARLIER_SAVE);
+    throw e;
+  }
+  if (r.duplicate) throw alreadySaved(r.at);
   return r.balance;
+}
+
+export async function adjustPoints(deps: BoDeps, memberId: string, points: number, note: string, formId = deps.newId()): Promise<number> {
+  if (!Number.isInteger(points) || points === 0) throw new ValidationError('Enter the points to add or take off');
+  return ledger(deps, 'bo_member_points_adjust', { member_id: memberId, points, note, request_id: formId });
 }
 
 /** A top-up (positive, paid by `method`) or a credit adjustment (either sign). */
@@ -227,13 +260,13 @@ export async function changeCredit(
   kind: 'topup' | 'adjust',
   note = '',
   method = '',
+  formId = deps.newId(),
 ): Promise<number> {
   if (!Number.isInteger(amountSen) || amountSen === 0) throw new ValidationError('Enter an amount');
   if (kind === 'topup' && !validTopUpMethod(method)) throw new ValidationError('Choose how it was paid');
   if (kind === 'adjust' && method !== '') throw new ValidationError('An adjustment is not a payment');
   if (kind === 'topup' && amountSen < 0) throw new ValidationError('A top-up must be more than zero');
-  const r = await deps.gw.rpc<{ balance: number }>('bo_member_credit', { p: { member_id: memberId, amount_sen: amountSen, kind, note, method, request_id: deps.newId() } });
-  return r.balance;
+  return ledger(deps, 'bo_member_credit', { member_id: memberId, amount_sen: amountSen, kind, note, method, request_id: formId });
 }
 
 export async function expirePoints(deps: BoDeps): Promise<{ members: number; points: number }> {
@@ -271,14 +304,19 @@ const EXPORT_COLUMNS = [
   { key: 'joined', header: 'joined' },
 ];
 
+/** A cell the export protected, or one that already looks protected: one more apostrophe, which the import takes off. */
+const protect = (s: string): string => (/^'*[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+const unprotect = (s: string): string => (/^'+[=+\-@\t\r]/.test(s) ? s.slice(1) : s);
+
 export function membersToCsv(members: BoMember[], tiers: Tier[]): string {
   const rows = members.map((m) => ({
     phone: formatMyPhone(m.phone),
-    name: m.name,
+    // toCsv adds the apostrophe to formula-like text itself; this covers text that already starts with one.
+    name: m.name.startsWith("'") ? protect(m.name) : m.name,
     email: m.email ?? '',
     birthday: m.birthday ?? '',
     marketing_consent: m.marketingConsent ? 'yes' : 'no',
-    notes: m.notes,
+    notes: m.notes.startsWith("'") ? protect(m.notes) : m.notes,
     tier: tiers.find((t) => t.id === m.tierId)?.name ?? '',
     points: m.pointsBalance,
     credit: (m.creditBalanceSen / 100).toFixed(2),
@@ -305,12 +343,17 @@ const YES = /^(y|yes|true|1)$/i;
 
 /** Reads CSV text (columns: phone, name, optional email, birthday, marketing_consent, notes) into a row-by-row plan. */
 export function planMemberImport(text: string, existing: BoMember[]): MemberImportPlan {
+  if (text.length > IMPORT_MAX_BYTES) throw new Error(TOO_BIG_FILE);
+  if (text.includes('\uFFFD')) throw new Error(NOT_UTF8);
   const g = parseCsv(text);
   if (g.rows.length === 0) throw new Error('The file is empty');
+  if (g.rows.length > IMPORT_MAX_ROWS + 1) throw new Error(TOO_MANY_ROWS);
   const head = g.rows[0]!.map((h) => h.trim().toLowerCase());
   const known = COLUMNS.map((c) => c.key);
+  // The export's other columns are accepted and left alone: an import never changes them.
+  const ignored = EXPORT_COLUMNS.map((c) => c.header).filter((h) => !known.includes(h));
   for (const h of head) {
-    if (h !== '' && !known.includes(h)) throw new Error(`Unknown column "${h}" (the columns are ${known.join(', ')})`);
+    if (h !== '' && !known.includes(h) && !ignored.includes(h)) throw new Error(`Unknown column "${h}" (the columns are ${known.join(', ')})`);
   }
   for (const need of ['phone', 'name']) if (!head.includes(need)) throw new Error(`Missing column: ${need}`);
   const byPhone = new Map(existing.map((m) => [m.phone, m]));
@@ -321,7 +364,9 @@ export function planMemberImport(text: string, existing: BoMember[]): MemberImpo
     const line = g.lines[i + 1] ?? i + 2;
     const rec: Record<string, string> = {};
     head.forEach((h, c) => {
-      if (h !== '') rec[h] = (cells[c] ?? '').trim();
+      const cell = cells[c] ?? '';
+      // Notes come back exactly as they were written; the other fields are trimmed.
+      if (h !== '') rec[h] = unprotect(h === 'notes' ? (cell.trim() === '' ? '' : cell) : cell.trim());
     });
     const phone = normalizeMyPhone(rec.phone ?? '');
     const messages: string[] = [];
@@ -337,14 +382,15 @@ export function planMemberImport(text: string, existing: BoMember[]): MemberImpo
     }
     const found = byPhone.get(phone);
     const input: MemberInput = {
-      ...(found ? { id: found.id } : {}),
+      ...(found ? { id: found.id, was: found.was } : {}),
       phone,
       name: rec.name!,
-      email: rec.email ?? '',
-      birthday: rec.birthday ?? '',
-      notes: head.includes('notes') ? (rec.notes ?? '') : (found?.notes ?? ''),
-      marketingConsent: head.includes('marketing_consent') ? YES.test(rec.marketing_consent ?? '') : (found?.marketingConsent ?? false),
-      active: true,
+      // A missing column or an empty cell keeps what is on file, and an import never switches a member back on.
+      email: rec.email || (found?.email ?? ''),
+      birthday: rec.birthday || (found?.birthday ?? ''),
+      notes: rec.notes || (found?.notes ?? ''),
+      marketingConsent: rec.marketing_consent ? YES.test(rec.marketing_consent) : (found?.marketingConsent ?? false),
+      active: found?.active ?? true,
     };
     const same =
       found &&

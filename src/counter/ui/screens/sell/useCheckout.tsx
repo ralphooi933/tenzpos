@@ -16,7 +16,6 @@ export function useCheckout({
   settings,
   collect,
   setCollect,
-  discountApprover,
   openCollect,
   onCollectOpened,
   resetSale,
@@ -26,7 +25,6 @@ export function useCheckout({
   settings: Settings | undefined;
   collect: CollectDetails | null;
   setCollect: (c: CollectDetails | null) => void;
-  discountApprover: string | null;
   /** Open with the Collect dialog up (Pickups' New order button). */
   openCollect: boolean;
   onCollectOpened: (() => void) | undefined;
@@ -61,7 +59,7 @@ export function useCheckout({
           ctx={ctx}
           settings={settings}
           staff={staff}
-          approvedBy={discountApprover ?? undefined}
+          approval={cartApi.discountOwner?.approval ?? null}
           preorder={collect ?? undefined}
           startWith={payWith}
           onClose={() => setPaying(false)}

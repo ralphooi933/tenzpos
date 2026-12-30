@@ -101,12 +101,14 @@ describe('reservations', () => {
     expect(await fx.count(db, `select 1 from audit_log where action like 'reservation.%'`)).toBeGreaterThanOrEqual(2);
   });
 
-  it('a cashier views and seats but cannot create or cancel', async () => {
+  // A cancel that happened at the counter is kept whatever the person's role is by the time it syncs, and said.
+  it('a cashier views and seats but cannot create; a cancel by one is kept and flagged', async () => {
     await expect(act(action('save', booking('r1'), 'T1', { staff_id: 'cash1' }))).rejects.toThrow(/no permission \(reservations\)/);
     await book('r1');
-    await expect(act(action('cancel', { id: 'r1', device_id: 'T1', created_at: now() }, 'T1', { staff_id: 'cash1' })))
-      .rejects.toThrow(/no permission \(reservations\)/);
     await act(action('seat', { id: 'r1', device_id: 'T1', created_at: now() }, 'T1', { staff_id: 'cash1' }));
+    await act(action('cancel', { id: 'r1', device_id: 'T1', created_at: now() }, 'T1', { staff_id: 'cash1' }));
+    expect((await res('r1')).status).toBe('cancelled');
+    expect(await flagCount('no_permission')).toBe(1);
   });
 
   it('never gives a tablet the full phone number', async () => {
@@ -207,15 +209,18 @@ describe('deposits', () => {
     expect((await dep('d1')).status).toBe('forfeited');
   });
 
-  it('refunds and forfeits need a manager with a proof', async () => {
-    await expect(act(settle('cancel', 'r1', 'd1', 'refund', 'T1', 5000, 'cash1'))).rejects.toThrow(/approval|permission/);
-    const bare = settle('cancel', 'r1', 'd1', 'refund');
-    delete bare.approval_proof;
-    await expect(act(bare)).rejects.toThrow(/approv/);
+  // Money given back at the counter is kept and flagged if the approval cannot be proven by the time it syncs; an amount
+  // that is not the deposit's own is still refused.
+  it('refunds and forfeits without a provable manager approval are flagged; a changed amount is refused', async () => {
     const tampered = settle('cancel', 'r1', 'd1', 'refund');
     (tampered.settle as Json).sen = 100;
     await expect(act(tampered)).rejects.toThrow(/proof/);
     expect((await dep('d1')).status).toBe('held');
+    const bare = settle('cancel', 'r1', 'd1', 'refund');
+    delete bare.approval_proof;
+    await act(bare);
+    expect((await dep('d1')).status).toBe('refunded');
+    expect(await flagCount('approval_unverified')).toBe(1);
   });
 
   it('refuses a sale whose totals do not add up with the deposit', async () => {

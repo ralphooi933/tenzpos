@@ -11,6 +11,8 @@ import { useShop } from '../ShopContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { eraseMember } from '../../services/leaving';
 import { reasonOf } from '../errors';
+import { AlreadySaved } from '../../services/saved';
+import { useFormId } from '../useFormId';
 
 function History({ title, rows, money }: { title: string; rows: LedgerRow[] | null; money: boolean }) {
   return (
@@ -24,6 +26,7 @@ function History({ title, rows, money }: { title: string; rows: LedgerRow[] | nu
               <span className="capitalize">{r.kind}</span>
               {r.method ? ` (${r.method})` : ''}
               {r.note ? ` · ${r.note}` : ''}
+              {r.staffName ? ` · taken by ${r.staffName}` : ''}
               <span className="block text-xs text-ink-3">{formatMytDateTime(r.createdAt)}</span>
             </span>
             <span className={`tabular-nums ${r.amount < 0 ? 'text-danger' : 'text-live'}`}>
@@ -50,6 +53,8 @@ export function MemberDetail({ member, tier, onChanged, onEdit, onClose }: { mem
   const [method, setMethod] = useState('cash');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pointsFormId, renewPointsForm] = useFormId();
+  const [creditFormId, renewCreditForm] = useFormId();
 
   const load = useCallback(async () => {
     const [p, c] = await Promise.all([pointsHistory(deps, member.id), creditHistory(deps, member.id)]);
@@ -60,10 +65,11 @@ export function MemberDetail({ member, tier, onChanged, onEdit, onClose }: { mem
     load().catch((e: unknown) => setError(reasonOf(e)));
   }, [load, member.pointsBalance, member.creditBalanceSen]);
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, renew?: () => void) {
     setError(null);
     try {
       await fn();
+      renew?.();
       setPts('');
       setAmt('');
       setNote('');
@@ -71,6 +77,11 @@ export function MemberDetail({ member, tier, onChanged, onEdit, onClose }: { mem
       await load();
     } catch (e) {
       setError(reasonOf(e));
+      if (e instanceof AlreadySaved) {
+        // The person has been told: show what was saved, and a further save is a new one.
+        renew?.();
+        await onChanged().then(load).catch(() => undefined);
+      }
     }
   }
 
@@ -102,7 +113,7 @@ export function MemberDetail({ member, tier, onChanged, onEdit, onClose }: { mem
           </Field>
           <Button
             className="text-sm"
-            onClick={() => void run(() => adjustPoints(deps, member.id, Number(pts), note))}
+            onClick={() => void run(() => adjustPoints(deps, member.id, Number(pts), note, pointsFormId), renewPointsForm)}
           >
             Adjust points
           </Button>
@@ -127,8 +138,8 @@ export function MemberDetail({ member, tier, onChanged, onEdit, onClose }: { mem
                   const sen = parseRM(amt.replace(/^-/, ''));
                   const takeOff = amt.trim().startsWith('-');
                   if (sen === null || sen <= 0) throw new Error('Enter an amount');
-                  await changeCredit(deps, member.id, takeOff ? -sen : sen, takeOff ? 'adjust' : 'topup', note, takeOff ? '' : method);
-                })
+                  await changeCredit(deps, member.id, takeOff ? -sen : sen, takeOff ? 'adjust' : 'topup', note, takeOff ? '' : method, creditFormId);
+                }, renewCreditForm)
               }
             >
               Apply credit

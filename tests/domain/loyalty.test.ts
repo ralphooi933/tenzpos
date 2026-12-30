@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, DEFAULT_LOYALTY, earnBaseSen, earnPoints, expirablePoints, ledgerBalance, maxRedeemablePoints, 
+  addMonths, DEFAULT_LOYALTY, earnBaseSen, earnPoints, ledgerBalance, maxRedeemablePoints, 
   pointsValueSen, reversePoints, tierForSpend, upgradedTier, validateCreditPayment, validateRedeem,
   type LoyaltySettings, type Tier,
 } from '../../src/domain/loyalty';
@@ -151,25 +151,6 @@ describe('ledger and expiry', () => {
     expect(addMonths('2026-01-31T04:00:00.000Z', 1)).toBe('2026-02-28T04:00:00.000Z');
     expect(addMonths('2026-11-15T04:00:00.000Z', 3)).toBe('2027-02-15T04:00:00.000Z');
     expect(addMonths('2028-01-31T04:00:00.000Z', 1)).toBe('2028-02-29T04:00:00.000Z');
-  });
-
-  it('expires the oldest points first and never more than the balance', () => {
-    const now = '2027-06-01T00:00:00.000Z';
-    const earn = (points: number, expiresAt: string | null) => ({ kind: 'earn' as const, points, expiresAt });
-    // 100 expired, 50 not yet; nothing spent: 100 expire
-    expect(expirablePoints([earn(100, '2027-05-01T00:00:00.000Z'), earn(50, '2027-12-01T00:00:00.000Z')], now)).toBe(100);
-    // 60 redeemed since: they came out of the oldest, so 40 expire
-    expect(
-      expirablePoints([earn(100, '2027-05-01T00:00:00.000Z'), earn(50, '2027-12-01T00:00:00.000Z'), { kind: 'redeem', points: -60 }], now),
-    ).toBe(40);
-    // all expired points already spent
-    expect(expirablePoints([earn(100, '2027-05-01T00:00:00.000Z'), { kind: 'redeem', points: -100 }], now)).toBe(0);
-    // an earlier expiry run counts as taken
-    expect(expirablePoints([earn(100, '2027-05-01T00:00:00.000Z'), { kind: 'expire', points: -100 }], now)).toBe(0);
-    // never above the balance (a manual adjustment took points away)
-    expect(expirablePoints([earn(100, '2027-05-01T00:00:00.000Z'), { kind: 'adjust', points: -80 }], now)).toBe(20);
-    // earns with no expiry never expire
-    expect(expirablePoints([earn(100, null)], now)).toBe(0);
   });
 });
 

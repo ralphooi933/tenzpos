@@ -18,8 +18,11 @@ const C: Record<string, { gone?: string; kept?: string }> = {
   'app.books_entitlements': { kept: 'source' },
   'app.books_sources': { kept: 'source_type' },
   'app.deployment_config': { kept: 'billing_mode' },
+  'app.catalog_history': { kept: 'tbl row_id old_row' }, // earlier prices and limits of the shop's own items
   'app.device_pairings': { gone: 'device_id kind code_hash' },
   'app.help_questions': { kept: 'question' }, // asked without an account or shop
+  'app.points_expired': { kept: 'sale_id' },
+  'app.promotion_history': { kept: 'tbl row_id old_row' }, // earlier versions of the shop's own promotions
   'app.import_chunks': { gone: 'tbl hash rows' },
   'app.import_jobs': { gone: 'status fingerprint summary switched_key switched_device warnings' },
   'app.import_tables': { kept: 'tbl cols mapped users images' },
@@ -59,12 +62,14 @@ const C: Record<string, { gone?: string; kept?: string }> = {
   'public.books_period_events': { gone: 'by_label', kept: 'reason' },
   'public.books_settings': { kept: 'id' },
   'public.books_skipped': { kept: 'source_type source_id' },
+  'public.cash_drawers': { kept: 'name' },
+  'public.device_drawers': { kept: 'device_id' },
   'public.campaigns': { kept: 'id name days_of_week start_time end_time description trigger_type time_limitation_type target_audience_type target_audience_config location_scope location_ids promotion_image' },
   'public.books_links': { kept: 'record_kind item_kind movement_id shift_id' },
   'public.cash_movements': { kept: 'id device_id request_id shift_id kind reason staff_id' },
   'public.categories': { kept: 'id name' },
   'public.change_log': { kept: 'table_name row_id op' },
-  'public.credit_ledger': { kept: 'id member_id request_id kind method sale_id refund_id note device_id payload_hash' },
+  'public.credit_ledger': { kept: 'id member_id request_id kind method sale_id refund_id note device_id payload_hash staff_id' },
   'public.deposit_events': { kept: 'id deposit_id kind method shift_id sale_id staff_id approved_by device_id' },
   'public.deposits': { kept: 'id reservation_id method payment_ref receipt_no shift_id device_id status taken_by settled_by sale_id' },
   'public.device_outlet_assignments': { kept: 'device_id' },
@@ -258,7 +263,7 @@ describe('closing a shop', () => {
     expect(await close()).toBe(0);
   });
 
-  it('B2, B13: an erased member does not stop it, and no part of a phone number or its PIN key stays', async () => {
+  it('an erased member does not stop it, and no part of a phone number or its PIN key stays', async () => {
     await resetServer(db);
     const shop = await addShop(db, 'Erased');
     const owner = await addUser(db, 'owner', 'B1', shop);
@@ -274,7 +279,7 @@ describe('closing a shop', () => {
     expect(m[0].phone_hash).not.toBe(before[0].phone_hash);
   });
 
-  it('B12: a buyer whose sale never went into an e-invoice file is removed altogether', async () => {
+  it('a buyer whose sale never went into an e-invoice file is removed altogether', async () => {
     // Covered above for an exported sale; here there is no export.
     await resetServer(db);
     const shop = await addShop(db, 'Buyer');

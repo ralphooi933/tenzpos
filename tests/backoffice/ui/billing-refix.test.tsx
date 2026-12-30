@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// What the owner can do on the Billing page when a card failed or is ending (finding R1), and with a payment left open (R8).
+// What the owner can do on the Billing page when a card failed or is ending, and with a payment left open.
 import '../../setup-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -30,7 +30,7 @@ function show(planStatus: string, paidUntil: string, ending: boolean, more: obje
   return asked;
 }
 
-describe('R1: a card that failed or is ending can be replaced by a bank payment, as the help page says', () => {
+describe('a card that failed or is ending can be replaced by a bank payment, as the help page says', () => {
   it('failed: the page offers FPX for the year', async () => {
     show('past_due', day(-3), false);
     await screen.findByRole('heading', { name: /Starter, RM/ });
@@ -49,7 +49,7 @@ describe('R1: a card that failed or is ending can be replaced by a bank payment,
   });
 });
 
-it('R8: a payment page left open is said, and can be dropped', async () => {
+it('a payment page left open is said, and can be dropped', async () => {
   const asked = show('active', day(100), false, { openPayment: true, maxDevices: 2, maxOutlets: 1 });
   fireEvent.click(await screen.findByRole('button', { name: 'Drop the unfinished payment' }));
   await waitFor(() => expect(asked).toEqual([{ shop_id: 's', drop: true }]));

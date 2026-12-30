@@ -1,7 +1,8 @@
 // One drawer per outlet, in the cases that are easy to get wrong: a shift over the start day, clean-up, moved and shared tablets.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { at, dayOf, DEFAULT_SHOP, enable, push, q, setup, write } from './books-drawer-kit';
-import { saleAction } from './fixtures';
+import { saleAction, purgeProof } from './fixtures';
+import { as } from './harness';
 
 const k = setup();
 beforeEach(async () => { await k.begin(); });
@@ -12,6 +13,9 @@ const sale = (id: string, shift: string, when: string) => {
   for (const l of [...a.lines, ...a.movements]) { l.device_id = 'T1'; if (l.created_at) l.created_at = when; }
   return push(k.s.db, k.s.t1, 'sync_push_sale', a);
 };
+
+/** The owner says this tablet uses the other one's drawer. */
+const share = (dev: string, other: string) => as(k.s.db, k.s.owner, (tx) => tx.query(`select bo_set_device_drawer('${dev}', '${other}')`));
 
 describe('one outlet, a shift running over midnight into the first day', () => {
   // RM100 float and RM400 put in before midnight: RM500 in the drawer when the books start. RM400 banked at closing.
@@ -70,7 +74,7 @@ describe('after closing and the start', () => {
 /** The real call of the History screen. */
 const clean = async (days: number) => {
   await k.s.db.exec(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0) on conflict do nothing`);
-  await push(k.s.db, k.s.owner, 'bo_delete_history', { request_id: crypto.randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` });
+  await push(k.s.db, k.s.owner, 'bo_delete_history', purgeProof({ request_id: crypto.randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` }));
 };
 describe('history clean-up', () => {
   it('the typed opening cash corrected after the clean-up', async () => {
@@ -120,11 +124,13 @@ describe('outlets', () => {
     await k.shift('b', 'T2', at(10, 9), 30000, at(10, 21), 30000, 30000);
     await k.replica(`insert into device_outlet_assignments (shop_id, device_id, outlet_id, from_at, acked_at)
       select shop_id, 'T1', id, '${at(9, 1)}', '${at(9, 1)}' from outlets where code = 'TWO'`);
+    await share('T1', 'T2'); // one till in that outlet: the two tablets use its drawer
     await k.shift('c', 'T1', at(8, 9), 30000, at(8, 21), 30000, 30000);
     expect(await k.books('cash', 'drawer_open')).toEqual({ cash: 80000, drawer_open: 0 });
     expect(await k.items()).toHaveLength(2); // the first two floats
   });
   it('two tills used offline at once in one outlet, one drawer', async () => {
+    await share('T2', 'T1');
     await enable(k.s, 20); await open(10000);
     await k.shift('a', 'T1', at(10, 9), 10000, at(10, 22), 10000, 10000);
     await k.shift('b', 'T2', at(10, 12), 10000, at(10, 14), 10000, 10000);

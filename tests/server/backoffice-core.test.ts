@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { markPaired } from './fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { addAuthUser, addUser, as, sharedServer } from './harness';
@@ -101,6 +102,7 @@ describe('backoffice core', () => {
   it('never provisions the reserved device id BO', async () => {
     const owner = await addUser(db, 'owner');
     const target = await addAuthUser(db);
+    await markPaired(db, target);
     await expect(
       as(db, owner, (tx) => tx.query('select provision_device($1, $2)', [target, 'BO'])),
     ).rejects.toThrow(/app_users_device_not_bo/);

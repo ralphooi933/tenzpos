@@ -21,7 +21,9 @@ import {
 } from '../../domain';
 import { loadPricingContext } from '../services/catalog';
 import { loadLoyalty, memberView, type MemberView } from '../services/members';
+import type { DiscountApproval } from '../services/permissions';
 import { useDeps } from './DepsContext';
+import { ROUND_CART_KEY } from './roundDraft';
 
 const DRAFT_KEY = 'cartDraft';
 const REFRESH_MS = 60_000;
@@ -97,9 +99,25 @@ interface Draft {
   requestId: string | null;
   /** The member on the sale and the points they chose to redeem. */
   member: { memberId: string; redeemPoints: number } | null;
+  /** Who gave the manual discount in this cart, and the manager's approval if one was needed. */
+  discount: DiscountOwner | null;
 }
 
-const EMPTY_DRAFT: Draft = { cart: EMPTY_CART, requestId: null, member: null };
+export interface DiscountOwner {
+  by: string;
+  approval: DiscountApproval | null;
+}
+
+function parseDiscount(d: Record<string, unknown>): DiscountOwner | null {
+  if (typeof d.discountBy !== 'string') return null;
+  const a = d.discountApproval as Partial<DiscountApproval> | null | undefined;
+  const approval = a && typeof a.by === 'string' && typeof a.pct === 'number' ? { by: a.by, pct: a.pct, signed: a.signed === true } : null;
+  return { by: d.discountBy, approval };
+}
+
+export const hasManualDiscount = (c: CartInput): boolean => c.cartManualDiscount !== null || c.lines.some((l) => l.manualDiscount !== null);
+
+const EMPTY_DRAFT: Draft = { cart: EMPTY_CART, requestId: null, member: null, discount: null };
 
 /** Restores a draft written by this hook; anything malformed gives an empty cart. */
 function parseDraft(raw: string | null): Draft {
@@ -133,26 +151,28 @@ function parseDraft(raw: string | null): Draft {
         typeof d.memberId === 'string' && d.memberId !== ''
           ? { memberId: d.memberId, redeemPoints: Number.isInteger(d.redeemPoints) && (d.redeemPoints as number) > 0 ? (d.redeemPoints as number) : 0 }
           : null,
+      discount: parseDiscount(d),
     };
   } catch {
     return EMPTY_DRAFT;
   }
 }
 
-function readDraft(): Draft {
+function readDraft(key: string): Draft {
   try {
-    return parseDraft(sessionStorage.getItem(DRAFT_KEY));
+    return parseDraft(sessionStorage.getItem(key));
   } catch {
     return EMPTY_DRAFT;
   }
 }
 
-function writeDraft({ cart, requestId, member }: Draft): void {
+function writeDraft(key: string, { cart, requestId, member, discount }: Draft): void {
   try {
     if (cart.lines.length === 0 && cart.cartManualDiscount === null && cart.voucherCode === null && member === null) {
-      sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(key);
     } else {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...cart, requestId, ...(member ? member : {}) }));
+      const owner = discount && hasManualDiscount(cart) ? { discountBy: discount.by, discountApproval: discount.approval } : {};
+      sessionStorage.setItem(key, JSON.stringify({ ...cart, requestId, ...(member ? member : {}), ...owner }));
     }
   } catch {
     // Storage blocked or full: the draft just won't survive a reload.
@@ -175,6 +195,11 @@ export interface UseCart {
   remove(lineId: string): void;
   setLineManual(lineId: string, d: ManualDiscount | null): void;
   setCartManual(d: ManualDiscount | null): void;
+  /** Who gave the manual discount now in the cart (null: nobody yet). */
+  discountOwner: DiscountOwner | null;
+  setDiscountOwner(owner: DiscountOwner | null): void;
+  /** Takes every manual discount off the cart. */
+  dropDiscounts(): void;
   setVoucher(code: string | null): void;
   setOrderType(orderType: OrderType): void;
   /** The order type the cart will be sold as. */
@@ -196,16 +221,18 @@ export interface UseCart {
 /** `preorder`: the cart is being taken as a pre-order, so it is takeaway with no service charge. */
 export function useCart(preorder = false, scratch = false): UseCart {
   const deps = useDeps();
-  // `scratch`: a cart of its own (a table round) that neither reads nor overwrites the counter's draft.
-  const [initial] = useState(() => (scratch ? EMPTY_DRAFT : readDraft()));
+  // `scratch`: a cart of its own (a table round), kept apart from the counter's draft.
+  const key = scratch ? ROUND_CART_KEY : DRAFT_KEY;
+  const [initial] = useState(() => readDraft(key));
   const [baseCart, setCart] = useState<CartInput>(initial.cart);
   const [memberSel, setMemberSel] = useState(initial.member);
+  const [discountOwner, setDiscountOwner] = useState(initial.discount);
   const [paymentRequestId, setPaymentRequestId] = useState<string | null>(initial.requestId);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!scratch) writeDraft({ cart: baseCart, requestId: paymentRequestId, member: memberSel });
-  }, [scratch, baseCart, paymentRequestId, memberSel]);
+    writeDraft(key, { cart: baseCart, requestId: paymentRequestId, member: memberSel, discount: discountOwner });
+  }, [key, baseCart, paymentRequestId, memberSel, discountOwner]);
 
   // A restored draft whose sale already committed (reload before the cleared draft was saved) is done.
   useEffect(() => {
@@ -235,7 +262,11 @@ export function useCart(preorder = false, scratch = false): UseCart {
   }, []);
   // useLiveQuery also re-fires when catalog, promotion, voucher or sales tables change.
   const loaded = useLiveQuery(() => loadPricingContext(deps), [deps, tick]);
-  const ctx = useMemo(() => (loaded && preorder ? withoutServiceCharge(loaded) : loaded), [loaded, preorder]);
+  const ctx = useMemo(() => {
+    // A table round is checked against its limits when sent, together with what is already on the order.
+    if (loaded && scratch) return { ...loaded, itemLimits: {} };
+    return loaded && preorder ? withoutServiceCharge(loaded) : loaded;
+  }, [loaded, preorder, scratch]);
   const orderType = preorder ? 'takeaway' : effectiveOrderType(baseCart.orderType, ctx?.orderTypes);
   const memberId = memberSel?.memberId ?? null;
   const memberFound = useLiveQuery(() => (memberId === null ? Promise.resolve(null) : memberView(deps, memberId)), [deps, memberId]);
@@ -305,7 +336,12 @@ export function useCart(preorder = false, scratch = false): UseCart {
     [],
   );
   const remove = useCallback(
-    (lineId: string) => setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.lineId !== lineId) })),
+    (lineId: string) =>
+      setCart((c) => {
+        const lines = c.lines.filter((l) => l.lineId !== lineId);
+        // The bill's discount goes with its last line, not to the next customer.
+        return lines.length === 0 ? { ...c, lines, cartManualDiscount: null } : { ...c, lines };
+      }),
     [],
   );
   const setLineManual = useCallback(
@@ -315,6 +351,10 @@ export function useCart(preorder = false, scratch = false): UseCart {
   );
   const setOrderType = useCallback((t: OrderType) => setCart((c) => ({ ...c, orderType: t })), []);
   const setCartManual = useCallback((d: ManualDiscount | null) => setCart((c) => ({ ...c, cartManualDiscount: d })), []);
+  const dropDiscounts = useCallback(() => {
+    setCart((c) => ({ ...c, cartManualDiscount: null, lines: c.lines.map((l) => ({ ...l, manualDiscount: null })) }));
+    setDiscountOwner(null);
+  }, []);
   const setVoucher = useCallback((code: string | null) => {
     const trimmed = code?.trim() ?? '';
     setCart((c) => ({ ...c, voucherCode: trimmed === '' ? null : trimmed }));
@@ -328,6 +368,7 @@ export function useCart(preorder = false, scratch = false): UseCart {
     setCart(EMPTY_CART);
     setMemberSel(null);
     setPaymentRequestId(null);
+    setDiscountOwner(null);
   }, []);
   const beginPayment = useCallback((): string => {
     if (paymentRequestId !== null) return paymentRequestId;
@@ -345,6 +386,9 @@ export function useCart(preorder = false, scratch = false): UseCart {
     remove,
     setLineManual,
     setCartManual,
+    discountOwner,
+    setDiscountOwner,
+    dropDiscounts,
     setVoucher,
     setOrderType,
     orderType,

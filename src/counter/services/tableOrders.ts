@@ -1,6 +1,6 @@
 import {
   addLines, cleanKitchenText, openLines, payLines, priceCart, voidLine, type CartInput, type LineQty, type LineVoid, type OpenOrder,
-  type OrderLine, type Sen,
+  type OrderLine, type PricingContext, type Sen,
 } from '../../domain';
 import type { LocalOrder, LocalOrderLine, OutboxRow } from '../db/schema';
 import { actionTables } from '../sync/actions';
@@ -164,7 +164,8 @@ export async function addRound(
     throw new ValidationError('Vouchers, discounts and members are not added to a table order. Remove them first.');
   }
   const ctx = await loadPricingContext(deps);
-  const priced = priceCart({ ...cart, paymentMethod: null, orderType: 'dine_in' }, ctx);
+  // The limits are for the whole order, not one round: checked below against what is already on it.
+  const priced = priceCart({ ...cart, paymentMethod: null, orderType: 'dine_in' }, { ...ctx, itemLimits: {} });
   if (priced.errors.length > 0) throw new PricingValidationError(priced.errors);
   const deviceId = await ownDeviceId(deps);
   const now = deps.now().toISOString();
@@ -197,6 +198,7 @@ export async function addRound(
       version: 1, status: 'open', lines: [], voids: [], paid: {},
     };
     const next = addLines(base, lines) as LocalOrder;
+    assertItemLimits(ctx, next, lines);
     await db.openOrders.put(next);
     const tickets = await orderTickets(deps, next, 'new', lines.map((l) => ({ refId: l.id, line: l, qty: l.qty })), args.staffId);
     // Remember where each line went, so that voiding it later calls back the same station.
@@ -210,6 +212,22 @@ export async function addRound(
     await queueOrder(deps, deviceId, sent, lines, [], tickets);
     return sent;
   });
+}
+
+/** The items of the round just added must be inside their limits, counting what is already on the order. */
+function assertItemLimits(ctx: PricingContext, order: LocalOrder, round: LocalOrderLine[]): void {
+  const itemOf = (variantId: string) => (ctx.allVariants ?? ctx.variants)[variantId]?.itemId;
+  const open = openLines(order) as LocalOrderLine[];
+  for (const line of round) {
+    const itemId = itemOf(line.variantId)!;
+    const limit = ctx.itemLimits?.[itemId];
+    if (!limit) continue;
+    const units = open.filter((l) => itemOf(l.variantId) === itemId).reduce((sum, l) => sum + (l.weightG ?? l.qty), 0);
+    if (limit.minQty !== null && units < limit.minQty) throw new ValidationError(`${line.itemName}: the minimum for one order is ${limit.minQty}.`);
+    if (limit.maxQty !== null && units > limit.maxQty) {
+      throw new ValidationError(`${line.itemName}: the maximum for one order is ${limit.maxQty}. This would make ${units}.`);
+    }
+  }
 }
 
 export async function voidOrderLine(

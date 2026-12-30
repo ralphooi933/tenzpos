@@ -2,6 +2,7 @@ import { formatReceipt, legacyNameOf, percentOf, roundCash, activePaymentTypes, 
 import { ValidationError } from '../../counter/services/errors';
 import { GatewayError, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { assertUnchanged, snapshot } from './unchanged';
 
 export interface BusinessSettings {
   businessName: string;
@@ -17,6 +18,8 @@ export interface BusinessSettings {
   receiptLogoUrl: string | null;
   /** Text or URL printed as a QR code at the foot of the receipt. Empty = none. */
   receiptQrText: string;
+  /** These values as loaded, so saving an old form cannot undo a newer change. */
+  was?: string;
 }
 
 /** `sendTime` is 'HH:MM' in Malaysia time. The daily report email reads this. */
@@ -63,8 +66,23 @@ function businessFromRow(r: Row): BusinessSettings {
   };
 }
 
+const loadedBusiness = (r: Row | undefined): BusinessSettings => {
+  const b = r ? businessFromRow(r) : { ...DEFAULT_BUSINESS, sst: { ...DEFAULT_BUSINESS.sst } };
+  return { ...b, was: snapshot(b) };
+};
+
+async function settingsRowOf(deps: BoDeps): Promise<Row | undefined> {
+  const [row] = await deps.gw.select('settings', { filters: [{ col: 'id', op: 'eq', value: SETTINGS_ID }], limit: 1 });
+  return row;
+}
+
 function reportFromRow(r: Row): ReportSettings {
   return { emails: Array.isArray(r.emails) ? (r.emails as string[]) : [], sendTime: String(r.send_time ?? DEFAULT_SEND_TIME) };
+}
+
+/** What a receipt prints about the shop, for someone whose role may see sales but not Settings. Empty before it is set up. */
+export async function loadShopHeader(deps: BoDeps): Promise<Row> {
+  return (await deps.gw.rpc<Row | null>('bo_shop_header')) ?? {};
 }
 
 /** Both sections. The report row is created with its defaults the first time it is missing. */
@@ -86,7 +104,7 @@ export async function loadSettings(deps: BoDeps): Promise<{ business: BusinessSe
     }
   }
   return {
-    business: settingsRow ? businessFromRow(settingsRow) : { ...DEFAULT_BUSINESS, sst: { ...DEFAULT_BUSINESS.sst } },
+    business: loadedBusiness(settingsRow),
     report: reportFromRow(reportRow ?? { emails: [], send_time: DEFAULT_SEND_TIME }),
   };
 }
@@ -94,7 +112,7 @@ export async function loadSettings(deps: BoDeps): Promise<{ business: BusinessSe
 /** What settings.receipt_logo_url may hold: the object path of a PNG in a shop's own folder of the photos bucket. */
 export const LOGO_PATH = /^[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,80}\.png$/;
 
-export async function saveBusiness(deps: BoDeps, s: BusinessSettings): Promise<void> {
+export async function saveBusiness(deps: BoDeps, s: BusinessSettings): Promise<BusinessSettings> {
   const businessName = s.businessName.trim();
   if (businessName === '') throw new ValidationError('Enter the business name');
   const { rateBp } = s.sst;
@@ -106,7 +124,16 @@ export async function saveBusiness(deps: BoDeps, s: BusinessSettings): Promise<v
   if (new TextEncoder().encode(qr).length > QR_MAX_BYTES) throw new ValidationError(`The QR text can be at most ${QR_MAX_BYTES} characters`);
   const logo = s.receiptLogoUrl === null || s.receiptLogoUrl.trim() === '' ? null : s.receiptLogoUrl.trim();
   if (logo !== null && !LOGO_PATH.test(logo)) throw new ValidationError('The logo must be an image uploaded from this screen');
-  await deps.gw.upsert(
+  if (s.was !== undefined) {
+    const { was: _was, ...now } = loadedBusiness(await settingsRowOf(deps));
+    const { was: _mine, ...saving } = loadedBusiness({
+      business_name: businessName, ssm_no: s.ssmNo.trim(), address: s.address.trim(), phone: s.phone.trim(), footer_message: s.footerMessage.trim(),
+      sst_enabled: s.sst.enabled, sst_rate_bp: rateBp, sst_no: s.sst.sstNo.trim(), receipt_width: s.receiptWidth,
+      show_name_alt: s.showNameAlt, receipt_logo_url: logo, receipt_qr_text: qr,
+    });
+    assertUnchanged(s.was, now, saving);
+  }
+  const [saved] = await deps.gw.upsert(
     'settings',
     [
       {
@@ -128,6 +155,7 @@ export async function saveBusiness(deps: BoDeps, s: BusinessSettings): Promise<v
     ],
     'shop_id',
   );
+  return loadedBusiness(saved);
 }
 
 export interface ClosedDays {
@@ -159,12 +187,13 @@ export async function loadClosedDays(deps: BoDeps): Promise<ClosedDays> {
 }
 
 /** Replaces the shop's closed weekdays and closed dates. Tablets pick them up on their next sync. */
-export async function saveClosedDays(deps: BoDeps, c: ClosedDays): Promise<void> {
+export async function saveClosedDays(deps: BoDeps, c: ClosedDays, was?: ClosedDays): Promise<void> {
   const weekdays = Array.isArray(c.closedWeekdays) ? c.closedWeekdays : [];
   if (weekdays.some((w) => !Number.isInteger(w) || w < 0 || w > 6)) throw new ValidationError('A closed weekday must be Monday to Sunday');
   const days = Array.isArray(c.holidays) ? c.holidays : [];
   const bad = days.find((d) => !isIsoDay(d));
   if (bad !== undefined) throw new ValidationError(`"${bad}" is not a real date; enter it as YYYY-MM-DD`);
+  if (was) assertUnchanged(snapshot(was), await loadClosedDays(deps), { closedWeekdays: sortedUnique(weekdays), holidays: sortedUnique(days) });
   await deps.gw.upsert(
     'settings',
     [{ id: SETTINGS_ID, closed_weekdays: sortedUnique(weekdays), holidays: sortedUnique(days), updated_at: deps.now().toISOString() }],
@@ -196,11 +225,16 @@ export async function loadOrderSettings(deps: BoDeps): Promise<OrderSettings> {
 }
 
 /** Tablets pick the change up on their next sync. */
-export async function saveOrderSettings(deps: BoDeps, o: OrderSettings): Promise<void> {
+export async function saveOrderSettings(deps: BoDeps, o: OrderSettings, was?: OrderSettings): Promise<void> {
   const types = orderTypeList(o.orderTypes, []);
   if (types.length === 0) throw new ValidationError('Switch on at least one order type');
   const bp = o.serviceChargeBp;
   if (!Number.isInteger(bp) || bp < 0 || bp > 10000) throw new ValidationError('The service charge must be between 0% and 100%');
+  if (was) {
+    assertUnchanged(snapshot(was), await loadOrderSettings(deps), {
+      orderTypes: types, serviceChargeBp: bp, serviceChargeOrderTypes: orderTypeList(o.serviceChargeOrderTypes, []), sstOnServiceCharge: o.sstOnServiceCharge,
+    });
+  }
   await deps.gw.upsert(
     'settings',
     [
@@ -227,13 +261,16 @@ function cleanEmails(entries: string[]): string[] {
   return out;
 }
 
-export async function saveReport(deps: BoDeps, r: ReportSettings): Promise<void> {
+const comparable = (r: ReportSettings): ReportSettings => ({ emails: cleanEmails(r.emails), sendTime: r.sendTime });
+
+export async function saveReport(deps: BoDeps, r: ReportSettings, was?: ReportSettings): Promise<void> {
   const emails = cleanEmails(r.emails);
   const bad = emails.find((e) => !EMAIL.test(e));
   if (bad !== undefined) throw new ValidationError(`"${bad}" is not a valid email address`);
   if (emails.length > MAX_REPORT_EMAILS) throw new ValidationError(`Use at most ${MAX_REPORT_EMAILS} email addresses`);
   const sendTime = r.sendTime.trim();
   if (!SEND_TIME.test(sendTime)) throw new ValidationError('Enter the send time as HH:MM, for example 21:30');
+  if (was) assertUnchanged(snapshot(comparable(was)), comparable((await loadSettings(deps)).report), { emails, sendTime });
   await deps.gw.upsert(
     'report_settings',
     [{ id: REPORT_ID, emails, send_time: sendTime, updated_at: deps.now().toISOString() }],

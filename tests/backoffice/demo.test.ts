@@ -14,7 +14,7 @@ describe('demo server', () => {
     const deps = realBoDeps(demoGateway(db));
     expect(await whoami(deps)).toMatchObject({ role: 'owner', shopName: 'Demo Café', plan: 'selfhost', canSync: true });
     expect((await deps.gw.select('settings'))[0]).toMatchObject({ business_name: 'Demo Café' });
-    expect(JSON.stringify(await deps.gw.select('shops'))).not.toMatch(/Bakery/);
+    expect(JSON.stringify((await db.query('select * from shops')).rows)).not.toMatch(/Bakery/);
     expect((await deps.gw.select('variants')).length).toBeGreaterThanOrEqual(15);
     // Roles and the audit log work in the demo too.
     expect((await deps.gw.select('shop_roles')).map((r) => r.name).sort()).toEqual(['Cashier', 'Manager', 'Supervisor']);

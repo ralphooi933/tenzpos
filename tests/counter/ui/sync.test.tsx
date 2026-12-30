@@ -145,7 +145,7 @@ describe('backup buttons', () => {
     }
     expect(name).toMatch(/^tenzpos-backup-T1-\d{8}-\d{4}\.json$/);
     const file = JSON.parse(await blob!.text()) as { format: string; deviceId: string; outbox: unknown[] };
-    expect(file).toMatchObject({ format: 'bakery-pos-backup', deviceId: 'T1' });
+    expect(file).toMatchObject({ format: 'tenzpos-tablet-backup', deviceId: 'T1' });
     expect(file.outbox).toHaveLength(2);
   });
 
@@ -160,11 +160,11 @@ describe('backup buttons', () => {
     expect(await screen.findByText('Imported 0, skipped 2')).toBeInTheDocument();
 
     await user.upload(input, new File(['{"hello":1}'], 'bad.json', { type: 'application/json' }));
-    expect(await screen.findByText('Not a bakery POS backup')).toBeInTheDocument();
+    expect(await screen.findByText('Not a TenzPOS backup')).toBeInTheDocument();
     expect(await deps.db.outbox.count()).toBe(2);
   });
 
-  it('item 20: a backup file over 20 MB is refused before it is read', async () => {
+  it('a backup file over 20 MB is refused before it is read', async () => {
     const { deps, user } = await setup();
     await openSync(user);
     const big = new File(['{}'], 'big.json', { type: 'application/json' });
@@ -388,7 +388,7 @@ describe('SyncProvider', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('item 9: a failed bind to another server keeps the old settings, and the old scheduler still pushes', async () => {
+  it('a failed bind to another server keeps the old settings, and the old scheduler still pushes', async () => {
     const { deps, scheduler, ctx, makeClient } = await mount();
     const other = pgOther();
     const otherDevice = await addUser(other, 'device', 'T9');
@@ -478,7 +478,7 @@ describe('SyncProvider', () => {
   });
 });
 
-describe('fix wave: binding and resync (PGlite)', () => {
+describe('binding and resync (PGlite)', () => {
   const pg = sharedServer();
   const creds = { url: 'https://x.supabase.co', anonKey: 'anon', email: 't9@bakery.test', password: 'pw' };
 
@@ -499,7 +499,7 @@ describe('fix wave: binding and resync (PGlite)', () => {
     },
   });
 
-  it('item 9: a bind whose pull fails keeps the old device id, receipt sequence, config and cursor', async () => {
+  it('a bind whose pull fails keeps the old device id, receipt sequence, config and cursor', async () => {
     const { deps, server, device } = await boot();
     const old = { url: 'https://old.supabase.co', anonKey: 'old' };
     await deps.db.meta.bulkPut([
@@ -517,7 +517,7 @@ describe('fix wave: binding and resync (PGlite)', () => {
     expect(await deps.db.categories.toArray()).toEqual(before);
   });
 
-  it('item 8: binding to a server with no active owner is refused and stores nothing', async () => {
+  it('binding to a server with no active owner is refused and stores nothing', async () => {
     const { deps, server, device } = await boot();
     // The server now refuses this state (last-owner guard); the tablet's own defence is still tested.
     await server.exec(`alter table staff disable trigger staff_keep_owner;
@@ -530,7 +530,7 @@ describe('fix wave: binding and resync (PGlite)', () => {
     expect((await deps.db.settings.get('settings'))!.deviceId).toBe('T1');
   });
 
-  it('item 8: seedDemo does not run after a bind, even with the catalog and staff gone', async () => {
+  it('seedDemo does not run after a bind, even with the catalog and staff gone', async () => {
     const { deps, server, device } = await boot();
     await bindDevice(deps, fakeClient().client, creds, pgliteTransport(server, device));
     await deps.db.transaction('rw', deps.db.staff, deps.db.categories, async () => {
@@ -549,8 +549,8 @@ describe('fix wave: binding and resync (PGlite)', () => {
   });
 });
 
-describe('fix wave: SyncSettings', () => {
-  it('item 8: "Full resync" is disabled once the device is signed out', async () => {
+describe('SyncSettings', () => {
+  it('"Full resync" is disabled once the device is signed out', async () => {
     const { client } = fakeClient();
     const transport: SyncTransport = { rpc: async () => ({ changes: [], cursor: 0, hasMore: false }) };
     const deps0 = testDeps();
@@ -566,7 +566,7 @@ describe('fix wave: SyncSettings', () => {
     expect(screen.getByRole('button', { name: 'Full resync' })).toBeDisabled();
   });
 
-  it('item 11: the owner retries all problems or dismisses one', async () => {
+  it('the owner retries all problems or dismisses one', async () => {
     const { deps, user } = await setup();
     const rows = await deps.db.outbox.orderBy('seq').toArray();
     await deps.db.transaction('rw', deps.db.outbox, deps.db.syncProblems, async () => {
@@ -590,7 +590,20 @@ describe('fix wave: SyncSettings', () => {
     expect((await deps.db.outbox.toArray()).map((r) => r.actionId)).toEqual([rows[1]!.actionId]);
   });
 
-  it('item 13: a bind that cannot reach the server says so, without the raw error', async () => {
+  it('a shift refused over a shared cash drawer names the other tablet and both ways out', async () => {
+    const { deps, user } = await setup();
+    const s = (await deps.db.settings.get('settings'))!;
+    await deps.db.settings.put({ ...s, outlet: { id: 'o1', code: 'MAIN', name: 'Main', address: '', phone: '', assignmentId: 'a1', drawerSharedWith: ['T2'] } });
+    const [row] = await deps.db.outbox.orderBy('seq').toArray();
+    await deps.db.syncProblems.add({ row: { ...row!, kind: 'shift', recordId: 'sh9' }, error: 'rejected: shift already open', at: deps.now().toISOString() });
+    await openSync(user);
+    const list = await screen.findByRole('list', { name: 'Sync problems' });
+    expect(list).toHaveTextContent('The shift was not accepted: this tablet shares its cash drawer with T2, whose shift was open.');
+    expect(list).toHaveTextContent('Close the shift on T2 first, or give this tablet its own drawer in the back office under Devices. Then tap Retry problems.');
+    expect(list).not.toHaveTextContent('rejected:');
+  });
+
+  it('a bind that cannot reach the server says so, without the raw error', async () => {
     // The client signs in, but the sync_bootstrap call finds no network (postgrest-js status 0).
     const offline = () =>
       ({

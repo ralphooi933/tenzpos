@@ -31,6 +31,8 @@ const REASONS: Record<string, string> = {
   'too many invitations': 'You have sent many invitations today. Try again tomorrow.',
   'a shop needs an owner': 'A shop needs an owner. Make somebody else an owner first.',
   'not a member of that shop': 'That person is no longer a member of this shop.',
+  'no permission (staff)': 'Your role does not allow managing the team.',
+  'you can only invite someone as staff (tablet only)': 'Your role only lets you invite staff (tablet only).',
 };
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

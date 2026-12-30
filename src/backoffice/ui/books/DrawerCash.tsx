@@ -112,7 +112,7 @@ function Card({ item, manyOutlets, records, overview, bankId, canWrite, onDone }
         {item.staff ? ` by ${item.staff}` : ''}{item.reason ? `: ${item.reason}` : ''}
       </p>
       {item.firstShift ? (
-        <p className="mt-1 text-sm text-ink-2">This is the first shift since the books started. Another outlet's till may not have opened yet: then you can wait.</p>
+        <p className="mt-1 text-sm text-ink-2">This is the first shift since the books started. Another till may not have opened yet: then you can wait.</p>
       ) : null}
       <p className="mt-2 text-sm font-semibold">What was it?</p>
       <div className="mt-1 flex flex-wrap gap-2">
@@ -138,7 +138,7 @@ function Card({ item, manyOutlets, records, overview, bankId, canWrite, onDone }
             <Button disabled={off} onClick={move('other_income', 'cash')}>Other income</Button>
             {choice('customer', "A customer's payment")}
             {choice('sale', 'Equipment sold')}
-            {item.kind === 'gap' && manyOutlets ? choice('carried', "It came from another outlet's drawer") : null}
+            {item.kind === 'gap' && manyOutlets ? choice('carried', "It came from another drawer") : null}
             {owner ? <Button disabled={off} onClick={move('opening', 'cash')}>From before the books started</Button> : null}
           </>
         )}

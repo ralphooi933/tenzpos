@@ -9,6 +9,7 @@ import {
   type Permission,
 } from '../../domain/permissions';
 import type { AuditEvent, RoleRecord, Staff } from '../db/schema';
+import { approvalKeyFor } from './approvalKeys';
 import { queueOutbox } from './outbox';
 import { actionTables } from '../sync/actions';
 import type { Deps } from './deps';
@@ -35,6 +36,41 @@ export function grantsForStaff(staff: Pick<Staff, 'role' | 'roleId'>, roles: Rol
 export function staffCan(staff: Pick<Staff, 'role' | 'roleId'>, roles: RoleMap, p: Permission, discountPct?: number): boolean {
   const g = grantsForStaff(staff, roles);
   return discountPct === undefined ? can(g, p) : canDiscount(g, discountPct);
+}
+
+/** A manager's "yes" to a discount: who, the largest percentage it covers, and whether this tablet could sign for them. */
+export interface DiscountApproval {
+  by: string;
+  pct: number;
+  signed: boolean;
+}
+
+export function discountApprovalOf(deps: Deps, approverId: string, pct: number): DiscountApproval {
+  return { by: approverId, pct, signed: approvalKeyFor(deps, approverId) !== null };
+}
+
+/**
+ * The check made when a sale is paid: may this discount (percent of the bill, as it is now) go out? Either the signed-in
+ * person may give it, or a manager approved at least this much, may still give it, and can still sign for it (the key from
+ * their PIN is only kept a few minutes). `ok: false` means a manager has to be asked.
+ */
+export async function checkDiscount(
+  deps: Deps,
+  staffId: string,
+  pct: number,
+  approval: DiscountApproval | null,
+): Promise<{ ok: boolean; approvedBy?: string }> {
+  if (pct <= 0) return { ok: true };
+  const roles = await loadRoles(deps);
+  const may = async (id: string) => {
+    const s = await deps.db.staff.get(id);
+    return !!s && s.active && staffCan(s, roles, 'manual_discount', pct);
+  };
+  if (await may(staffId)) return { ok: true };
+  if (approval && pct <= approval.pct && (await may(approval.by)) && (!approval.signed || approvalKeyFor(deps, approval.by))) {
+    return { ok: true, approvedBy: approval.by };
+  }
+  return { ok: false };
 }
 
 /**

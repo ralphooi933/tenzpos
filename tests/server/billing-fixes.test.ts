@@ -308,7 +308,7 @@ describe('one way to pay', () => {
   it('B10: a failed card can be replaced by bank (stopped at once), and an ending one too, with an invoice sent', async () => {
     const c = await card('starter', 'sub_x', ago(368), ago(3));
     await c.apply('invoice', { family: 'hosting', plan_status: 'past_due' }, ago(3));
-    // By card as well (R2): the failed card is stopped first.
+    // By card as well: the failed card is stopped first.
     expect(await begin('starter', 'card')).toMatchObject({ status: 'ok', mode: 'subscription', cancel: { subscription_id: 'sub_x', now: true } });
     await svc('select to_jsonb(public.billing_drop_checkouts($1)) as r', [shop]);
     expect(await begin('starter', 'bank')).toMatchObject({ status: 'ok', mode: 'payment', cancel: { subscription_id: 'sub_x', now: true } });
@@ -399,7 +399,7 @@ const failed = { family: 'hosting', plan_status: 'past_due' };
 const refund = (order: string, amount: number, at = now().toISOString()) => reverse(order, 'refund', amount, true, at, amount);
 
 describe('replacing a failed card', () => {
-  it('R2: an Event pass bought instead of a failed Starter card stops that card, as a bank payment does', async () => {
+  it('an Event pass bought instead of a failed Starter card stops that card, as a bank payment does', async () => {
     const c = await card('starter', 'sub_x', ago(375), ago(10));
     await c.apply('invoice', failed, ago(10));
     await edition('event');
@@ -412,7 +412,7 @@ describe('replacing a failed card', () => {
 describe('prices change later', () => {
   const raise = () => db.query(`update app.billing_products set amount_sen = case product when 'pro' then 118800 else amount_sen end where product = 'pro'`);
   const back = () => db.query(`update app.billing_products set amount_sen = 70800 where product = 'pro'`);
-  it('R3: an upgrade already paid keeps the time it bought when the list price goes up', async () => {
+  it('an upgrade already paid keeps the time it bought when the list price goes up', async () => {
     await pay('starter');
     await pay('pro');
     const real = async () => (await segments()).filter((s) => s.days > 0);
@@ -422,7 +422,7 @@ describe('prices change later', () => {
       expect(await real()).toEqual([{ product: 'pro', days: 365 }]);
     } finally { await back(); }
   });
-  it('R3: a founding shop that pays the founding difference gets Pro for the whole of its year', async () => {
+  it('a founding shop that pays the founding difference gets Pro for the whole of its year', async () => {
     await db.query(`update app.deployment_config set launch_date = current_date - 30`);
     await pay('starter');
     try {
@@ -447,7 +447,7 @@ describe('money given back beside a card', () => {
     await orderEvent(due[0].orderId, 34_800, now().toISOString());
     return { order: due[0].orderId as string, trialEnd: b.trial_end as string };
   }
-  it('R4: when that second bank year is refunded, the card is charged at the end of what is still paid', async () => {
+  it('when that second bank year is refunded, the card is charged at the end of what is still paid', async () => {
     const { order, trialEnd } = await both();
     for (const t of await todos()) await svc(`select to_jsonb(public.billing_todo_done($1, $2)) as r`, [t.kind, t.id]); // moved a year on at Stripe
     await refund(order, 34_800);
@@ -456,7 +456,7 @@ describe('money given back beside a card', () => {
     expect(t, 'the first charge stays a year too late').toBeTruthy();
     expect(Math.abs(new Date(t!.until).getTime() - new Date(trialEnd).getTime())).toBeLessThan(DAY);
   });
-  it('R4: and once that time is over the shop still has some way to pay', async () => {
+  it('and once that time is over the shop still has some way to pay', async () => {
     const { order } = await both();
     await refund(order, 34_800);
     await shift(40); // 15 days after the end
@@ -465,7 +465,7 @@ describe('money given back beside a card', () => {
     const ways = [(await begin('starter', 'bank')).status, (await begin('starter', 'card')).status];
     expect(ways).toContain('ok');
   });
-  it('R5: an upgrade refunded in full does not leave the card renewing at the Pro price', async () => {
+  it('an upgrade refunded in full does not leave the card renewing at the Pro price', async () => {
     await pay('starter', ago(100));
     const b = await begin('starter', 'card');
     await events('sub_t', b.op_id)('checkout', { family: 'hosting', plan_status: 'active' });
@@ -479,7 +479,7 @@ describe('money given back beside a card', () => {
 });
 
 describe('work still owed to Stripe', () => {
-  it('R6: a downgrade chosen after an upgrade is not undone by an older "renew at Pro" that is retried', async () => {
+  it('a downgrade chosen after an upgrade is not undone by an older "renew at Pro" that is retried', async () => {
     await pay('starter', ago(100));
     const b = await begin('starter', 'card');
     await events('sub_t', b.op_id)('checkout', { family: 'hosting', plan_status: 'active' });
@@ -489,7 +489,7 @@ describe('work still owed to Stripe', () => {
     await setNext('starter');
     expect((await todos()).filter((t) => t.kind === 'price')).toEqual([]);
   });
-  it('R7: the card waits for a bank year also when that payment is reported before the card checkout', async () => {
+  it('the card waits for a bank year also when that payment is reported before the card checkout', async () => {
     await pay('starter', ago(340));
     const due = await renewals();
     await sent(due[0].orderId);
@@ -587,7 +587,7 @@ it('closing cannot fail on a unique value it writes itself (a person already cal
 describe('the prices a payment was sold at', () => {
   const list = (starter: number, pro: number) =>
     db.query(`update app.billing_products set amount_sen = case product when 'starter' then $1 when 'pro' then $2 else amount_sen end`, [starter, pro]);
-  it('R3: a card upgrade is worked out from the prices on its own invoice, also after prices changed', async () => {
+  it('a card upgrade is worked out from the prices on its own invoice, also after prices changed', async () => {
     const until = ahead(265);
     const c = await card('starter', 'sub_up', ago(100), until);
     try {
@@ -605,7 +605,7 @@ describe('the prices a payment was sold at', () => {
 });
 
 describe('the page and a payment page left open', () => {
-  it('R1: the status says why a card is not charging', async () => {
+  it('the status says why a card is not charging', async () => {
     const c = await card('starter', 'sub_c', ago(10), ahead(355));
     const problem = async () => (await rpc('bo_billing_status')).cardProblem;
     expect(await problem()).toBeNull();
@@ -614,7 +614,7 @@ describe('the page and a payment page left open', () => {
     await c.apply('invoice', failed, ago(3));
     expect(await problem()).toBe('failed');
   });
-  it('R4: a card that pays for nothing after a refund is said to be stopped, and is replaced by any payment', async () => {
+  it('a card that pays for nothing after a refund is said to be stopped, and is replaced by any payment', async () => {
     const s = await pay('starter', ago(10));
     const b = await begin('starter', 'card');
     await events('sub_w', b.op_id)('checkout', { family: 'hosting', plan_status: 'active' });
@@ -622,7 +622,7 @@ describe('the page and a payment page left open', () => {
     expect((await rpc('bo_billing_status')).cardProblem).toBe('stopped');
     expect((await begin('starter', 'card')).cancel).toEqual({ subscription_id: 'sub_w', now: true });
   });
-  it('R8: the refusal says why, and dropping the page lifts the limit', async () => {
+  it('the refusal says why, and dropping the page lifts the limit', async () => {
     await customer();
     const b = await begin('starter', 'card');
     await device('A');
@@ -656,7 +656,7 @@ async function stopped(sub = 'sub_1') {
   expect((await begin('starter', 'bank')).cancel).toMatchObject({ subscription_id: sub, now: true });
 }
 
-describe('F1: money given back never makes a card be charged', () => {
+describe('money given back never makes a card be charged', () => {
   it('second year refunded, the first one long over: the card is stopped, not charged within the hour', async () => {
     await pay('starter', ago(395));
     const second = await pay('starter', ago(40));
@@ -705,7 +705,7 @@ describe('F1: money given back never makes a card be charged', () => {
   });
 });
 
-describe('F2: a card that does not cover the shop never blocks another way to pay', () => {
+describe('a card that does not cover the shop never blocks another way to pay', () => {
   it('failed card, asked to leave (its invoice is withdrawn), stayed, and switched the card back on', async () => {
     const c = await card('starter', 'sub_x', ago(375), ago(10));
     await c.apply('invoice', { family: 'hosting', plan_status: 'past_due' }, ago(10));
@@ -735,7 +735,7 @@ describe('F2: a card that does not cover the shop never blocks another way to pa
 const refundInvoice = (id: string, sub: string, amount: number, ends: boolean, paid: number) =>
   svc(`select public.billing_apply_reversal($1, 'refund', $2, $3, $4, null, $5, $6, $7, null, $8, $9) as r`,
     [`evt_${++seq}`, `cus_${shop}`, sub, id, `ch_${id}`, amount, ends, now().toISOString(), paid]);
-describe('round 3: what was checked and holds', () => {
+describe('payments that arrive around a change', () => {
   it('a payment page dropped at the moment it is paid still counts, by bank and by card', async () => {
     await customer();
     const b = await begin('starter', 'bank');

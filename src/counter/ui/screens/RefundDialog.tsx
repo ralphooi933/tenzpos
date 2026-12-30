@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
-import { refundLineAmount, type PaymentMethod } from '../../../domain';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { legacyKindOf, refundLineAmount, type PaymentMethod } from '../../../domain';
 import type { Refund, Sale, SaleLine } from '../../db/schema';
 import { NoOpenShiftError, PinError, ValidationError } from '../../services/errors';
+import { listPaymentTypes } from '../../services/paymentTypes';
 import { refundChargeFor, refundSale, refundTotalsFor } from '../../services/refunds';
 import { Button, Chip, inputClass, errorBoxClass } from '../../../ui';
 import { Dialog } from '../components/Dialog';
@@ -56,7 +58,19 @@ export function RefundDialog({
   });
   const emptiesSale = chosen.length > 0 && lines.every((l) => (remaining[l.id] ?? 0) === (qty[l.id] ?? 0));
   const charge = refundChargeFor(sale, lines, refunds, chosen.map((l) => ({ saleLineId: l.id, qty: qty[l.id]! })));
-  const total = refundTotalsFor(sale, refunds, [...parts, { netSen: charge.chargeSen, sstSen: charge.sstSen }], method, emptiesSale);
+  // Promotions that depended on what was bought: a part refund leaves their discount on what is kept.
+  const conditional = useLiveQuery(async () => {
+    const rows = await deps.db.promotions.bulkGet(sale.summary.appliedPromotionIds ?? []);
+    return rows.filter((p) => p !== undefined && (p.rule.type.includes('buy_x') || p.rule.type.startsWith('bxgy') || p.rule.type === 'bundle_price' || p.rule.type === 'combo_fixed' || (p.optionalSettings.minSpendSen ?? 0) > 0));
+  }, [deps, sale]);
+  // A minimum spend, and "buy A, get B", rest on lines that do not carry the promotion themselves.
+  const touched = (conditional ?? []).filter(
+    (p) => (p!.optionalSettings.minSpendSen ?? 0) > 0 || p!.rule.type === 'bxgy_different' || chosen.some((l) => l.promotionId === p!.id),
+  );
+  // The shop's own payment types may be cash too.
+  const types = useLiveQuery(() => listPaymentTypes(deps), [deps]);
+  const isCash = (id: string) => (types?.find((t) => t.id === id)?.kind ?? legacyKindOf(id)) === 'cash';
+  const total = refundTotalsFor(sale, refunds, [...parts, { netSen: charge.chargeSen, sstSen: charge.sstSen }], method, emptiesSale, isCash(method));
   const canConfirm = chosen.length > 0 && reason.trim() !== '' && !busy;
 
   function step(l: SaleLine, delta: number) {
@@ -159,6 +173,11 @@ export function RefundDialog({
           </div>
         )}
 
+        {chosen.length > 0 && !emptiesSale && touched.length > 0 ? (
+          <p role="status" className="mb-4 rounded-xl bg-warn/10 px-3 py-2 text-lg text-warn ring-1 ring-warn/40">
+            {`This sale had a promotion that needed a certain purchase (${touched.map((p) => p!.name).join(', ')}). Refunding only part keeps the discount on the rest. Check that is right before you confirm.`}
+          </p>
+        ) : null}
         <div className="mb-4 flex items-baseline justify-between text-2xl font-bold tabular-nums">
           <span>Refund total</span>
           <span data-testid="refund-total">

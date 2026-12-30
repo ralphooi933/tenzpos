@@ -4,13 +4,15 @@ import type { Staff } from '../db/schema';
 import type { Deps } from './deps';
 import { PinError } from './errors';
 import { loadRoles, staffCan, type RoleMap } from './permissions';
-import { rememberApprovalKey, rememberApprovalScope } from './approvalKeys';
+import { rememberApprovalKey, rememberApprovalScope, rememberOwnKey } from './approvalKeys';
 
 export { hashPin, verifyPin };
 export type { PinHash };
 
 const MAX_FAILS = 5;
 const LOCK_MS = 5 * 60_000;
+const HOUR_MS = 60 * 60_000;
+const MAX_FAILS_HOUR = 20;
 
 /**
  * How much of a lock is left is counted on a clock that only goes forward, and stored as time still to run, so neither changing
@@ -26,16 +28,16 @@ async function setLock(deps: Deps): Promise<void> {
   locks.set(deps.db, { until, at: elapsed(deps), left: LOCK_MS });
 }
 
-/** True while the lock runs. Clears it once it has run out. */
-async function isLocked(deps: Deps): Promise<boolean> {
+/** How long the lock still runs, in milliseconds; 0 when there is none. Clears it once it has run out. */
+async function lockLeft(deps: Deps): Promise<number> {
   const { meta } = deps.db;
   const row = await meta.get('pinLockUntil');
-  if (row === undefined) return false;
+  if (row === undefined) return 0;
   const until = typeof row.value === 'string' ? Date.parse(row.value) : NaN;
   if (Number.isNaN(until)) {
     // A lock row that cannot be read fails closed: locked, and rewritten as a real lock so it ends.
     await setLock(deps);
-    return true;
+    return LOCK_MS;
   }
   const at = elapsed(deps);
   const known = locks.get(deps.db);
@@ -50,14 +52,46 @@ async function isLocked(deps: Deps): Promise<boolean> {
   if (left <= 0) {
     await meta.bulkDelete(['pinLockUntil', 'pinLockLeft']);
     locks.delete(deps.db);
-    return false;
+    return 0;
   }
   await meta.put({ key: 'pinLockLeft', value: left });
   locks.set(deps.db, { until: row.value as string, at, left });
-  return true;
+  return left;
 }
 
-type Outcome = { kind: 'ok'; staff: Staff } | { kind: 'wrong' } | { kind: 'locked' };
+/**
+ * Every wrong PIN of the last hour, which no correct PIN clears. Each is stored as time still to live and counted down on the
+ * forward-only clock, like the lock: a changed date or a restart forgets none of them early. Call inside a meta transaction.
+ */
+const counted = new WeakMap<Deps['db'], number>();
+
+async function wrongThisHour(deps: Deps): Promise<number[]> {
+  const stored = (await deps.db.meta.get('pinWrongHour'))?.value;
+  const at = elapsed(deps);
+  const passed = Math.max(0, at - (counted.get(deps.db) ?? at));
+  counted.set(deps.db, at);
+  if (!Array.isArray(stored)) return [];
+  const left = stored.map((ms) => Math.min(Number(ms), HOUR_MS) - passed).filter((ms) => ms > 0);
+  await deps.db.meta.put({ key: 'pinWrongHour', value: left });
+  return left;
+}
+
+/**
+ * How long the pad stays shut for the hour's wrong PINs: with MAX_FAILS_HOUR or more in the list, until enough of the oldest
+ * have run out to leave room for one more. 0 when there is room. No lock and no correct PIN clears the list.
+ */
+function hourLeft(hour: number[]): number {
+  if (hour.length < MAX_FAILS_HOUR) return 0;
+  return [...hour].sort((a, b) => a - b)[hour.length - MAX_FAILS_HOUR]!;
+}
+
+/** How long until a PIN is taken: the longer of the short lock and the hour's limit. Call inside a meta transaction. */
+async function waitLeft(deps: Deps): Promise<number> {
+  const hour = await wrongThisHour(deps);
+  return Math.max(await lockLeft(deps), hourLeft(hour));
+}
+
+type Outcome = { kind: 'ok'; staff: Staff } | { kind: 'wrong' } | { kind: 'locked'; waitMs: number };
 
 /** Which matching staff member is acceptable (null: anyone active). */
 type Accept = ((s: Staff, roles: RoleMap) => boolean) | null;
@@ -67,7 +101,8 @@ async function attempt(deps: Deps, pin: string, accept: Accept): Promise<Staff> 
   const { db } = deps;
 
   // Its own transaction, so two checks at once count the time once.
-  if (await db.transaction('rw', db.meta, () => isLocked(deps))) throw new PinError('locked');
+  const shut = await db.transaction('rw', db.meta, () => waitLeft(deps));
+  if (shut > 0) throw new PinError('locked', shut);
 
   // Hash work is async WebCrypto, so it happens before (never inside) the Dexie transaction.
   // Every active member is checked, so timing does not reveal which one matched.
@@ -77,34 +112,41 @@ async function attempt(deps: Deps, pin: string, accept: Accept): Promise<Staff> 
   const match = checks.find((s): s is Staff => s !== null && (accept === null || accept(s, roles)));
 
   const outcome = await db.transaction('rw', db.staff, db.meta, async (): Promise<Outcome> => {
-    if (await isLocked(deps)) return { kind: 'locked' };
+    const stillShut = await waitLeft(deps);
+    if (stillShut > 0) return { kind: 'locked', waitMs: stillShut };
+    // 'pinFails' counts every wrong PIN and any correct one clears it. 'pinApprovalFails' counts wrong PINs typed to
+    // approve something and only a correct approval clears it, so signing in with your own PIN does not buy more guesses.
     if (match) {
       await db.meta.put({ key: 'pinFails', value: 0 });
+      if (accept) await db.meta.put({ key: 'pinApprovalFails', value: 0 });
       return { kind: 'ok', staff: match };
     }
-    const prev = (await db.meta.get('pinFails'))?.value;
-    const fails = (typeof prev === 'number' ? prev : 0) + 1;
-    if (fails >= MAX_FAILS) {
-      await db.meta.put({ key: 'pinFails', value: 0 });
-      await setLock(deps);
-      return { kind: 'locked' };
+    const hour = [...(await wrongThisHour(deps)), HOUR_MS];
+    let locked = false;
+    await db.meta.put({ key: 'pinWrongHour', value: hour });
+    for (const key of accept ? ['pinFails', 'pinApprovalFails'] : ['pinFails']) {
+      const prev = (await db.meta.get(key))?.value;
+      const fails = (typeof prev === 'number' ? prev : 0) + 1;
+      locked ||= fails >= MAX_FAILS;
+      await db.meta.put({ key, value: fails });
     }
-    await db.meta.put({ key: 'pinFails', value: fails });
-    return { kind: 'wrong' };
+    if (!locked && hourLeft(hour) === 0) return { kind: 'wrong' };
+    await db.meta.bulkPut([{ key: 'pinFails', value: 0 }, { key: 'pinApprovalFails', value: 0 }]);
+    if (locked) await setLock(deps);
+    return { kind: 'locked', waitMs: Math.max(locked ? LOCK_MS : 0, hourLeft(hour)) };
   });
   // Throw outside the transaction so the counter update is committed, not rolled back.
   if (outcome.kind === 'ok') {
     // An approval: keep the manager's approval key a moment, so the action it approves can be signed when it is queued.
-    if (accept) {
-      const key = await deriveProofKey(pin, outcome.staff.pin);
-      if (key) {
-        rememberApprovalKey(deps, outcome.staff.id, key);
-        await rememberApprovalScope(deps);
-      }
+    // A sign-in: keep the person's own key, which signs the discounts they give themselves.
+    const key = await deriveProofKey(pin, outcome.staff.pin);
+    if (key) {
+      (accept ? rememberApprovalKey : rememberOwnKey)(deps, outcome.staff.id, key);
+      await rememberApprovalScope(deps);
     }
     return outcome.staff;
   }
-  throw new PinError(outcome.kind);
+  throw new PinError(outcome.kind, outcome.kind === 'locked' ? outcome.waitMs : undefined);
 }
 
 export function unlockStaff(deps: Deps, pin: string): Promise<Staff> {

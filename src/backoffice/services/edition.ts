@@ -7,8 +7,9 @@ import type { Whoami } from './auth';
 const ROW = [{ col: 'id', op: 'eq' as const, value: 'settings' }];
 
 export async function loadShopEdition(deps: BoDeps): Promise<Edition> {
-  const [row] = await deps.gw.select('settings', { filters: ROW, limit: 1 });
-  return isEdition(row?.edition) ? row.edition : 'full';
+  // From whoami: row security hides the settings row from a manager without "Settings".
+  const who = await deps.gw.rpc<{ edition?: unknown } | null>('bo_whoami');
+  return isEdition(who?.edition) ? who.edition : 'full';
 }
 
 /** Shows this shop's edition, when the back office runs in its own browser. A read that fails changes nothing. */

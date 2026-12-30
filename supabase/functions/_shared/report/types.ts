@@ -39,6 +39,8 @@ export interface SnapshotShift {
   openedAt: string;
   closedAt: string | null;
   openedBy: string;
+  /** The tablet (absent from a snapshot made before it was recorded). */
+  deviceId?: string;
   openingFloatSen: number;
   cashInSen: number;
   cashOutSen: number;

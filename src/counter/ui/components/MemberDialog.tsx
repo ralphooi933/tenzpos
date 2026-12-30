@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { formatRM, normalizeMyPhone, pointsValueSen, validTopUpMethod, type PaymentMethod, type Sen } from '../../../domain';
-import type { Member } from '../../db/schema';
+import type { Member, Staff } from '../../db/schema';
 import { NoOpenShiftError, ValidationError } from '../../services/errors';
-import { findMemberOnline, loadLoyalty, MAX_TOPUP_SEN, quickAddMember, searchMembers, topUpCredit } from '../../services/members';
+import { findMemberOnline, loadLoyalty, MAX_TOPUP_SEN, MEMBER_SWITCHED_OFF, quickAddMember, searchMembers, topUpCredit } from '../../services/members';
 import { Badge, Button, Chip, errorBoxClass, inputClass } from '../../../ui';
 import { useDeps } from '../DepsContext';
 import { useSync } from '../SyncContext';
 import type { UseCart } from '../useCart';
+import { useApproval } from './Approval';
 import { Dialog } from './Dialog';
 import { Money } from './Money';
 import { NumberPad } from './NumberPad';
@@ -58,6 +59,8 @@ export function MemberDialog({
   const [results, setResults] = useState<Member[]>([]);
   /** A whole phone number was typed and the server could not be asked (offline): the tablet holds no full numbers. */
   const [needsConnection, setNeedsConnection] = useState(false);
+  /** Why the server's lookup gave no member: switched off, or the tablet has asked too often. */
+  const [lookupNote, setLookupNote] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [topping, setTopping] = useState(false);
@@ -70,22 +73,28 @@ export function MemberDialog({
     void (async () => {
       let r = await searchMembers(deps, query);
       let offline = false;
+      let note: string | null = null;
       // A whole number that is not on this tablet: ask the server (online only; offline it just finds nothing).
       if (r.length === 0 && /^[\d\s+\-()]+$/.test(query.trim()) && normalizeMyPhone(query)) {
         if (!transport) offline = true;
         else {
+          // Wait for the typing to stop: each lookup counts against the tablet's hourly limit.
+          await new Promise((done) => setTimeout(done, 400));
+          if (!live) return;
           try {
             const found = await findMemberOnline(deps, (n, a) => transport.rpc(n, a), query);
             if (found) r = [found];
-          } catch {
+          } catch (e) {
             // Offline or refused: say so; the cashier can still add the member.
-            offline = true;
+            if (e instanceof ValidationError) note = e.message;
+            else offline = true;
           }
         }
       }
       if (live) {
         setResults(r);
         setNeedsConnection(offline);
+        setLookupNote(note);
       }
     })();
     return () => {
@@ -258,7 +267,7 @@ export function MemberDialog({
             ))}
             {query.trim() !== '' && results.length === 0 && (
               <li className="text-lg text-ink-2">
-                {needsConnection ? 'Looking up a full phone number needs a connection. Search by name or the last 4 digits, or add the member.' : 'No member found.'}
+                {lookupNote ?? (needsConnection ? 'Looking up a full phone number needs a connection. Search by name or the last 4 digits, or add the member.' : 'No member found.')}
               </li>
             )}
           </ul>
@@ -291,6 +300,7 @@ function NewMember({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const { transport } = useSync();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -299,6 +309,14 @@ function NewMember({
     setBusy(true);
     setError(null);
     try {
+      // Online, a switched-off member's number is refused here; offline the server tells the owner at sync.
+      if (transport && normalizeMyPhone(phone)) {
+        try {
+          await findMemberOnline(deps, (n, a) => transport.rpc(n, a), phone);
+        } catch (err) {
+          if (err instanceof ValidationError && err.message === MEMBER_SWITCHED_OFF) throw err;
+        }
+      }
       const { member } = await quickAddMember(deps, { name, phone });
       onAdded(member);
     } catch (err) {
@@ -364,14 +382,16 @@ function TopUp({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const staff = useLiveQuery(() => deps.db.staff.get(staffId), [deps, staffId]);
+  const approval = useApproval(staff ?? { role: 'staff' as Staff['role'], roleId: null });
 
-  async function confirm() {
+  async function confirm(approvedBy?: string) {
     if (method === null || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      await topUpCredit(deps, { memberId: member.id, amountSen: amount, method, staffId, requestId });
+      await topUpCredit(deps, { memberId: member.id, amountSen: amount, method, staffId, requestId, approvedBy });
       onDone();
     } catch (e) {
       setError(message(e));
@@ -381,6 +401,7 @@ function TopUp({
   }
 
   return (
+    <>
     <Dialog title={`Top up ${member.name}`} onClose={busy ? undefined : onCancel}>
       <div className="flex flex-col gap-4">
         <NumberPad value={amount} onChange={setAmount} disabled={busy} />
@@ -402,8 +423,11 @@ function TopUp({
           </Button>
           <Button
             variant="primary"
-            disabled={busy || method === null || amount < 1 || amount > MAX_TOPUP_SEN}
-            onClick={() => void confirm()}
+            disabled={busy || staff === undefined || method === null || amount < 1 || amount > MAX_TOPUP_SEN}
+            onClick={() => {
+              if (method !== 'cash') return void confirm();
+              approval.require('cash_in_out', (by) => void confirm(by?.id), { title: 'Ask a manager for cash in/out' });
+            }}
             className="min-h-14 flex-1 text-lg font-semibold"
           >
             Top up {formatRM(amount)}
@@ -411,5 +435,7 @@ function TopUp({
         </div>
       </div>
     </Dialog>
+    {approval.dialog}
+    </>
   );
 }

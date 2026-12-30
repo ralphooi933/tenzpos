@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { applyMemberImport, planMemberImport, type BoMember, type MemberImportPlan } from '../../services/members';
+import { IMPORT_MAX_BYTES, TOO_BIG_FILE } from '../../services/itemImport';
 import { Button, errorBoxClass } from '../../../ui';
 import { useBoDeps } from '../BoDepsContext';
 import { reasonOf } from '../errors';
@@ -19,6 +20,8 @@ export function MemberImportDialog({ existing, onClose, onApplied }: { existing:
     setPlan(null);
     try {
       if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Choose a .csv file');
+      if (file.size > IMPORT_MAX_BYTES) throw new Error(TOO_BIG_FILE);
+      // A file that is not UTF-8 leaves replacement characters, which the plan refuses.
       setPlan(planMemberImport(new TextDecoder('utf-8').decode(new Uint8Array(await file.arrayBuffer())), existing));
     } catch (e) {
       setError(reasonOf(e));

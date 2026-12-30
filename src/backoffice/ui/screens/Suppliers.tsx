@@ -15,6 +15,7 @@ interface Draft {
   address: string;
   notes: string;
   active: boolean;
+  was?: Supplier;
 }
 
 const blank = (): Draft => ({ name: '', contactPerson: '', phone: '', email: '', address: '', notes: '', active: true });
@@ -58,7 +59,7 @@ export function Suppliers() {
     setWorking(s.id);
     setError(null);
     try {
-      await saveSupplier(deps, { ...s, active: !s.active });
+      await saveSupplier(deps, { ...s, active: !s.active, was: s });
       await reload();
     } catch (err) {
       setError(reasonOf(err));
@@ -119,7 +120,7 @@ export function Suppliers() {
                     <td>{s.email}</td>
                     <td>{working === s.id ? <span role="status">Saving...</span> : s.active ? 'Active' : 'Off'}</td>
                     <td className="flex justify-end gap-2 py-1">
-                      <Button aria-label={`Edit ${s.name}`} onClick={() => { setFormError(null); setDraft({ ...s }); }}>Edit</Button>
+                      <Button aria-label={`Edit ${s.name}`} onClick={() => { setFormError(null); setDraft({ ...s, was: s }); }}>Edit</Button>
                       <Button aria-label={`${s.active ? 'Switch off' : 'Switch on'} ${s.name}`} disabled={working !== null} onClick={() => void toggle(s)}>
                         {s.active ? 'Switch off' : 'Switch on'}
                       </Button>

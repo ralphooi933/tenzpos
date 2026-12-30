@@ -5,6 +5,7 @@ import type { Tier } from '../../../domain/loyalty';
 import { filterMembers, listMembers, listTiers, membersToCsv, saveMember, type BoMember } from '../../services/members';
 import { Badge, Button, errorBoxClass } from '../../../ui';
 import { useBoDeps } from '../BoDepsContext';
+import { useFormId } from '../useFormId';
 import { downloadBlob, type Download } from '../download';
 import { Field, inputClass } from '../components/Field';
 import { useShop } from '../ShopContext';
@@ -21,6 +22,7 @@ interface FormState {
   notes: string;
   marketingConsent: boolean;
   active: boolean;
+  was?: BoMember['was'];
 }
 
 const blank = (): FormState => ({ name: '', phone: '', email: '', birthday: '', notes: '', marketingConsent: false, active: true });
@@ -29,13 +31,15 @@ function MemberForm({ initial, onSave, onCancel }: { initial: FormState; onSave(
   const [f, setF] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [formId] = useFormId();
   const set = (p: Partial<FormState>) => setF((x) => ({ ...x, ...p }));
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await onSave(f);
+      // A new member sent again after a lost answer is the same member.
+      await onSave({ ...f, id: f.id ?? formId });
     } catch (err) {
       setError(reasonOf(err));
     } finally {
@@ -161,7 +165,7 @@ export function Members({ download = downloadBlob }: { download?: Download } = {
           tier={tiers.find((t) => t.id === current.tierId)}
           onChanged={reload}
           onClose={() => setSelected(null)}
-          onEdit={() => setForm({ id: current.id, name: current.name, phone: formatMyPhone(current.phone), email: current.email ?? '', birthday: current.birthday ?? '', notes: current.notes, marketingConsent: current.marketingConsent, active: current.active })}
+          onEdit={() => setForm({ id: current.id, name: current.name, phone: formatMyPhone(current.phone), email: current.email ?? '', birthday: current.birthday ?? '', notes: current.notes, marketingConsent: current.marketingConsent, active: current.active, was: current.was })}
         />
       ) : null}
 

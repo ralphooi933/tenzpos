@@ -1,4 +1,4 @@
-// Attack round 3, hosted service: accounts, trials, pairing, deletion, over the real migrations.
+// Hosted service: accounts, trials, pairing, deletion, over the real migrations.
 import { describe, expect, it } from 'vitest';
 import { createPairingHandler, type PairingDeps } from '../../../supabase/functions/_shared/pairing/handlers.ts';
 import { TERMS_VERSION } from '../../../src/shared/terms';
@@ -8,7 +8,7 @@ import { addAuthUser, addUser, as, DEFAULT_SHOP, rows, rpc, world } from './s5-k
 const w = world();
 const newShop = (user: string, name: string) => rpc<string>(w, user, 'create_shop_accepting($1, $2)', [name, TERMS_VERSION]);
 
-describe('m3: accounts', () => {
+describe('accounts', () => {
   it('H4a: an owner can take away a member or an invitation', async () => {
     const fns = await rows<{ f: string }>(
       w,
@@ -56,7 +56,7 @@ describe('m3: accounts', () => {
     await expect(newShop(victim, 'Kedai Aminah')).resolves.toMatch(/-/);
   });
 
-  it('H7: one person gets one free trial', async () => {
+  it('one person gets one free trial', async () => {
     const user = await addAuthUser(w.db, 'thrifty@shop.test');
     const first = await newShop(user, 'First');
     await w.db.query(`update shops set trial_ends_at = now() - interval '8 days' where id = $1`, [first]);
@@ -66,7 +66,7 @@ describe('m3: accounts', () => {
   });
 });
 
-describe('m3: deletion', () => {
+describe('deletion', () => {
   it('H3a: the server remembers that a leaving shop is still being charged', async () => {
     await w.db.query(`update shops set plan = 'starter', plan_status = 'active', current_period_end = now() + interval '5 days', stripe_customer_id = 'cus_1', stripe_subscription_id = 'sub_1' where id = $1`, [DEFAULT_SHOP]);
     const [{ name }] = (await rows<{ name: string }>(w, `select name from shops where id = $1`, [DEFAULT_SHOP])) as [{ name: string }];
@@ -97,7 +97,7 @@ describe('m3: deletion', () => {
   });
 });
 
-describe('m3: pairing limits', () => {
+describe('pairing limits', () => {
   const deps = {
     redeem: async (hash: string, ip: string) => (await rows<{ r: { status: string } }>(w, `select public.device_pair_redeem($1, $2) as r`, [hash, ip]))[0]!.r,
   } as unknown as PairingDeps;

@@ -214,7 +214,7 @@ describe('history screen', () => {
     await user.click(within(detail).getByRole('button', { name: 'Refund' }));
     const dlg = await screen.findByRole('dialog', { name: 'Refund' });
     await user.click(within(dlg).getByRole('button', { name: /^More/ }));
-    expect(within(dlg).getByTestId('refund-total')).toHaveTextContent('RM 3.85');
+    expect(within(dlg).getByTestId('refund-total')).toHaveTextContent('RM 3.80');
   });
   it('hides Void for a pre-order sale', async () => {
     const { user } = await setup(async (deps, aina) => {

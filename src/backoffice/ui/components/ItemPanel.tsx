@@ -7,6 +7,7 @@ import {
   INGREDIENTS_MAX,
   photoProblem,
   saveItemForm,
+  itemSnapshot,
   discardPhoto,
   type CatalogData,
 } from '../../services/catalog';
@@ -16,6 +17,8 @@ import { useShop } from '../ShopContext';
 import { Field, inputClass } from './Field';
 import { blobToDataUrl, extOf, resizeImage } from './imageResize';
 import { reasonOf } from '../errors';
+import { unclearAnswer } from '../../data/gateway';
+import { useFormId } from '../useFormId';
 import { AddonFields } from './ItemAddons';
 import { blankRow, nextKey, rowFromVariant, toVariantInput, validateItem, type AddonRow, type VariantRow } from './itemForm';
 import { VariantFields } from './ItemVariants';
@@ -61,6 +64,8 @@ export function ItemPanel({
     };
   });
 
+  // What the panel opened with: saving is refused if someone else has changed it since.
+  const [was] = useState(() => (item ? itemSnapshot(data, item.id) : undefined));
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState(item?.categoryId ?? activeCategories[0]?.id ?? '');
   const [ingredients, setIngredients] = useState(item?.ingredients ?? '');
@@ -82,6 +87,9 @@ export function ItemPanel({
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const [formId, renewForm] = useFormId();
+  // The picture already uploaded for this form, so saving again does not upload it twice.
+  const sent = useRef<{ blob: Blob; url: string } | null>(null);
 
   const variantMode = rows.length > 0;
 
@@ -125,7 +133,8 @@ export function ItemPanel({
       setRows([]);
       return;
     }
-    if (gone.id) setRemoved([...removed, gone.id]);
+    // A new row taken out again may already have been saved by an attempt whose answer was lost: archive that too.
+    setRemoved([...removed, gone.id ?? `${formId}-${gone.key}`]);
     setRows(left);
   }
 
@@ -154,7 +163,8 @@ export function ItemPanel({
       let uploaded: string | null = null;
       if (pending) {
         if (!deps.uploadPhoto) throw new Error('Image upload is not available here');
-        finalPhoto = uploaded = await deps.uploadPhoto(pending.blob, extOf(pending.blob.type), shopId ?? undefined);
+        if (sent.current?.blob !== pending.blob) sent.current = { blob: pending.blob, url: await deps.uploadPhoto(pending.blob, extOf(pending.blob.type), shopId ?? undefined) };
+        finalPhoto = uploaded = sent.current.url;
       }
       // A lone variant is named like the item; an existing one keeps its own name unless it was
       // named like the item and the item is being renamed.
@@ -163,6 +173,8 @@ export function ItemPanel({
       try {
         await saveItemForm(deps, {
           id: item?.id,
+          was,
+          formId,
           name: trimmedName,
           categoryId,
           ingredients,
@@ -173,17 +185,24 @@ export function ItemPanel({
           nameAlt,
           minQty: minQty.trim() === '' ? null : Number(minQty),
           maxQty: maxQty.trim() === '' ? null : Number(maxQty),
-          variants: variantMode ? rows.map((r) => toVariantInput(r, r.name.trim())) : [toVariantInput(single, singleName)],
+          variants: (variantMode ? rows.map((r) => ({ r, name: r.name.trim() })) : [{ r: single, name: singleName }]).map(
+            ({ r, name: n }) => ({ ...toVariantInput(r, n), newId: `${formId}-${r.key}` }),
+          ),
           removedVariantIds: removed,
-          addons: addons.map((a) => ({ id: a.id, name: a.name.trim(), priceSen: a.price! })),
+          addons: addons.map((a) => ({ id: a.id, newId: `${formId}-${a.key}`, name: a.name.trim(), priceSen: a.price! })),
           });
       } catch (err) {
-        // The save failed after the upload: the new file would stay in storage with nothing pointing at it.
-        await discardPhoto(deps, uploaded);
+        // The save was refused after the upload: the new file would stay with nothing pointing at it. After an
+        // unclear answer the item may hold it, so nothing is deleted.
+        if (!unclearAnswer(err)) {
+          await discardPhoto(deps, uploaded);
+          sent.current = null;
+        }
         throw err;
       }
       // Saved: the photo it replaced (or that was removed) is no longer used.
       if (item?.photoUrl && item.photoUrl !== finalPhoto) await discardPhoto(deps, item.photoUrl);
+      renewForm();
       await onSaved();
     } catch (err) {
       setSaveError(reasonOf(err));

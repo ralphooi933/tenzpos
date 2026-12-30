@@ -9,7 +9,8 @@ export interface BillFileDeps {
   cronSecret: string;
   authenticate(token: string): Promise<{ id: string } | null>;
   /** An RPC with the caller's own token. Throws with the database's message and code. */
-  asUser(token: string, name: string, args: Record<string, unknown>): Promise<unknown>;
+  /** `shop` is the caller's x-shop-id, passed on so the database can refuse a window showing another shop. */
+  asUser(token: string, name: string, args: Record<string, unknown>, shop?: string): Promise<unknown>;
   /** An RPC with the service role. */
   service(name: string, args: Record<string, unknown>): Promise<unknown>;
   put(path: string, bytes: Uint8Array, mime: string): Promise<void>;
@@ -20,7 +21,7 @@ export interface BillFileDeps {
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info, x-cron-secret',
+  'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info, x-cron-secret, x-shop-id',
   'access-control-allow-methods': 'POST, OPTIONS',
 };
 const json = (status: number, body: unknown): Response =>
@@ -160,8 +161,10 @@ async function sweep(req: Request, deps: BillFileDeps): Promise<Response> {
   return json(200, { moved, removed: removed + orphans.length });
 }
 
-export function createBillFileHandler(deps: BillFileDeps) {
+export function createBillFileHandler(base: BillFileDeps) {
   return async (req: Request): Promise<Response> => {
+    const shown = req.headers.get('x-shop-id');
+    const deps: BillFileDeps = shown === null ? base : { ...base, asUser: (t, n, a) => base.asUser(t, n, a, shown) };
     if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
     if (req.method !== 'POST') return json(405, { error: 'method not allowed' });
     // Larger than any picture: refused before it is read.

@@ -1,5 +1,6 @@
 // Customer accounts (bookkeeping B3): invoices, receipts, credit notes, write-offs, statements, and that what the ledger says
 // customers owe is always what the unpaid invoices add up to.
+import { purgeProof } from './fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { as, balance, booksShop, dayOf, DEFAULT_SHOP, enable, postAll, push, q, randomUUID, read, unbalanced, write, type BooksShop } from './books-kit';
 import { TERMS_VERSION } from '../../src/shared/terms';
@@ -323,7 +324,7 @@ describe('who, and what happens to the data', () => {
     const day = dayOf(20);
     await s.db.query(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0)
       on conflict (shop_id, device_id) do update set reported_at = now()`);
-    await push(s.db, s.owner, 'bo_delete_history', { request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' });
+    await push(s.db, s.owner, 'bo_delete_history', purgeProof({ request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' }));
     await agrees();
     expect(await balance(s, 'receivables')).toBe(10600);
   });

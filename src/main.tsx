@@ -61,7 +61,7 @@ async function startServer(deps: Deps, root: Root) {
 
 /** The first-run choice (asked once, on a new tablet), then the matching start. */
 async function start() {
-  const deps = realDeps(new PosDb('bakery-pos'));
+  const deps = realDeps(new PosDb('tenzpos'));
   const native = Capacitor.isNativePlatform();
   const desktop = !native && isDesktopBrowser();
   const saved = await storedMode(deps, deviceModeOffered(native, desktop));

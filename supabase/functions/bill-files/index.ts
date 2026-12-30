@@ -21,9 +21,9 @@ Deno.serve(
       const { data, error } = await admin.auth.getUser(token);
       return error || !data.user ? null : { id: data.user.id };
     },
-    asUser: (token, name, args) => call(createClient(url, env('SUPABASE_ANON_KEY'), {
+    asUser: (token, name, args, shop) => call(createClient(url, env('SUPABASE_ANON_KEY'), {
       auth: { persistSession: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
+      global: { headers: { Authorization: `Bearer ${token}`, ...(shop === undefined ? {} : { 'x-shop-id': shop }) } },
     }), name, args),
     service: (name, args) => call(admin, name, args),
     async put(path, bytes, mime) {

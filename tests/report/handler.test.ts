@@ -23,7 +23,7 @@ describe('createHandler', () => {
     const { handler } = setup(null);
     const res = await handler(new Request(URL_, { method: 'OPTIONS' }));
     expect(res.status).toBe(204);
-    expect(res.headers.get('access-control-allow-headers')).toBe('authorization, content-type, apikey, x-client-info');
+    expect(res.headers.get('access-control-allow-headers')).toBe('authorization, content-type, apikey, x-client-info, x-shop-id');
     expect(res.headers.get('access-control-allow-origin')).toBeTruthy();
   });
 

@@ -1,5 +1,5 @@
 import type { Staff } from '../../db/schema';
-import type { PinError } from '../../services/errors';
+import { lockedMessage, type PinError } from '../../services/errors';
 import { verifyOwnerPin } from '../../services/pin';
 import { useDeps } from '../DepsContext';
 import { Dialog } from './Dialog';
@@ -7,12 +7,12 @@ import { PinPad } from './PinPad';
 
 /** Message for a PinError from a service that checked a PIN typed into OwnerPinDialog (onEntered). */
 export function ownerPinErrorMessage(e: PinError): string {
-  return e.reason === 'locked' ? 'Too many tries — wait 5 minutes' : 'Owner PIN needed';
+  return e.reason === 'locked' ? lockedMessage(e) : 'Owner PIN needed';
 }
 
 /** Message for a PinError from a service that checked a manager's PIN (anyone whose role holds the permission, or an owner). */
 export function approverPinErrorMessage(e: PinError): string {
-  return e.reason === 'locked' ? 'Too many tries — wait 5 minutes' : 'Manager PIN needed';
+  return e.reason === 'locked' ? lockedMessage(e) : 'Manager PIN needed';
 }
 
 /**

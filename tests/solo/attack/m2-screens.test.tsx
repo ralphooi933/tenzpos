@@ -21,13 +21,13 @@ beforeEach(() => setMode({ edition: 'full', run: 'device' }));
 afterEach(cleanup);
 
 describe('two tabs', () => {
-  it('[S7] a tab left on the first question cannot switch away from a shop made in another tab', async () => {
+  it('a tab left on the first question cannot switch away from a shop made in another tab', async () => {
     Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async () => undefined } });
     document.body.innerHTML = '<div id="root"></div>';
     await act(async () => void (await import('../../../src/main')));
     await screen.findByText('What will you use TenzPOS for?');
     // Meanwhile, in another tab, the shop is made and used.
-    const other = deps('bakery-pos');
+    const other = deps('tenzpos');
     await saveMode(other, { edition: 'full', run: 'device' });
     await other.db.staff.put({ id: 'o', name: 'Aina', role: 'owner', active: true, pin: { salt: '', hash: '', iterations: 1 } as never });
     await other.db.sales.put({ id: 's1', requestId: 'r1', receiptNo: 'T1-000001' } as never);
@@ -48,7 +48,7 @@ describe('backup screens', () => {
     return { d, service };
   }
 
-  it('[S8] sending a copy of the whole shop asks for the owner', async () => {
+  it('sending a copy of the whole shop asks for the owner', async () => {
     const { service } = await computerShop('m2-share');
     const share = vi.spyOn(service, 'shareCopy').mockResolvedValue({ createdAt: new Date().toISOString() });
     const askOwner = vi.fn(async () => false); // nobody here knows the owner PIN
@@ -58,7 +58,7 @@ describe('backup screens', () => {
     expect(share).not.toHaveBeenCalled();
   });
 
-  it('[S8] a cashier cannot mark a copy as safely stored', async () => {
+  it('a cashier cannot mark a copy as safely stored', async () => {
     const { service } = await computerShop('m2-confirm');
     vi.spyOn(service, 'shareCopy').mockResolvedValue({ createdAt: new Date().toISOString() });
     render(<BackupProvider value={{ service, askOwner: async () => false, openRestore: () => undefined }}><BackupStep /></BackupProvider>);
@@ -69,7 +69,7 @@ describe('backup screens', () => {
     expect((await service.state()).lastGoodAt).toBeNull();
   });
 
-  it('[S12] on a computer, where nothing backs up by itself, does not promise automatic backup', async () => {
+  it('on a computer, where nothing backs up by itself, does not promise automatic backup', async () => {
     const { d, service } = await computerShop('m2-words');
     await service.confirmShared({ createdAt: new Date().toISOString() });
     // The next day the browser has forgotten the key.

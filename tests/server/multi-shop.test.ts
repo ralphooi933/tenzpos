@@ -503,7 +503,7 @@ describe('invites', () => {
     expect(await rpc(db, stranger, 'my_invites')).toEqual([]);
     await expect(rpc(db, stranger, 'accept_invite', shop)).rejects.toThrow('no invitation');
     expect(await q(db, stranger, 'select * from shop_members')).toEqual([]);
-    expect(await q(db, stranger, 'select * from shops')).toEqual([]);
+    expect(await q(db, stranger, 'select id from shops')).toEqual([]);
   });
 
   it('lets only an owner or manager of that shop invite, and only an owner invite an owner', async () => {
@@ -660,7 +660,7 @@ describe('legacy data', () => {
   });
 });
 
-describe('review fixes', () => {
+describe('more two-shop cases', () => {
   let db: PGlite;
   let A: Shop;
   let B: Shop;

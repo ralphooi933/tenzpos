@@ -6,6 +6,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { bill, pay, supplier } from './books-ap-kit';
 import { at, bal, dayOf, DEFAULT_SHOP, enable, postAll, q, rid, setup, unbalanced, write } from './books-drawer-kit';
+import { as } from './harness';
 
 const k = setup();
 beforeEach(async () => { await k.begin(); });
@@ -13,15 +14,18 @@ const rng = (seed: number) => { let x = (seed * 7919 + 13) % 233280; const f = (
 interface Paper { kind: string; way: 1 | -1; sen: number; day: number; after?: string; link?: string; late: boolean }
 interface Sh { id: string; dev: 'T1' | 'T2'; out: 'A' | 'B'; from: [number, number]; to: [number, number]; float: number; exp: number; count: number; first?: number; cash: Array<[string, 1 | -1, number, [number, number]]>; tops: Array<[string, number, [number, number]]> }
 
-const seeds = [1, 2, 3, 4, 5, 6];
+// Seeds up to 6: one drawer in the outlet, which T1 and T2 share. From 7: T2 has its own drawer beside T1's ('B' below) in the
+// same outlet, from the first day.
+const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 let late = 0;
 afterAll(() => { process.stderr.write(`entries booked late because of locked months: ${late}\n`); expect(late).toBeGreaterThan(0); });
 describe.each(seeds)('shop %i', (seed) => {
   it('the books hold what is in the drawers', async () => {
     const r = rng(seed);
+    const tills = seed > 6;
     const START = 72; const later = seed % 2 ? 50 : START; // some switch the books on later and then move the start back
     const drawer = { A: 40000 + r.n(0, 90) * 100, B: 0 };
-    const added = r.p(0.7) ? r.n(25, 40) : null; // days ago the second outlet opened and T2 moved there
+    const added = !tills && r.p(0.7) ? r.n(25, 40) : null; // days ago the second outlet opened and T2 moved there
     const atStart: Record<number, number> = {};
     const papers: Paper[] = []; const shifts: Sh[] = []; let n = 0;
     const known: Array<[number, number]> = [];
@@ -37,11 +41,11 @@ describe.each(seeds)('shop %i', (seed) => {
       for (const s of [START, later]) if (d === s) atStart[s] = drawer.A + drawer.B;
       if (d > firstDay) { if (d <= START && r.p(0.3)) { const x = flow('A', d); if (x) papers.push(x); } continue; }
       for (const o of ['A', 'B'] as const) {
-        if (o === 'B' && (added === null || d > added)) continue;
+        if (o === 'B' && !tills && (added === null || d > added)) continue;
         // The last days have a shift in each outlet, so nothing depends on a guess about the end.
         if (d > 2 && r.p(o === 'A' ? 0.45 : 0.6)) continue;
-        if (d === 1 && o === 'B' && added === null) continue;
-        const twice = o === 'A' && (added === null || d > added) && r.p(0.5);
+        if (d === 1 && o === 'B' && added === null && !tills) continue;
+        const twice = !tills && o === 'A' && (added === null || d > added) && r.p(0.5);
         for (let turn = 0; turn < (twice ? 2 : 1); turn += 1) {
           const dev = o === 'B' ? 'T2' : turn ? 'T2' : 'T1';
           const midnight = !twice && d > 2 && r.p(0.3) && d !== START + 1 && d !== later + 1;
@@ -71,6 +75,7 @@ describe.each(seeds)('shop %i', (seed) => {
       }
     }
     // --- the software
+    if (!tills) await as(k.s.db, k.s.owner, (tx) => tx.query(`select bo_set_device_drawer('T2', 'T1')`));
     await k.replica(`insert into members (shop_id, id, phone, name) values ('${DEFAULT_SHOP}', 'm', '+60120000000', 'M')`);
     if (added !== null) await k.replica(`insert into outlets (shop_id, name, code, created_at) values ('${DEFAULT_SHOP}', 'Two', 'TWO', '${at(added, 1)}');
       insert into device_outlet_assignments (shop_id, device_id, outlet_id, from_at, acked_at) select shop_id, 'T2', id, '${at(added, 2)}', '${at(added, 2)}' from outlets where code = 'TWO'`);
@@ -120,7 +125,9 @@ describe.each(seeds)('shop %i', (seed) => {
       // One outlet when the first shift opened: what really lay in the drawer is the opening, whatever was typed.
       const first = shifts.find((x) => x.from[0] <= start)!;
       const before = done.filter((d) => d.day <= start && d.day > first.from[0]).reduce((a, d) => a + d.way * d.sen, 0);
-      const od = -(first.float - before);
+      // Two tills: the first difference is money in the other drawer, unless that one is first opened over a week later.
+      const second = shifts.find((x) => x.out !== first.out && x.from[0] <= start);
+      const od = tills && second && first.from[0] - second.from[0] < 7 ? -opening : -(first.float - before);
       expect(got, `${note}, start ${start}, second outlet ${added}`).toEqual({ cash, drawer_open: booked - cash - od, opening_difference: od });
       expect(await unbalanced(k.s)).toEqual([]);
       const count = async () => (await q(k.s, 'select count(*)::int as n from journal_entries'))[0].n; const was = await count(); await postAll(k.s); expect(await count()).toBe(was);

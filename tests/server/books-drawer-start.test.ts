@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { saleAction } from './fixtures';
+import { saleAction, purgeProof } from './fixtures';
 import { at, DEFAULT_SHOP, dayOf, enable, push, q, setup, write } from './books-drawer-kit';
 
 // The first day of the books, and history clean-up: what the drawers held against the opening cash.
@@ -10,7 +10,7 @@ const opening = async () => (await push(k.s.db, k.s.owner, 'bo_books', { op: 'op
 /** The real call of the History screen. */
 const clean = async (days: number) => {
   await k.s.db.exec(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0) on conflict do nothing`);
-  await push(k.s.db, k.s.owner, 'bo_delete_history', { request_id: crypto.randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` });
+  await push(k.s.db, k.s.owner, 'bo_delete_history', purgeProof({ request_id: crypto.randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` }));
 };
 const books = () => k.books('cash', 'drawer_open');
 const all = () => k.books('cash', 'drawer_open', 'opening_difference');

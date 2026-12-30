@@ -41,16 +41,16 @@ afterAll(async () => {
 const PNG = 'data:image/png;base64,AAAA';
 
 describe('who can change the payment QR', () => {
-  it('HELD a role without Settings cannot change the picture on the payment type', async () => {
+  it('a role without Settings cannot change the picture on the payment type', async () => {
     await expect(as(db, limited, (tx) => tx.query(`update payment_types set qr_image_url = '${PNG}' where id = 'duitnow'`))).rejects.toThrow(/permission/);
   });
 
-  it('EV-7 a role without Settings cannot overwrite the picture file either', async () => {
+  it('a role without Settings cannot overwrite the picture file either', async () => {
     await as(db, limited, (tx) => tx.query(`update storage.objects set metadata = 'my own QR' where name = $1`, [FILE])).catch(() => undefined);
     expect((await db.query<{ metadata: string }>(`select metadata from storage.objects where name = $1`, [FILE])).rows).toEqual([{ metadata: 'shop QR' }]);
   });
 
-  it('HELD a changed payment QR is named in the audit log', async () => {
+  it('a changed payment QR is named in the audit log', async () => {
     await as(db, owner, (tx) => tx.query(`update payment_types set qr_image_url = '${PNG}' where id = 'duitnow'`));
     const log = (await db.query<{ t: string }>(`select row_to_json(a)::text as t from audit_log a where entity = 'payment_type' and action like '%update'`)).rows.map((r) => r.t).join('\n');
     expect(log).toContain('qr_image_url');

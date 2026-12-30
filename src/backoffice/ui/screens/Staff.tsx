@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { listRoles, setStaffRole, type RoleRow } from '../../services/roles';
 import { addStaff, listStaff, renameStaff, setStaffActive, setStaffPin, type StaffRow } from '../../services/staff';
 import { useBoDeps } from '../BoDepsContext';
+import { useShop } from '../ShopContext';
 import { Field, inputClass } from '../components/Field';
 import { Badge, Button, errorBoxClass } from '../../../ui';
 import { reasonOf } from '../errors';
@@ -11,7 +12,7 @@ type Editor = { kind: 'pin' | 'rename' | 'restore'; id: string } | null;
 /** PIN inputs are password fields that autofill and the browser must never remember. */
 const pinProps = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 6 } as const;
 
-function AddForm({ onAdd }: { onAdd(a: { name: string; pin: string; role: 'owner' | 'staff' }): Promise<void> }) {
+function AddForm({ manager, onAdd }: { manager: boolean; onAdd(a: { name: string; pin: string; role: 'owner' | 'staff' }): Promise<void> }) {
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [role, setRole] = useState<'owner' | 'staff'>('staff');
@@ -49,7 +50,7 @@ function AddForm({ onAdd }: { onAdd(a: { name: string; pin: string; role: 'owner
       <Field label="Role">
         <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value as 'owner' | 'staff')}>
           <option value="staff">Staff</option>
-          <option value="owner">Owner</option>
+          {manager ? null : <option value="owner">Owner</option>}
         </select>
       </Field>
       <div className="col-span-3 flex items-center gap-2">
@@ -124,6 +125,9 @@ function RowEditor({
 
 export function Staff() {
   const deps = useBoDeps();
+  // Lapsed: only switching someone off works. A manager cannot change an owner.
+  const { readOnly, role: myRole } = useShop();
+  const manager = myRole === 'manager';
   const [staff, setStaff] = useState<StaffRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor>(null);
@@ -178,12 +182,15 @@ export function Staff() {
   return (
     <section>
       <h1 className="text-[26px] font-[750] tracking-tight">Staff</h1>
-      <AddForm
-        onAdd={async (a) => {
-          await addStaff(deps, a);
-          await reload();
-        }}
-      />
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+        <AddForm
+          manager={manager}
+          onAdd={async (a) => {
+            await addStaff(deps, a);
+            await reload();
+          }}
+        />
+      </fieldset>
       <ul className="mt-4 flex max-w-3xl flex-col gap-2">
         {staff.map((s) => (
           <li key={s.id} className="rounded-2xl border border-line bg-surface p-4">
@@ -202,6 +209,7 @@ export function Staff() {
                     aria-label={`Role for ${s.name}`}
                     className={`${inputClass} !min-h-0 py-1 text-sm`}
                     value={s.roleId ?? ''}
+                    disabled={readOnly}
                     onChange={(e) => void changeRole(s, e.target.value)}
                   >
                     {s.roleId === null ? <option value="">Cashier (default)</option> : null}
@@ -212,20 +220,24 @@ export function Staff() {
                     ))}
                   </select>
                 ) : null}
-                <Button aria-label={`Rename ${s.name}`} onClick={() => setEditor({ kind: 'rename', id: s.id })} className="text-sm">
+                <Button aria-label={`Rename ${s.name}`} disabled={readOnly} onClick={() => setEditor({ kind: 'rename', id: s.id })} className="text-sm">
                   Rename
                 </Button>
-                {s.active ? (
-                  <Button aria-label={`Set PIN for ${s.name}`} onClick={() => setEditor({ kind: 'pin', id: s.id })} className="text-sm">
+                {s.active && !(manager && s.role === 'owner') ? (
+                  <Button aria-label={`Set PIN for ${s.name}`} disabled={readOnly} onClick={() => setEditor({ kind: 'pin', id: s.id })} className="text-sm">
                     Set PIN
                   </Button>
                 ) : null}
-                <Button
-                  aria-label={`${s.active ? 'Archive' : 'Restore'} ${s.name}`}
-                  onClick={() => void toggle(s)}
-                 className="text-sm">
-                  {s.active ? 'Archive' : 'Restore'}
-                </Button>
+                {manager && s.role === 'owner' ? null : (
+                  <Button
+                    aria-label={`${s.active ? 'Archive' : 'Restore'} ${s.name}`}
+                    disabled={readOnly && !s.active}
+                    onClick={() => void toggle(s)}
+                    className="text-sm"
+                  >
+                    {s.active ? 'Archive' : 'Restore'}
+                  </Button>
+                )}
               </div>
             </div>
             {editor?.id === s.id ? (

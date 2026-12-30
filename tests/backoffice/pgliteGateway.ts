@@ -3,6 +3,9 @@ import {
   escapeLike,
   GatewayError,
   rejectedReason,
+  NO_SHOP_RPCS,
+  SHOP_HEADER,
+  shopScope,
   type Filter,
   type Gateway,
   type Row,
@@ -81,17 +84,25 @@ export function pgliteGateway(
   session: { userId: string | null },
   invoke?: Gateway['invoke'],
 ): Gateway {
-  const exec = async <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => {
+  const shop = shopScope();
+  const exec = async <T>(fn: (tx: Transaction) => Promise<T>, scoped = true): Promise<T> => {
     try {
-      return await as(db, session.userId, fn);
+      return await as(db, session.userId, async (tx) => {
+        const id = shop.id();
+        // What PostgREST does with the request's headers.
+        if (scoped && id) await tx.query(`select set_config('request.headers', $1, true)`, [JSON.stringify({ [SHOP_HEADER]: id })]);
+        return fn(tx);
+      });
     } catch (e) {
-      throw mapPgError(e);
+      throw shop.seen(mapPgError(e));
     }
   };
   const rows = async (tx: Transaction, sql: string, params: unknown[]): Promise<Row[]> =>
     (await tx.query<{ r: Row }>(sql, params)).rows.map((x) => x.r);
 
   return {
+    shop,
+
     select(table, opts: SelectOpts = {}) {
       const t = ident(table);
       const params: unknown[] = [];
@@ -182,7 +193,7 @@ export function pgliteGateway(
         const v = r.rows[0]?.r;
         // A void function comes back as an empty value; PostgREST returns null for it.
         return (v === '' || v === undefined ? null : v) as T;
-      });
+      }, !NO_SHOP_RPCS.has(fn));
     },
 
     // Edge Functions run in Deno, not PGlite; a test that needs one passes a stub.

@@ -51,7 +51,7 @@ describe('Stripe redirect allowlist', () => {
   });
 });
 
-describe('back office review fixes', () => {
+describe('back office fixes', () => {
   let db: PGlite;
   const server = sharedServer();
   beforeEach(() => {

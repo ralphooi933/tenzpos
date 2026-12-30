@@ -184,7 +184,7 @@ describe('a tablet and its outlet', () => {
     expect(await rows(`select outlet_id from stock_movements where id = 'm-in2'`)).toEqual([{ outlet_id: A }]);
   });
 
-  it('opens one shift per outlet, and a second tablet at the same outlet still has to wait', async () => {
+  it('opens one shift per drawer: a second tablet at an outlet gets its own, one sharing a drawer waits', async () => {
     await push(t1, 'sync_push_shift', shiftAction(shift('sh1', { opened_at: ago(5000) })));
     await push(t2, 'sync_push_shift', shiftAction(shift('shB', { device_id: 'T2', opened_at: ago(4000) })));
     expect(await rows(`select id, outlet_id from shifts order by id`)).toEqual([
@@ -192,7 +192,11 @@ describe('a tablet and its outlet', () => {
       { id: 'shB', outlet_id: B },
     ]);
     const t3 = await addUser(db, 'device', 'T3');
-    await expect(push(t3, 'sync_push_shift', shiftAction(shift('sh3', { device_id: 'T3', opened_at: ago(3000) })))).rejects.toThrow('rejected: shift already open');
+    const t4 = await addUser(db, 'device', 'T4');
+    await push(t3, 'sync_push_shift', shiftAction(shift('sh3', { device_id: 'T3', opened_at: ago(3000) })));
+    expect(await rows(`select count(distinct drawer_id)::int as n from shifts where closed_at is null`)).toEqual([{ n: 3 }]);
+    await rpc(owner, `select bo_set_device_drawer('T4', 'T3') as r`);
+    await expect(push(t4, 'sync_push_shift', shiftAction(shift('sh4', { device_id: 'T4', opened_at: ago(2000) })))).rejects.toThrow('rejected: shift already open');
   });
 
   it('puts sales and cash of a shift in the shift\'s outlet', async () => {
@@ -521,8 +525,8 @@ describe('upgrading a database that already has shops and data', () => {
       expect(asg).toHaveLength(2);
       for (const a of asg) expect(a.outlet_id).toBe(outlets.find((o) => o.shop_id === a.shop_id)!.id);
       expect(asg[0]!.from_at.getTime()).toBe(0);
-      // one open shift per outlet: both shops' open shifts survived the new index
-      expect((await old.query(`select 1 from pg_indexes where indexname = 'one_open_shift' and indexdef like '%outlet_id%'`)).rows).toHaveLength(1);
+      // one open shift per drawer: both shops' open shifts survived the new index
+      expect((await old.query(`select 1 from pg_indexes where indexname = 'one_open_shift' and indexdef like '%drawer_id%'`)).rows).toHaveLength(1);
       // per-outlet stock equals the old per-variant stock
       const lv = (await old.query<{ shop_id: string; on_hand: number }>(`select shop_id, on_hand from stock_levels_by_outlet order by shop_id`)).rows;
       expect(lv.map((r) => r.on_hand)).toEqual([5, 9]);

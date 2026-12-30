@@ -10,9 +10,9 @@ This guide is for the person who builds the TenzPOS app (application id `com.ten
 
 Nothing is built or uploaded until you choose to.
 
-## Tablets that have the old bakery app
+## Tablets that already have another POS app
 
-The old bakery app has a different application id (`com.bakerypos.counter`). Android treats TenzPOS as a **separate app**: it installs next to the old one and does not replace or update it. **Nothing moves between the two**: not sales, settings, printer setup or unsent records. Keep the old app until it has synced everything, set TenzPOS up from the start (`docs/tablet-setup.md`), and do not run both on the same day's sales.
+TenzPOS has its own application id, so Android treats it as a **separate app**: it installs next to any other app and does not replace or update it. **Nothing moves between the two**: not sales, settings, printer setup or unsent records. Keep the old app until it has synced everything, set TenzPOS up from the start (`docs/tablet-setup.md`), and do not run both on the same day's sales.
 
 ## Before you start (both paths)
 

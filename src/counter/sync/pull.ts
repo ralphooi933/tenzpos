@@ -7,7 +7,9 @@ import { storeQrState } from '../services/qrOrders';
 import { storeReservations } from '../services/reservations';
 import { mytDayBoundsUtc, parseInstant } from '../../domain';
 import { fromServerRow, type PulledTable } from './mapping';
+import { PREORDER_LOGINS } from '../services/tabletLogin';
 import { applyHistoryPurge, PENDING_PURGE, retryPendingPurge } from './purge';
+import { sentMemberDeltas, SENT_MEMBER, TOPUP_REASON } from '../services/members';
 import { AuthSyncError, createSupabaseTransport, TransientSyncError, type SyncTransport } from './transport';
 
 interface Change {
@@ -71,6 +73,8 @@ export const NO_ACTIVE_OWNER = 'The server has no active owner — set one up on
 const PENDING = 'Sync pending changes first';
 const SHOP_CHANGE_UNSENT = (n: number): string =>
   `This tablet has ${n} unsent records from another shop. Sync first (sign in as that shop's tablet) or ask the owner; nothing was changed.`;
+const SHOP_CHANGE_PROBLEMS = (n: number): string =>
+  `This tablet has ${n} records under Sync problems. Note them down and dismiss them there first; nothing was changed.`;
 const NO_SHOP = 'The server did not say which shop this login belongs to. Update the server, or ask the owner to check the tablet login.';
 
 /** The settings a tablet starts a shop with: only the device id survives; the shop's own row replaces the rest on the pull. */
@@ -175,6 +179,8 @@ interface Commit {
   openingStock?: PullPage['openingStock'];
   /** The cursor to store; left as it is when undefined. */
   cursor?: number;
+  /** These changes reach the end of the server's log. */
+  done?: boolean;
   /** Apply only while the stored cursor is still this; otherwise CursorMoved. */
   after?: number;
   /** A full resync: refused while the outbox has rows; the catalog and staff are cleared first. */
@@ -224,6 +230,18 @@ async function applyOutlet(deps: Deps, outlet: OutletInfo, opening: PullPage['op
   if (s) await db.settings.put({ ...s, outlet });
 }
 
+/** A member erased in the back office: this tablet's own copies of the name go too (old receipts and drawer records). */
+async function forgetName(deps: Deps, memberId: string): Promise<void> {
+  const { db } = deps;
+  await db.sales
+    .filter((s) => s.memberId === memberId && !!s.loyaltyReceipt)
+    .modify((s) => {
+      s.loyaltyReceipt!.memberName = 'Deleted member';
+    });
+  const cash = new Set((await db.memberTopups.where('memberId').equals(memberId).toArray()).map((t) => `${t.requestId}:cash`));
+  await db.cashMovements.filter((m) => cash.has(m.requestId ?? '')).modify({ reason: TOPUP_REASON });
+}
+
 /**
  * Applies pulled changes (and, for a resync or bind, everything that goes with them) in ONE
  * transaction, so a failure or a closed app leaves the tablet exactly as it was.
@@ -247,6 +265,9 @@ function commitChanges(deps: Deps, commit: Commit): Promise<void> {
     if (shopChanged) {
       const unsent = await db.outbox.count();
       if (unsent > 0) throw new ValidationError(SHOP_CHANGE_UNSENT(unsent));
+      // A refused sale may be the only copy of money taken: it is not thrown away with the old shop.
+      const refused = await db.syncProblems.count();
+      if (refused > 0) throw new ValidationError(SHOP_CHANGE_PROBLEMS(refused));
       for (const t of [
         db.categories, db.items, db.variants, db.promotions, db.campaigns, db.itemAddons, db.vouchers, db.staff, db.roles, db.paymentTypes,
         db.preorders, db.stockMovements, db.syncProblems, db.syncConflicts,
@@ -290,6 +311,7 @@ function commitChanges(deps: Deps, commit: Commit): Promise<void> {
       ? await pendingRenames(deps)
       : { items: new Set<string>(), variants: new Set<string>() };
     const costPending = commit.changes.some((c) => c.table === 'variants') ? await pendingCostVariants(deps) : new Set();
+    const logins: Record<string, string> = {};
     for (const c of commit.changes) {
       if (c.table === 'settings') {
         // Back office wins, but the device id is the tablet's own. A settings row is never deleted.
@@ -300,6 +322,7 @@ function commitChanges(deps: Deps, commit: Commit): Promise<void> {
         continue;
       }
       if (c.table === 'preorders') {
+        if (c.op === 'upsert' && typeof c.row?.device_id === 'string') logins[c.id] = c.row.device_id;
         const local = await db.preorders.get(c.id);
         // Queued work on this order: its own actions, and a Collect & pay sale (which settles the
         // order on the server and has no pre-order action of its own).
@@ -355,6 +378,7 @@ function commitChanges(deps: Deps, commit: Commit): Promise<void> {
         // A member quick-added here under another id for the same number is merged by the server when its create action
         // syncs (sync_push_member answers with the existing member and the tablet remaps), not guessed from a hash here.
         await lt.put(row);
+        if (c.table === 'members' && c.row!.name === 'Deleted member' && c.row!.active === false) await forgetName(deps, c.id);
         continue;
       }
       if (isEventTable(c.table)) {
@@ -405,7 +429,18 @@ function commitChanges(deps: Deps, commit: Commit): Promise<void> {
       // only unpushed sales are still voucherProvisional and add to it (loadPricingContext).
       await table.put(record);
     }
+    if (Object.keys(logins).length > 0) {
+      const known = (await db.meta.get(PREORDER_LOGINS))?.value as Record<string, string> | undefined;
+      await db.meta.put({ key: PREORDER_LOGINS, value: { ...known, ...logins } });
+    }
     if (commit.cursor !== undefined) await db.meta.put({ key: 'pullCursor', value: commit.cursor });
+    // Actions sent before this pull are in the balances it brought (push and pull never run together).
+    const sent = await sentMemberDeltas(deps);
+    if (sent.length > 0) {
+      const brought = new Set(commit.changes.filter((c) => c.table === 'members').map((c) => c.id));
+      const left = commit.done ? [] : sent.filter((d) => !brought.has(d.memberId));
+      await db.meta.put({ key: SENT_MEMBER, value: left });
+    }
   });
 }
 
@@ -432,6 +467,7 @@ export async function pullChanges(deps: Deps, transport: SyncTransport): Promise
         changes: page.changes,
         cursor: page.cursor,
         after: cursor,
+        done: !page.hasMore,
         ...(page.outlet ? { outlet: page.outlet } : {}),
         ...(page.openingStock ? { openingStock: page.openingStock } : {}),
       });
@@ -493,7 +529,7 @@ async function stagedResync(deps: Deps, transport: SyncTransport, binding?: Bind
     if (!hasActiveOwner(changes)) throw new ValidationError(NO_ACTIVE_OWNER);
     try {
       await commitChanges(deps, {
-        changes, cursor, after, resync: true, binding,
+        changes, cursor, after, resync: true, binding, done: true,
         ...(outlet ? { outlet } : {}),
         ...(openingStock ? { openingStock } : {}),
       });
@@ -556,6 +592,7 @@ export async function bindDevice(
       if (!(e instanceof AuthSyncError && e.kind === 'not_provisioned') || !(await isKitchenLogin(transport))) throw e;
       // A kitchen display: it holds no catalog and syncs nothing, so whatever this tablet still has to send goes first.
       await requireSynced(deps);
+      await requireClosedShift(deps, (await db.settings.get('settings'))?.deviceId ?? '');
       await db.meta.bulkPut([
         { key: 'syncConfig', value: { url: creds.url, anonKey: creds.anonKey } },
         { key: 'kitchenMode', value: true },
@@ -588,6 +625,8 @@ export async function bindDevice(
           `Export a backup, then reset the tablet, or sign in as ${old}.`,
       );
     }
+    // The server takes a shift only from the login that opened it: one left open would never close under another.
+    if (old && old !== boot.deviceId && !otherShop) await requireClosedShift(deps, old);
     const binding: Binding = {
       deviceId: boot.deviceId,
       shopId: bootShop,
@@ -613,6 +652,15 @@ export async function bindDevice(
     }
     throw e;
   }
+}
+
+/** A tablet with a shift open does not change its login. */
+async function requireClosedShift(deps: Deps, login: string): Promise<void> {
+  if ((await deps.db.shifts.filter((s) => s.closedAt === null).count()) === 0) return;
+  throw new ValidationError(
+    `Close the shift first. This tablet has a shift open under login ${login || 'it has now'}; ` +
+      'if it now says it is signed out, sign it in with that login again, close the shift, sync, then move.',
+  );
 }
 
 const isKitchenLogin = (transport: SyncTransport): Promise<boolean> =>

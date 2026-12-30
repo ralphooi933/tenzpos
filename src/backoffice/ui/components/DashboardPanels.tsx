@@ -188,6 +188,9 @@ export function ShiftPanel({ data }: { data: DashboardData }) {
       {closed ? null : <p className="mb-2 text-sm font-medium">Open now: not counted yet.</p>}
       <Figures rows={rows} />
       {verdict ? <p className="mt-2 text-sm font-medium">{verdict}</p> : null}
+      {s.alsoOpen?.map((o) => (
+        <p key={o.id} className="mt-2 text-sm text-ink-2">{`Also open: tablet ${o.deviceId}, opened ${formatMytDateTime(o.openedAt)}`}</p>
+      ))}
     </Panel>
   );
 }
@@ -220,7 +223,8 @@ export function MembersCard() {
   );
 }
 
-const isSaleAlert = (f: { kind: string }): boolean => f.kind === 'sale_review' || f.kind === 'approval_unverified';
+const isSaleAlert = (f: { kind: string; detail: Record<string, unknown> }): boolean =>
+  f.kind === 'sale_review' || (f.kind === 'approval_unverified' && [undefined, 'sale', 'own_discount'].includes(f.detail.action as string | undefined));
 
 export function ProfitPanel({ profit, today }: { profit: DashboardData['profit']; today: string }) {
   return (
@@ -325,7 +329,7 @@ export function FlagsPanel({ flags, busyFlag, error, onResolve }: {
   );
 }
 
-export function TabletsPanel({ devices, now }: { devices: DashboardData['devices']; now: Date }) {
+export function TabletsPanel({ devices, now }: { devices: NonNullable<DashboardData['devices']>; now: Date }) {
   return (
     <Panel title="Tablets">
       {devices.length === 0 ? (

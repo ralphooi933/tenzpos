@@ -147,4 +147,5 @@ export async function createShop(deps: BoDeps, name: string, acceptedTerms = fal
 /** Works in another of the user's shops from now on (the next whoami and every query follow it). */
 export async function setActiveShop(deps: BoDeps, shopId: string): Promise<void> {
   await deps.gw.rpc('set_active_shop', { p_shop: shopId });
+  deps.gw.shop?.set(shopId);
 }

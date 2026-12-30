@@ -14,3 +14,5 @@ keywords: report, excel, export, csv, download, laporan, muat turun
 1. Open **Export**.
 2. Choose the **From** and **To** dates.
 3. Tap **Excel**, **Sales CSV** or **Lines CSV**.
+
+A dashboard PDF cannot print Chinese letters; use its Excel export for those names.

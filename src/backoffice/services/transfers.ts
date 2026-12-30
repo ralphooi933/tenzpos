@@ -215,15 +215,14 @@ export interface InTransitRow {
   fromOutletId: string;
   toOutletId: string;
   qty: number;
-  transferId: string;
 }
 
 /** What is on the road right now: the lines of sent transfers. The shop's whole stock is what the outlets hold plus this. */
 export async function loadInTransit(deps: BoDeps): Promise<InTransitRow[]> {
-  const rows = await selectAll(deps.gw, 'stock_in_transit', { order: [{ col: 'variant_id' }, { col: 'transfer_id' }] });
+  const rows = await selectAll(deps.gw, 'stock_in_transit', { order: [{ col: 'variant_id' }, { col: 'from_outlet_id' }, { col: 'to_outlet_id' }] });
   return rows.map((r) => {
     const c = toCamel(r);
-    return { variantId: text(c.variantId), fromOutletId: text(c.fromOutletId), toOutletId: text(c.toOutletId), qty: num(c.qty), transferId: text(c.transferId) };
+    return { variantId: text(c.variantId), fromOutletId: text(c.fromOutletId), toOutletId: text(c.toOutletId), qty: num(c.qty) };
   });
 }
 

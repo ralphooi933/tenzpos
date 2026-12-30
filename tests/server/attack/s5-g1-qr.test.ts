@@ -5,8 +5,8 @@ const w = world();
 const clear = () => w.db.query('delete from qr_attempts');
 const gone = { ok: false, error: 'unavailable' };
 
-describe('g1 anonymous caller', () => {
-  it('g1-01 anon can execute only the three QR functions, and touch no table, view or sequence', async () => {
+describe('anonymous caller', () => {
+  it('anon can execute only the three QR functions, and touch no table, view or sequence', async () => {
     const fns = await rows<{ f: string }>(w, `
       select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname not in ('pg_catalog', 'information_schema') and has_schema_privilege('anon', n.oid, 'usage')
@@ -33,7 +33,7 @@ describe('g1 anonymous caller', () => {
     expect(fns.map((r) => r.f).sort()).toEqual(['auth.jwt', 'auth.uid', 'public.qr_menu', 'public.qr_order_status', 'public.qr_place_order']);
   });
 
-  it('g1-02 wrong, short, long, odd-typed, other-outlet-state tokens all answer unavailable', async () => {
+  it('wrong, short, long, odd-typed, other-outlet-state tokens all answer unavailable', async () => {
     const t = w.tokens[0]!;
     for (const bad of [null, '', 'a', t.slice(1), `${t} `, `${t}\n`, ` ${t}`, t.toUpperCase(), '%', `${t.slice(0, 31)}_`, 'x'.repeat(20000)]) {
       expect(await anon(w, 'qr_menu($1)', [bad])).toEqual(gone);
@@ -55,7 +55,7 @@ describe('g1 anonymous caller', () => {
     expect((await menu(w)).ok).toBe(true);
   });
 
-  it('g1-03 every kind of lapsed shop is closed to the public, and another shop\'s code still works', async () => {
+  it('every kind of lapsed shop is closed to the public, and another shop\'s code still works', async () => {
     const lapsed = [
       `plan_status = 'trialing', trial_ends_at = now() - interval '8 days'`,
       `plan_status = 'trialing', trial_ends_at = null`,
@@ -73,7 +73,7 @@ describe('g1 anonymous caller', () => {
     }
   });
 
-  it('g1-04 price, add-on, quantity and variant tampering is refused; nothing is stored', async () => {
+  it('price, add-on, quantity and variant tampering is refused; nothing is stored', async () => {
     await w.db.exec(`
       insert into variants (id, sku, item_id, category_id, name, price_sen, cost_sen, open_price) values ('vo','O','i1','c1','Open',0,0,true);
       insert into variants (id, sku, item_id, category_id, name, price_sen, cost_sen, sold_by) values ('vw','W','i1','c1','Kg',100,0,'kg');
@@ -115,7 +115,7 @@ describe('g1 anonymous caller', () => {
     expect((await rows(w, 'select 1 from qr_orders')).length).toBe(0);
   });
 
-  it('g1-05 oversize and odd input never raises and never stores control characters', async () => {
+  it('oversize and odd input never raises and never stores control characters', async () => {
     const odd = 'A\u0007\u001b@\u009b\u2028\u202e\u2066B\ud83d\ude00';
     const r = await place(w, body(w, { customer_name: odd }, [{ variant_id: 'v1', qty: 1, remark: odd + '\r\nCUT' }]));
     expect(r.ok).toBe(true);
@@ -140,7 +140,7 @@ describe('g1 anonymous caller', () => {
     expect(answers).toEqual([]);
   });
 
-  it('g1-06 invisible and direction characters outside the stripped ranges', async () => {
+  it('invisible and direction characters outside the stripped ranges', async () => {
     const chars = ['\u061c', '\u180e', '\u2060', '\u2063', '\u{e0041}'];
     const r = await place(w, body(w, { customer_name: `a${chars.join('')}b` }));
     expect(r.ok).toBe(true);
@@ -148,7 +148,7 @@ describe('g1 anonymous caller', () => {
     expect([...o.customer_name].map((c: string) => c.codePointAt(0)!.toString(16))).toEqual(['61', '20', '62']);
   });
 
-  it('g1-07 a NUL byte or a lone surrogate is refused by the database without telling a real token from a wrong one', async () => {
+  it('a NUL byte or a lone surrogate is refused by the database without telling a real token from a wrong one', async () => {
     for (const bad of ['{"token":"TOKEN","request_id":"aaaaaaaaaaaaaaaaaa","lines":[],"customer_name":"\\u0000"}',
       '{"token":"TOKEN","request_id":"aaaaaaaaaaaaaaaaaa","lines":[],"customer_name":"\\ud800"}']) {
       const real = await errorOf(anon(w, 'qr_place_order($1::jsonb)', [bad.replace('TOKEN', w.tokens[0]!)]));
@@ -160,7 +160,7 @@ describe('g1 anonymous caller', () => {
     console.log('NUL', a, '|', b);
   });
 
-  it('g1-08 the rate limit holds at 6 per code and 30 per table, also for refused attempts', async () => {
+  it('the rate limit holds at 6 per code and 30 per table, also for refused attempts', async () => {
     const out: string[] = [];
     for (let i = 0; i < 10; i++) out.push((await place(w, body(w, {}, [{ variant_id: 'nope', qty: 1 }]))).error);
     expect(out.filter((e) => e === 'item_unavailable')).toHaveLength(6);
@@ -175,7 +175,7 @@ describe('g1 anonymous caller', () => {
     expect((await place(w, body(w, { token: w.tokens[1]! }))).ok).toBe(true);
   });
 
-  it('g1-09 no more than max_pending wait at a table; a retry is free; a reused request id with other contents is refused', async () => {
+  it('no more than max_pending wait at a table; a retry is free; a reused request id with other contents is refused', async () => {
     const req = rid();
     const first = await place(w, body(w, { request_id: req }));
     expect(first.ok).toBe(true);
@@ -195,7 +195,7 @@ describe('g1 anonymous caller', () => {
     expect(JSON.stringify(await status(w, req))).not.toContain(DEFAULT_SHOP);
   });
 
-  it('g1-10 an accepted order keeps the price it was quoted and only a counter tablet of that shop and outlet can decide it', async () => {
+  it('an accepted order keeps the price it was quoted and only a counter tablet of that shop and outlet can decide it', async () => {
     const r = await place(w, body(w, {}, [{ variant_id: 'v2', qty: 2, addons: ['ad1'] }]));
     expect(r.order.totalSen).toBe(1900);
     const id = (await rows(w, 'select id from qr_orders'))[0].id;

@@ -26,7 +26,7 @@ describe('mapEvent', () => {
   const T = 1_800_000_000;
   const ev = (type: string, object: Record<string, unknown>): StripeEvent => ({ id: 'evt_1', type, created: T, data: { object } });
 
-  it('checkout.session.completed carries ids and sets plan from validated metadata (finding 7)', () => {
+  it('checkout.session.completed carries ids and sets plan from validated metadata', () => {
     const m = mapEvent(ev('checkout.session.completed', { mode: 'subscription', client_reference_id: SHOP, metadata: { shop_id: SHOP, price_id: 'price_y' }, customer: 'cus_1', subscription: 'sub_1', payment_status: 'paid' }), prices);
     expect(m).toEqual({ kind: 'checkout', created: T, shopId: SHOP, customerId: 'cus_1', subscriptionId: 'sub_1', opId: null, priceId: 'price_y', patch: { family: 'hosting', plan_status: 'active' } });
   });
@@ -38,7 +38,7 @@ describe('mapEvent', () => {
     expect(mapEvent(ev('checkout.session.completed', { ...base, metadata: { shop_id: OTHER, price_id: 'price_m' } }), prices)).toBeNull();
     expect(mapEvent(ev('checkout.session.completed', { mode: 'payment' }), prices)).toBeNull();
   });
-  it('checkout/subscription events with no customer or subscription map with nulls for the database to refuse (finding 4)', () => {
+  it('checkout/subscription events with no customer or subscription map with nulls for the database to refuse', () => {
     expect(mapEvent(ev('checkout.session.completed', { mode: 'subscription', client_reference_id: SHOP, metadata: { price_id: 'price_m' }, payment_status: 'paid' }), prices)).toMatchObject({ customerId: null, subscriptionId: null });
     expect(mapEvent(ev('customer.subscription.updated', { status: 'active' }), prices)).toMatchObject({ customerId: null, subscriptionId: null });
   });
@@ -59,7 +59,7 @@ describe('mapEvent', () => {
     const m = mapEvent(ev('customer.subscription.deleted', { id: 'sub_1', customer: 'cus_1', status: 'canceled', items: { data: [{ price: { id: 'price_m' } }] } }), prices)!;
     expect(m.patch).toEqual({ family: 'hosting', plan_status: 'canceled' });
   });
-  it('invoice events never name a shop and carry their subscription id (finding 5)', () => {
+  it('invoice events never name a shop and carry their subscription id', () => {
     const rec = { id: 'price_m', recurring: { product: 'starter', method: 'card' } };
     const failed = mapEvent(ev('invoice.payment_failed', { customer: 'cus_1', subscription: 'sub_1', metadata: { shop_id: OTHER }, lines: { data: [{ price: rec }] } }), prices)!;
     expect(failed).toMatchObject({ kind: 'invoice', created: T, shopId: null, customerId: 'cus_1', subscriptionId: 'sub_1', patch: { plan_status: 'past_due' } });

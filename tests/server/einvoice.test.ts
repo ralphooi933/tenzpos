@@ -168,7 +168,7 @@ describe('buyer details', () => {
     await doExport();
     await db.query(`update app_users set revoked_at = now()`);
     await rpc(owner, `select bo_delete_history($1::jsonb) as r`, [
-      JSON.stringify({ request_id: 'p1', staff_id: 'own1', before_date: '2026-12-01', confirm: 'DELETE HISTORY BEFORE 2026-12-01' }),
+      JSON.stringify(fx.purgeProof({ request_id: 'p1', staff_id: 'own1', before_date: '2026-12-01', confirm: 'DELETE HISTORY BEFORE 2026-12-01' })),
     ]);
     for (const t of ['sales', 'sale_buyers', 'einvoice_export_items'])
       expect([t, await fx.count(db, `select * from ${t}`)]).toEqual([t, 0]);

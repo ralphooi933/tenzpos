@@ -124,6 +124,7 @@ export function CampaignWizard({
         deps,
         toCampaignInput(form, existing?.campaign ?? null, { isDraft, promotionImage: null, active }),
         usable.map(toConditionInput),
+        existing ?? undefined,
       );
       const left = conds.length - usable.length;
       onClose(

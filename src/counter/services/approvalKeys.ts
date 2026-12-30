@@ -7,6 +7,19 @@ import type { Deps } from './deps';
  */
 const KEEP_MS = 10 * 60_000;
 const keys = new Map<string, { key: Uint8Array; at: number }>();
+/** The keys of the people who signed in: each signs only that person's own discounts, for as long as the app runs. */
+const own = new Map<string, { key: Uint8Array; at: number }>();
+
+export function rememberOwnKey(deps: Deps, staffId: string, key: Uint8Array): void {
+  own.set(staffId, { key, at: deps.now().getTime() });
+  // An approval key still held from before a PIN change would be used ahead of this one (ownKeyFor).
+  if (keys.has(staffId)) rememberApprovalKey(deps, staffId, key);
+}
+
+/** The seller's own key: from their sign-in, or an approval they gave themselves. */
+export function ownKeyFor(deps: Deps, staffId: string): { key: Uint8Array; at: number } | null {
+  return approvalKeyFor(deps, staffId) ?? own.get(staffId) ?? null;
+}
 
 export function rememberApprovalKey(deps: Deps, staffId: string, key: Uint8Array): void {
   if (keys.get(staffId)?.at === Infinity) return; // a test key stands

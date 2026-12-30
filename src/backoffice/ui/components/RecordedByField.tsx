@@ -2,7 +2,7 @@ import type { StaffRow } from '../../services/staff';
 import { Field, inputClass } from './Field';
 
 /** Which owner a change is recorded under. Shown only when there is more than one to choose from. */
-export function RecordedByField({ owners, value, onChange }: { owners: StaffRow[]; value: string; onChange: (id: string) => void }) {
+export function RecordedByField({ owners, value, onChange }: { owners: Array<Pick<StaffRow, 'id' | 'name'>>; value: string; onChange: (id: string) => void }) {
   if (owners.length <= 1) return null;
   return (
     <Field label="Recorded by">

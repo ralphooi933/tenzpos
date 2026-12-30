@@ -122,16 +122,14 @@ describe('pushOutbox', () => {
 
   it('a rejected refund lands in syncProblems and the next action still goes', async () => {
     const { refund } = await saleThenRefund();
-    // Forced: the refund claims a staff member approved it.
-    await deps.db.refunds.update(refund.id, { approvedBy: aina });
+    // Forced: the refund names an approver the shop has never had (one without the permission is kept and flagged).
+    await deps.db.refunds.update(refund.id, { approvedBy: 'nobody' });
     await deps.db.outbox
       .where('kind')
       .equals('refund')
       .modify((row) => {
-        (row.payload as { refund: Refund }).refund.approvedBy = aina;
+        (row.payload as { refund: Refund }).refund.approvedBy = 'nobody';
       });
-    // Aina is a cashier on the server: no refund permission, so her approval does not count.
-    await server.exec(`update staff set role_id = (select id from shop_roles where preset = 'cashier') where id = '${aina}'`);
     await addCashMovement(deps, aina, 'cash_in', 500, 'float top-up', 'cash-1');
 
     expect(await pushOutbox(deps, pgliteTransport(server, device), 'T1')).toEqual({
@@ -232,8 +230,8 @@ async function preorderPushed() {
   return p;
 }
 
-describe('fix wave: push results', () => {
-  it('item 10: a pre-order conflict holds back the later queued actions for it, and their stock', async () => {
+describe('push results', () => {
+  it('a pre-order conflict holds back the later queued actions for it, and their stock', async () => {
     const p = await preorderPushed();
     const stockBefore = (await currentStock(deps)).cake6!;
     // The back office edits it to v2; the tablet, offline, marks it ready and then collected.
@@ -255,7 +253,7 @@ describe('fix wave: push results', () => {
     expect((conflicts[1]!.local as { movements: unknown[] }).movements).toHaveLength(1);
   });
 
-  it('item 14.1: a conflict whose server row is older than the local one keeps the local row', async () => {
+  it('a conflict whose server row is older than the local one keeps the local row', async () => {
     const p = await preorderPushed();
     const ready = await setPreorderStatus(deps, { staffId: aina, preorderId: p.id, to: 'ready', expectedVersion: 1 });
     await deps.db.preorders.update(p.id, { version: 5 }); // the tablet has moved further since
@@ -266,7 +264,7 @@ describe('fix wave: push results', () => {
     expect(await deps.db.syncConflicts.count()).toBe(1);
   });
 
-  it('item 14.2: a duplicate result does not lower a newer pulled voucher count', async () => {
+  it('a duplicate result does not lower a newer pulled voucher count', async () => {
     await deps.db.vouchers.update('v-rm5off', { maxUses: 9 });
     await server.query(`update vouchers set max_uses = 9 where code = 'RM5OFF'`);
     await sellWithVoucher();
@@ -280,7 +278,7 @@ describe('fix wave: push results', () => {
     expect((await deps.db.sales.toArray())[0]!.voucherStatus).toBe('confirmed');
   });
 
-  it('item 14.4: a payload the mapping cannot read stops the run as transient, keeping the row', async () => {
+  it('a payload the mapping cannot read stops the run as transient, keeping the row', async () => {
     await deps.db.outbox.add({
       actionId: randomUUID(), kind: 'sale', recordId: 'x', createdAt: deps.now().toISOString(),
       payload: { kind: 'sale' } as never,
@@ -291,7 +289,7 @@ describe('fix wave: push results', () => {
     expect(await deps.db.outbox.count()).toBe(1);
   });
 
-  it('item 3: a shift edit built on a stale version comes back conflict and is listed', async () => {
+  it('a shift edit built on a stale version comes back conflict and is listed', async () => {
     const open = (await getOpenShift(deps))!;
     await closeShift(deps, aina, 10_000);
     expect(await pushOutbox(deps, pgliteTransport(server, device), 'T1')).toMatchObject({ pushed: 1, stoppedBy: 'done' });
@@ -306,7 +304,7 @@ describe('fix wave: push results', () => {
     expect(conflicts[0]).toMatchObject({ kind: 'shift', recordId: open.id, server: { counted_cash_sen: 9000 } });
   });
 
-  it('item 3: open, close and edit go through in order with their versions', async () => {
+  it('open, close and edit go through in order with their versions', async () => {
     const open = (await getOpenShift(deps))!;
     expect(open.version).toBe(1);
     await closeShift(deps, aina, 10_000);

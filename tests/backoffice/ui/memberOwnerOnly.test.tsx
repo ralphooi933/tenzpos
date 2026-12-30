@@ -12,7 +12,7 @@ import { bootOwner, renderBo } from '../helpers';
 
 afterEach(cleanup);
 
-/* Stage 3 finding: points and credit adjustments and manual expiry are owner-only, so a manager is not offered them. */
+/* Points and credit adjustments and manual expiry are owner-only, so a manager is not offered them. */
 describe('owner-only member controls', () => {
   let db: PGlite;
   let deps: BoDeps;

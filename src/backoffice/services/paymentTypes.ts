@@ -3,6 +3,7 @@ import type { PaymentKind } from '../../domain/types';
 import { ValidationError } from '../../counter/services/errors';
 import { GatewayError, selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { assertUnchanged, snapshot } from './unchanged';
 
 const asType = (r: Row): PaymentType => ({
   id: String(r.id),
@@ -38,11 +39,16 @@ export interface PaymentTypeInput {
   needsReference: boolean;
   active: boolean;
   sortOrder: number;
+  /** The type as the screen showed it. */
+  was?: PaymentType;
 }
 
 /** Adds a payment type, or changes an existing one (never its kind). */
 export async function savePaymentType(deps: BoDeps, t: PaymentTypeInput): Promise<PaymentType> {
   const all = await loadPaymentTypes(deps);
+  if (t.id !== undefined && t.was) assertUnchanged(snapshot(t.was), all.find((o) => o.id === t.id), {
+    ...t.was, name: cleanPaymentName(t.name), opensDrawer: t.opensDrawer, needsReference: t.needsReference, active: t.active, sortOrder: t.sortOrder,
+  });
   const problem = paymentTypeProblem(t, all.filter((o) => o.id !== t.id));
   if (problem !== null) throw new ValidationError(problem);
   const fields = {

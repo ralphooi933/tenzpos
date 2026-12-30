@@ -58,7 +58,7 @@ async function toQr(deps: ReturnType<typeof testDeps>) {
 }
 
 describe('the amount the customer scanned is the amount recorded', () => {
-  it('EV-9a when a price arrives from the back office while they pay', async () => {
+  it('when a price arrives from the back office while they pay', async () => {
     const deps = await shop();
     const { user, qr, sen } = await toQr(deps);
     const scanned = sen();
@@ -71,7 +71,7 @@ describe('the amount the customer scanned is the amount recorded', () => {
     for (const s of sales) expect(s.summary.totalSen).toBe(scanned);
   }, 60_000);
 
-  it('EV-9b when a timed promotion ends while they pay', async () => {
+  it('when a timed promotion ends while they pay', async () => {
     const deps = await shop();
     await deps.db.campaigns.put(makeCampaign({ endsAt: '2026-11-20T09:01:00+08:00' }));
     await deps.db.promotions.put(makeCondition('p', { type: 'percent_off', bp: 5000 }, { kind: 'items', variantIds: ['croissant'], categoryIds: [] }));
@@ -84,7 +84,7 @@ describe('the amount the customer scanned is the amount recorded', () => {
     for (const s of await deps.db.sales.toArray()) expect(s.summary.totalSen).toBe(scanned);
   }, 60_000);
 
-  it('HELD a double tap on "Paid" records one sale', async () => {
+  it('a double tap on "Paid" records one sale', async () => {
     const deps = await shop();
     const { user, qr } = await toQr(deps);
     await user.dblClick(qr.getByRole('button', { name: 'Paid' }));
@@ -96,7 +96,7 @@ describe('the amount the customer scanned is the amount recorded', () => {
 
 describe('a tablet that still has an unpaid table bill when the shop becomes an Event shop', () => {
   for (const edition of ['full', 'event'] as const) {
-    it(`EV-10 (${edition}) keeps a screen to settle it`, async () => {
+    it(`${edition}: keeps a screen to settle it`, async () => {
       setMode({ edition, run: 'server' });
       const deps = await shop();
       const s = (await deps.db.settings.get('settings'))!;

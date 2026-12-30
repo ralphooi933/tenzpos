@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { usePadKeys } from '../useKeys';
 import { errorBoxClass } from '../../../ui';
-import { PinError } from '../../services/errors';
+import { lockedMessage, PinError } from '../../services/errors';
 
 const KEY =
   'h-[clamp(44px,10vh,76px)] rounded-2xl border border-line bg-surface text-3xl font-semibold text-ink transition-transform hover:bg-raised active:scale-[0.97] active:bg-raised disabled:opacity-50';
@@ -18,7 +18,7 @@ export function PinPad({ onSubmit }: { onSubmit: (pin: string) => Promise<void> 
       await onSubmit(value);
     } catch (e) {
       if (e instanceof PinError) {
-        setError(e.reason === 'locked' ? 'Too many tries — wait 5 minutes' : 'Wrong PIN');
+        setError(e.reason === 'locked' ? lockedMessage(e) : 'Wrong PIN');
       } else {
         setError('Something went wrong');
       }

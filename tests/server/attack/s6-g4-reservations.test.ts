@@ -11,8 +11,8 @@ async function table(x: World, outlet: string, name: string) {
   return ((await bo(x, 'bo_save_table', { area_id: area.id, name })) as any).id as string;
 }
 
-describe('g4 reservations', () => {
-  it('g4-01 the full phone number reaches no tablet, tablet table, audit row or action log', async () => {
+describe('reservations', () => {
+  it('the full phone number reaches no tablet, tablet table, audit row or action log', async () => {
     await book(w, 'r1'); await take(w, 'r1', 'd1');
     await act(w, action('save', booking('r1', 'T1', { phone: '+60198765432' })));
     await bo(w, 'bo_save_reservation', { id: 'r1', outlet_id: w.A, name: 'Aisyah', party_size: 4, at: soon(), phone: '+60111222333' });
@@ -35,7 +35,7 @@ describe('g4 reservations', () => {
     expect(leaks).toEqual([]);
   });
 
-  it('g4-02 a phone number typed into the name or note, or a non-Malaysian-shaped one, does not slip through unmasked', async () => {
+  it('a phone number typed into the name or note, or a non-Malaysian-shaped one, does not slip through unmasked', async () => {
     const bad: string[] = [];
     for (const phone of ['0123456789', '123456789', '+6012345', 'abc', '+60123456789 ']) {
       const e = await errorOf(book(w, `p${bad.length}-${phone.length}`, 'T1', { phone }));
@@ -45,7 +45,7 @@ describe('g4 reservations', () => {
     expect(bad).toEqual([]);
   });
 
-  it('g4-03 other outlet and other shop: no reading, phoning, seating, editing or moving bookings', async () => {
+  it('other outlet and other shop: no reading, phoning, seating, editing or moving bookings', async () => {
     await book(w, 'r1'); await book(w, 'r2', 'T2', { name: 'Zed' });
     const bad: string[] = [];
     expect(await pull(w.t1)).not.toContain('Zed');
@@ -72,7 +72,7 @@ describe('g4 reservations', () => {
     expect(bad).toEqual([]);
   });
 
-  it('g4-04 seating twice: from one and from two tablets keeps one seating; seat after cancel is flagged', async () => {
+  it('seating twice: from one and from two tablets keeps one seating; seat after cancel is flagged', async () => {
     await sameOutlet(w);
     await book(w, 'r1');
     const a = action('seat', ref('r1'));
@@ -86,7 +86,7 @@ describe('g4 reservations', () => {
   });
 
   // Decided in stage 5: a second open order on a table is accepted and flagged; the counter screen reuses the existing one.
-  it('g4-05 seating at a table that already has an open order: a second order is accepted and flagged', async () => {
+  it('seating at a table that already has an open order: a second order is accepted and flagged', async () => {
     const t = await table(w, w.A, 'T5');
     const order = (id: string): Json => ({ action_id: randomUUID(), order: { id, device_id: 'T1', table_id: t, opened_by: 'stf1', created_at: new Date().toISOString() }, lines: [], voids: [] });
     await rpc(w, w.t1, 'sync_push_order($1::jsonb)', [JSON.stringify(order('o1'))]);
@@ -99,7 +99,7 @@ describe('g4 reservations', () => {
     expect(open.length).toBe(2);
   });
 
-  it('g4-06 lapsed shop: nothing written, phone lookup still answers', async () => {
+  it('lapsed shop: nothing written, phone lookup still answers', async () => {
     await book(w, 'r1');
     await w.db.query(`update shops set plan = 'starter', plan_status = 'canceled', trial_ends_at = null, current_period_end = now() - interval '60 days' where id = $1`, [DEFAULT_SHOP]);
     for (const op of ['seat', 'cancel', 'no_show']) expect(await errorOf(act(w, action(op, ref('r1'))))).not.toMatch(/^ANSWERED/);
@@ -109,7 +109,7 @@ describe('g4 reservations', () => {
     expect((await rows(w, `select count(*)::int n from audit_log where action = 'reservation.phone_lookup'`))[0].n).toBe(0);
   });
 
-  it('g4-07 odd input: huge and malformed values are refused, not stored', async () => {
+  it('odd input: huge and malformed values are refused, not stored', async () => {
     const bad: string[] = [];
     for (const over of [{ party_size: 0 }, { party_size: 501 }, { party_size: 2.5 }, { party_size: '4' }, { name: '   ' }, { name: null }, { at: 'soon' }, { at: null }]) {
       const e = await errorOf(book(w, `x${bad.length}${Math.random().toString(36).slice(2)}`, 'T1', over));

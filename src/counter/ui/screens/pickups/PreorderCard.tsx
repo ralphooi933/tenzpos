@@ -1,6 +1,9 @@
+import { useLiveQuery } from "dexie-react-hooks";
 import { formatRM } from "../../../../domain";
 import { Badge, Button } from "../../../../ui";
 import type { Preorder } from "../../../db/schema";
+import { otherPreorderLogin, preorderLoginMessage } from "../../../services/tabletLogin";
+import { useDeps } from "../../DepsContext";
 import { timeText, whenText } from "../../pickupFormat";
 
 export function PreorderCard({
@@ -19,6 +22,9 @@ export function PreorderCard({
   onCancel: (p: Preorder) => void;
 }) {
   const btn = "text-lg font-semibold";
+  const deps = useDeps();
+  // Set only for an order of another tablet login, which can only be paid here (the service refuses it too).
+  const otherLogin = useLiveQuery(() => otherPreorderLogin(deps, p), [deps, p.id, p.saleId]);
   const unpaid = p.saleId === null;
   const edge = overdue
     ? "border-danger/60 bg-danger/10"
@@ -48,6 +54,7 @@ export function PreorderCard({
           {p.lines.map((l) => `${l.qty} × ${l.variantName}`).join(", ")}
         </div>
         {p.notes && <div className="italic text-ink-3">{p.notes}</div>}
+        {otherLogin && <p className="mt-1 text-ink-2">{preorderLoginMessage(otherLogin)}</p>}
         {overdue && (
           <p className="mt-1 text-lg font-semibold text-danger">
             Not collected — follow up with customer
@@ -67,7 +74,7 @@ export function PreorderCard({
         </span>
       )}
       <div className="ml-auto flex gap-2">
-        {p.status === "open" && (
+        {p.status === "open" && !otherLogin && (
           <Button
             disabled={busy}
             onClick={() => onMove(p, "ready")}
@@ -86,17 +93,21 @@ export function PreorderCard({
             Collect & pay
           </Button>
         ) : (
-          <Button
-            disabled={busy}
-            onClick={() => onMove(p, "collected")}
-            className={btn}
-          >
-            Item collected
+          !otherLogin && (
+            <Button
+              disabled={busy}
+              onClick={() => onMove(p, "collected")}
+              className={btn}
+            >
+              Item collected
+            </Button>
+          )
+        )}
+        {!otherLogin && (
+          <Button disabled={busy} onClick={() => onCancel(p)} className={btn}>
+            Cancel
           </Button>
         )}
-        <Button disabled={busy} onClick={() => onCancel(p)} className={btn}>
-          Cancel
-        </Button>
       </div>
     </li>
   );

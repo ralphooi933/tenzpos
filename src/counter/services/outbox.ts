@@ -3,7 +3,7 @@ import type { OutboxKind } from '../db/schema';
 import { buildAction, type ActionPayload } from '../sync/actions';
 import { approvalAmount, makeApprovalProof, type ApprovalProof } from '../sync/approval';
 import { toServer } from '../sync/mapping';
-import { approvalKeyFor, approvalScopeFor } from './approvalKeys';
+import { approvalKeyFor, approvalScopeFor, ownKeyFor } from './approvalKeys';
 import type { Deps } from './deps';
 
 /**
@@ -37,14 +37,16 @@ function approverOf(p: ActionPayload): string | null {
 /** Signs the action with each approver's key when this tablet just saw their PIN (synchronous: it runs inside a Dexie transaction). */
 function withProof(deps: Deps, p: ActionPayload, actionId: string): ActionPayload {
   const approver = approverOf(p);
-  const approvalProof = approver ? proofFor(deps, p, actionId, approver) : null;
+  // A discount nobody else approved is signed by the seller themself.
+  const seller = !approver && p.kind === 'sale' && p.sale.summary.manualDiscountSen > 0 ? p.sale.staffId : null;
+  const approvalProof = approver ? proofFor(deps, p, actionId, approver) : seller ? proofFor(deps, p, actionId, seller, ownKeyFor) : null;
   const over = p.kind === 'shift' ? p.ordersOverrideBy : undefined;
   const ordersOverrideProof = over ? proofFor(deps, p, actionId, over) : null;
   return { ...p, ...(approvalProof ? { approvalProof } : {}), ...(ordersOverrideProof ? { ordersOverrideProof } : {}) };
 }
 
-function proofFor(deps: Deps, p: ActionPayload, actionId: string, approver: string): ApprovalProof | null {
-  const k = approvalKeyFor(deps, approver);
+function proofFor(deps: Deps, p: ActionPayload, actionId: string, approver: string, keyFor = approvalKeyFor): ApprovalProof | null {
+  const k = keyFor(deps, approver);
   // Without the shop and device this tablet signs for there is nothing to bind the proof to: sent without one, like no key.
   const scope = approvalScopeFor(deps);
   if (!k || !scope) return null;

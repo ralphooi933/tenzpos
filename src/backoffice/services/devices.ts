@@ -18,6 +18,8 @@ export interface DeviceRow {
   outletName?: string;
   /** The server knows a shift is open on this tablet (it cannot be moved while so). */
   hasOpenShift?: boolean;
+  /** Other tablets of the outlet that use this tablet's cash drawer (absent: its own). */
+  sharesDrawerWith?: string[];
 }
 
 const DEVICE_ID = /^[A-Z0-9]{1,8}$/;
@@ -28,6 +30,7 @@ const REASONS: Record<string, string> = {
   'device id in use': 'That device id is already in use by another tablet.',
   'not a device user': 'That login is not a tablet login.',
   'unknown device': 'Unknown device.',
+  'the device has an open shift': 'That tablet has a shift open. Close the shift on the tablet and sync first.',
   'not your shop': 'That is not the shop you are in. Reload the page and try again.',
   'too many pairing codes': 'Too many pairing codes in the last hour. Wait a while and try again.',
   'no permission (settings)': 'Your role may not add tablets.',
@@ -48,10 +51,20 @@ async function readable<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The server said this person's role does not allow it. */
+export const noPermission = (e: unknown): boolean => e instanceof GatewayError && e.kind === 'rejected' && e.reason.startsWith('no permission');
+
 export async function listDevices(deps: BoDeps): Promise<DeviceRow[]> {
-  const rows = await deps.gw.rpc<DeviceRow[] | null>('bo_list_devices');
+  let rows: DeviceRow[] | null;
+  try {
+    rows = await deps.gw.rpc<DeviceRow[] | null>('bo_list_devices');
+  } catch (e) {
+    if (!noPermission(e)) throw e;
+    // Without "Settings": only when each tablet last synced, for someone who looks after stock.
+    rows = await deps.gw.rpc<DeviceRow[] | null>('bo_device_sync');
+  }
   return (rows ?? []).map((r) => ({
-    userId: r.userId,
+    userId: r.userId ?? r.deviceId,
     email: r.email ?? null,
     deviceId: r.deviceId,
     ...(r.role === 'kitchen' ? { role: 'kitchen' as const } : {}),
@@ -61,6 +74,7 @@ export async function listDevices(deps: BoDeps): Promise<DeviceRow[]> {
     problems: r.problems ?? null,
     appVersion: r.appVersion ?? null,
     ...(typeof r.outletId === 'string' ? { outletId: r.outletId, outletName: r.outletName ?? '', hasOpenShift: r.hasOpenShift === true } : {}),
+    ...(r.sharesDrawerWith?.length ? { sharesDrawerWith: r.sharesDrawerWith } : {}),
   }));
 }
 
@@ -104,6 +118,11 @@ export async function provisionDevice(
 
 export async function revokeDevice(deps: BoDeps, deviceId: string): Promise<void> {
   await readable(() => deps.gw.rpc('revoke_device', { p_device_id: deviceId }));
+}
+
+/** Gives a tablet its own cash drawer (null), or the one another tablet of its outlet uses. */
+export async function setDeviceDrawer(deps: BoDeps, deviceId: string, shareWith: string | null): Promise<void> {
+  await readable(() => deps.gw.rpc('bo_set_device_drawer', { p_device_id: deviceId, p_share_with: shareWith }));
 }
 
 /** The newest published tablet app version, or null when nothing is published. */

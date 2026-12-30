@@ -12,6 +12,9 @@ import { useShopName } from './useShopName';
 import { KitchenRunner } from './kitchen/KitchenRunner';
 import { KitchenDisplay } from './kitchen/KitchenDisplay';
 import { useDeps } from './DepsContext';
+import type { Deps } from '../services/deps';
+import { isNative } from '../native/platform';
+import { askToKeepOnce } from '../../shared/persist';
 import { useSync } from './SyncContext';
 import { useUpdateActions } from './UpdateContext';
 import { History } from './screens/History';
@@ -42,6 +45,7 @@ import { EventDayOpen } from './event/EventDayOpen';
 import { EventRunner } from './event/EventRunner';
 import { EventScreen } from './event/EventScreen';
 import { EventStockProvider } from './event/EventStockContext';
+import { dropRound, keepRound, readRound } from './roundDraft';
 
 export type ScreenId = 'sell' | 'history' | 'stock' | 'pickups' | 'cash' | 'close' | 'settings' | 'tables' | 'reservations' | 'event' | 'bill';
 
@@ -61,22 +65,57 @@ const TABS: { id: ScreenId; label: string; icon: IconName }[] = [
 
 const IDLE_MS = 5 * 60_000;
 
-function useIdleLock(active: boolean, onIdle: () => void) {
+function useIdleLock(deps: Deps, active: boolean, onIdle: () => void) {
   useEffect(() => {
     if (!active) return;
+    // A timer may not run while the tablet sleeps, so the time since the last touch is also measured on return. Both
+    // clocks are read: the running one ignores a changed date, the date keeps counting through sleep.
+    const now = () => ({ date: deps.now().getTime(), running: deps.elapsed ? deps.elapsed() : deps.now().getTime() });
+    let last = now();
+    const idleTooLong = () => {
+      const t = now();
+      return Math.max(t.date - last.date, t.running - last.running) >= IDLE_MS;
+    };
     let timer = setTimeout(onIdle, IDLE_MS);
-    const reset = () => {
+    const check = () => {
+      if (idleTooLong()) onIdle();
+    };
+    const touch = () => {
+      if (idleTooLong()) return onIdle();
+      last = now();
       clearTimeout(timer);
       timer = setTimeout(onIdle, IDLE_MS);
     };
-    window.addEventListener('pointerdown', reset);
-    window.addEventListener('keydown', reset);
+    // Capture: a tap after a long sleep locks before anything it lands on acts.
+    window.addEventListener('pointerdown', touch, true);
+    window.addEventListener('keydown', touch, true);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('pointerdown', reset);
-      window.removeEventListener('keydown', reset);
+      window.removeEventListener('pointerdown', touch, true);
+      window.removeEventListener('keydown', touch, true);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
     };
-  }, [active, onIdle]);
+  }, [deps, active, onIdle]);
+}
+
+/**
+ * Locks when the signed-in person is switched off, given another role, or given another PIN: the key kept from their sign-in
+ * signs with the old PIN, so they sign in again with the new one.
+ */
+function useStaffLock(deps: Deps, staff: Staff | null, lock: () => void) {
+  const now = useLiveQuery(
+    async () => (staff ? { id: staff.id, record: await deps.db.staff.get(staff.id) } : null),
+    [deps, staff?.id],
+  );
+  useEffect(() => {
+    if (!staff || !now || now.id !== staff.id) return;
+    const r = now.record;
+    const newPin = !!r && (r.pin.hashB64 !== staff.pin.hashB64 || r.pin.proofSaltB64 !== staff.pin.proofSaltB64);
+    if (!r || !r.active || r.role !== staff.role || r.roleId !== staff.roleId || newPin) lock();
+  }, [staff, now, lock]);
 }
 
 interface ScreenProps {
@@ -135,6 +174,8 @@ function CurrentScreen({ screen, staff, onClosed, onNewOrder, openCollect, onCol
             round
               ? {
                   tableName: round.tableName,
+                  orderId: round.orderId,
+                  newOrder: () => setRound({ ...round, orderId: null }),
                   send: async (cart, notes) => {
                     await addRound(deps, { tableId: round.tableId, orderId: round.orderId, cart, staffId: staff.id, notes });
                     back();
@@ -222,7 +263,13 @@ function Counter() {
   const [screen, setScreen] = useState<ScreenId>('sell');
   useEdition(); // draws again when the shop switches between Event and the full version
   const [openCollect, setOpenCollect] = useState(false);
-  const [round, setRound] = useState<TableRound | null>(null);
+  // Kept like the counter's cart: a lock (and another person signing in) leaves it; leaving the screen drops it.
+  const [round, setRoundState] = useState<TableRound | null>(readRound);
+  const setRound = useCallback((r: TableRound | null) => {
+    if (r) keepRound(r);
+    else dropRound();
+    setRoundState(r);
+  }, []);
   const dineIn = useLiveQuery(async () => (await deps.db.settings.get('settings'))?.orderTypes?.includes('dine_in') === true, [deps]);
   // Shown to a shop that serves at tables, or that uses reservations (it has saved their settings or has a booking).
   const bookings = useLiveQuery(async () => (await deps.db.meta.get(RESERVATION_SETTINGS_META)) !== undefined, [deps]);
@@ -250,9 +297,9 @@ function Counter() {
     setStaff(null);
     setScreen('sell');
     setClosed(null);
-    setRound(null);
   }, [setSignedIn]);
-  useIdleLock(staff !== null, lock);
+  useIdleLock(deps, staff !== null, lock);
+  useStaffLock(deps, staff, lock);
 
   const attention = useSyncAttention();
   const solo = useSoloMenu();
@@ -275,12 +322,21 @@ function Counter() {
     [deps],
   );
 
+  // A table round being typed comes back on the Sell screen.
+  const arrive = useCallback(
+    async (): Promise<ScreenId> => (readRound() ? 'sell' : landingScreen()),
+    [landingScreen],
+  );
+
   // Unlocking into an already-open shift applies the same landing rule; a missing shift goes to OpenShift,
   // which sets the landing screen itself just before it opens the shift.
   async function onUnlock(s: Staff) {
     // Tell the updater first, before any await, so no update can apply while the PIN is accepted.
     setSignedIn(true);
-    setScreen(await landingScreen());
+    // A browser may drop a website's data when space runs low: ask it to keep the unsent sales. Right after a tap, so a
+    // browser that asks the person can.
+    if (!isNative()) askToKeepOnce();
+    setScreen(await arrive());
     setStaff(s);
   }
 
@@ -315,10 +371,10 @@ function Counter() {
   if (shift === undefined) return withAlerts(<div className="min-h-screen bg-canvas" />);
   // EVENT: a day of an event is a shift, opened from the event's own screens.
   if (!shift && eventFeaturesEnabled()) {
-    return withAlerts(<><EventDayOpen staff={staff} onLock={lock} beforeOpen={async () => setScreen(await landingScreen())} />{help('counter:open-shift')}</>);
+    return withAlerts(<><EventDayOpen staff={staff} onLock={lock} beforeOpen={async () => setScreen(await arrive())} />{help('counter:open-shift')}</>);
   }
   if (!shift) {
-    return withAlerts(<><OpenShift staff={staff} onLock={lock} beforeOpen={async () => setScreen(await landingScreen())} />{help('counter:open-shift')}</>);
+    return withAlerts(<><OpenShift staff={staff} onLock={lock} beforeOpen={async () => setScreen(await arrive())} />{help('counter:open-shift')}</>);
   }
 
   // What this edition has no tab for cannot be open either (a switch while it was showing).

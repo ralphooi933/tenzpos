@@ -96,7 +96,7 @@ describe('the whole shop', () => {
     await sync();
   });
 
-  it('[S2] restoring yesterday’s backup by mistake does not destroy today’s', async () => {
+  it('restoring yesterday’s backup by mistake does not destroy today’s', async () => {
     const s = service();
     await s.setMethod('file');
     await s.setPassword(PASSWORD, '');
@@ -134,7 +134,7 @@ describe('the whole shop', () => {
     expect(files.map((f) => f.id)).toContain(today.id);
   });
 
-  it('[S1] a backup made while the clock had fallen back to 2015 is still there after it is called good', async () => {
+  it('a backup made while the clock had fallen back to 2015 is still there after it is called good', async () => {
     const right = clock;
     // Ten weeks of daily backups, thinned as the app does.
     files = Array.from({ length: 14 }, (_, i) => ({ d: i })).concat([2, 3, 4, 5, 6, 7, 8, 9].map((w) => ({ d: w * 7 }))).map(({ d }) => ({
@@ -152,7 +152,7 @@ describe('the whole shop', () => {
     expect({ good, shown, stored: files.some((f) => !before.has(f.id)) }).toEqual({ good: true, shown: 'ok', stored: true });
   });
 
-  it('[S6] keeps selling into the books when a power cut took the counter’s last sale but not the server’s', async () => {
+  it('keeps selling into the books when a power cut took the counter’s last sale but not the server’s', async () => {
     await sync();
     const before = await dumpCounter(deps.db);
     await sell('lost-by-the-counter');
@@ -167,7 +167,7 @@ describe('the whole shop', () => {
     }).toEqual({ waiting: 0, refused: [], added: 1 });
   });
 
-  it('[S10] says so when the backup is from another database engine version', async () => {
+  it('says so when the backup is from another database engine version', async () => {
     const tar = new Uint8Array(await (await db.dumpDataDir('none')).arrayBuffer());
     // In a tar, a file's name is at the start of a 512-byte block and its content in the next one.
     const name = new TextEncoder().encode('PG_VERSION');

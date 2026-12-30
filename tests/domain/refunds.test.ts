@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { closingCashRefund, refundLineAmount, refundTotal } from '../../src/domain';
+import { refundLineAmount, refundMoney, refundTotal, roundCash } from '../../src/domain';
 
 const line = { qty: 3, netSen: 1000, sstSen: 80, unitCostSen: 200 };
 
@@ -71,29 +71,68 @@ describe('refundTotal', () => {
   });
 });
 
-describe('closingCashRefund', () => {
-  it('pays what is left of the cash collected, so the refunds sum to the sale total', () => {
-    // Net 1146 over 3 units, cash total 1145: each unit floors to 382 and rounds to 380.
-    const l = { qty: 3, netSen: 1146, sstSen: 0, unitCostSen: 0 };
-    const r1 = refundTotal([refundLineAmount(l, 0, 1)], 'cash');
-    const r2 = refundTotal([refundLineAmount(l, 1, 1)], 'cash');
-    expect([r1.totalSen, r2.totalSen]).toEqual([380, 380]);
-    const last = closingCashRefund(1145, [r1.totalSen, r2.totalSen], refundLineAmount(l, 2, 1).netSen);
-    expect(last).toEqual({ totalBeforeRoundingSen: 382, roundingAdjustmentSen: 3, totalSen: 385 });
-    expect(r1.totalSen + r2.totalSen + last.totalSen).toBe(1145);
+describe('refundMoney', () => {
+  type Given = { totalBeforeRoundingSen: number; totalSen: number };
+  /** Refunds `parts` one after another; the last one empties the sale. */
+  const run = (parts: number[], paidSen: number, cash: boolean | ((i: number) => boolean)) => {
+    const prior: Given[] = [];
+    for (const [i, exactSen] of parts.entries()) {
+      const isCash = typeof cash === 'boolean' ? cash : cash(i);
+      prior.push(refundMoney({ exactSen, prior: [...prior], paidSen, cash: isCash, everythingLeft: i === parts.length - 1 }));
+    }
+    return prior.map((r) => r.totalSen);
+  };
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+  it('rounds the running total, not each cash refund', () => {
+    expect(run([103, 103, 103], 310, true)).toEqual([105, 100, 105]);
+    expect(sum(run(Array(100).fill(103), 10300, true))).toBe(10300);
   });
 
-  it('is the whole cash total when nothing was refunded before', () => {
-    expect(closingCashRefund(1145, [], 1146)).toEqual({ totalBeforeRoundingSen: 1146, roundingAdjustmentSen: -1, totalSen: 1145 });
+  it('a card sale refunded in cash gives amounts coins can make', () => {
+    expect(run([103], 103, true)).toEqual([105]);
+    const ten = run(Array(10).fill(103), 1030, true);
+    expect(sum(ten)).toBe(1030);
+    expect(ten.every((n) => n % 5 === 0)).toBe(true);
   });
 
-  it('is never negative', () => {
-    expect(closingCashRefund(500, [300, 300], 0).totalSen).toBe(0);
+  it('other methods give the exact value, less any cash rounding already given', () => {
+    const first = refundMoney({ exactSen: 103, prior: [], paidSen: 309, cash: true, everythingLeft: false });
+    expect(refundMoney({ exactSen: 103, prior: [first], paidSen: 309, cash: false, everythingLeft: false }).totalSen).toBe(101);
   });
 
-  it('rejects non-integer or negative amounts', () => {
-    expect(() => closingCashRefund(1.5, [], 0)).toThrow(RangeError);
-    expect(() => closingCashRefund(100, [-5], 0)).toThrow(RangeError);
-    expect(() => closingCashRefund(100, [], -1)).toThrow(RangeError);
+  it('refunding everything left gives back what is left of what was paid', () => {
+    expect(refundMoney({ exactSen: 1146, prior: [], paidSen: 1145, cash: true, everythingLeft: true })).toEqual({
+      totalBeforeRoundingSen: 1146, roundingAdjustmentSen: -1, totalSen: 1145,
+    });
+    expect(refundMoney({ exactSen: 0, prior: [{ totalBeforeRoundingSen: 300, totalSen: 300 }], paidSen: 200, cash: true, everythingLeft: true }).totalSen).toBe(0);
+  });
+
+  it('seeded random: a sale refunded in full, in any mix of cash and card, gives back what was paid', () => {
+    let seed = 11;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8) % n;
+    for (let round = 0; round < 3000; round++) {
+      const parts = Array.from({ length: 1 + rnd(12) }, () => rnd(4) === 0 ? rnd(6) : rnd(5000));
+      const exact = sum(parts);
+      const paidInCash = rnd(2) === 0;
+      const paid = paidInCash ? roundCash(exact).roundedSen : exact;
+      const mix = rnd(3); // 0: all cash, 1: all card, 2: mixed
+      const cash = parts.map(() => (mix === 2 ? rnd(2) === 0 : mix === 0));
+      const given = run(parts, paid, (i) => cash[i]!);
+      const at = `round ${round}: ${parts.join(',')} paid ${paid} cash ${cash.join(',')}`;
+      expect(Math.abs(sum(given) - paid), at).toBeLessThanOrEqual(2);
+      if (paidInCash && mix === 0) expect(sum(given), at).toBe(paid);
+      given.forEach((n, i) => {
+        expect(n, at).toBeGreaterThanOrEqual(0);
+        if (cash[i]) expect(n % 5, at).toBe(0);
+      });
+    }
+  });
+
+  it('refuses amounts that are not whole, non-negative sen', () => {
+    const ok = { exactSen: 1, prior: [], paidSen: 100, cash: true, everythingLeft: false };
+    expect(() => refundMoney({ ...ok, paidSen: 1.5 })).toThrow(RangeError);
+    expect(() => refundMoney({ ...ok, exactSen: -1 })).toThrow(RangeError);
+    expect(() => refundMoney({ ...ok, prior: [{ totalBeforeRoundingSen: 1, totalSen: -5 }] })).toThrow(RangeError);
   });
 });

@@ -1,4 +1,4 @@
-import { closingCashRefund, lineStockQty, refundLineAmount, refundServiceCharge, refundTotal, type PaymentMethod, unpayLines } from '../../domain';
+import { lineStockQty, refundLineAmount, refundMoney, refundServiceCharge, refundTotal, type PaymentMethod, unpayLines } from '../../domain';
 import { paymentKindOf } from './paymentTypes';
 import type { PosDb, Refund, RefundLine, Sale, SaleLine, StockMovementRecord, LocalOrder } from '../db/schema';
 import type { Deps } from './deps';
@@ -7,6 +7,7 @@ import { actionTables } from '../sync/actions';
 import { queueOutbox } from './outbox';
 import { verifyApproverPin } from './pin';
 import { getOpenShift } from './shift';
+import { assertOwnSale } from './tabletLogin';
 
 export interface RefundSaleArgs {
   requestId: string;
@@ -136,10 +137,7 @@ async function write(deps: Deps, req: Approved): Promise<Refund> {
   const emptiesSale = saleLines.every((l) => (refunded.get(l.id) ?? 0) + (thisQty.get(l.id) ?? 0) === l.qty);
   const charge = refundChargeFor(sale, saleLines, priorRefunds, lines);
   const parts = [...lines, { netSen: charge.chargeSen, sstSen: charge.sstSen }];
-  const totals = refundTotalsFor(sale, priorRefunds, parts, method, emptiesSale, {
-    method: (await paymentKindOf(deps, method)) === 'cash',
-    sale: (await paymentKindOf(deps, sale.paymentMethod)) === 'cash',
-  });
+  const totals = refundTotalsFor(sale, priorRefunds, parts, method, emptiesSale, (await paymentKindOf(deps, method)) === 'cash');
   const refund: Refund = {
     id: refundId,
     requestId: args.requestId,
@@ -191,6 +189,8 @@ async function process(deps: Deps, req: Request): Promise<Refund> {
   if (reason === '') throw new ValidationError('A refund reason is required');
   const sale0 = await db.sales.get(args.saleId);
   if (!sale0) throw new ValidationError(`Sale ${args.saleId} not found`);
+  // Before the PIN is asked for: nothing is handed back for a sale the server would refuse from this login.
+  await assertOwnSale(deps, sale0);
   // A pre-order is cancelled while uncollected and refunded once collected; never voided.
   // `source` never changes after the sale is written, so this check needs no transaction.
   if (req.kind === 'void' && sale0.source === 'preorder') {
@@ -254,23 +254,23 @@ export function refundChargeFor(
   );
 }
 
-/**
- * Totals for a refund of `parts` from `sale`. Normally refundTotal; but the refund that empties a
- * cash sale, paid in cash, pays exactly what is left of the cash taken (closingCashRefund), so
- * separately rounded refunds never drift from the sale total. Shared by the service and the dialog.
- */
+/** Totals for a refund of `parts` from `sale` (the rule is refundMoney's). Shared by the service and the dialog. */
 export function refundTotalsFor(
-  sale: Pick<Sale, 'paymentMethod' | 'summary'>,
-  priorRefunds: Array<Pick<Refund, 'totalSen'>>,
+  sale: Pick<Sale, 'summary'>,
+  priorRefunds: Array<Pick<Refund, 'totalSen' | 'totalBeforeRoundingSen'>>,
   parts: Array<{ netSen: number; sstSen: number }>,
   method: PaymentMethod,
   emptiesSale: boolean,
-  /** Whether the refund method and the sale's own method are cash-kind types (default: the old ids). */
-  cash: { method: boolean; sale: boolean } = { method: method === 'cash', sale: sale.paymentMethod === 'cash' },
+  /** Whether the refund method is a cash-kind type (default: the old id). */
+  cash: boolean = method === 'cash',
 ): Pick<Refund, 'totalBeforeRoundingSen' | 'roundingAdjustmentSen' | 'totalSen'> {
-  const totals = refundTotal(parts, method, cash.method);
-  if (!emptiesSale || !cash.method || !cash.sale) return totals;
-  return closingCashRefund(sale.summary.totalSen, priorRefunds.map((r) => r.totalSen), totals.totalBeforeRoundingSen);
+  return refundMoney({
+    exactSen: refundTotal(parts, method, false).totalSen,
+    prior: priorRefunds,
+    paidSen: sale.summary.totalSen,
+    cash,
+    everythingLeft: emptiesSale,
+  });
 }
 
 /** Units still refundable per sale line: the line's qty minus everything already refunded for it. */

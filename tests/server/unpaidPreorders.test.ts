@@ -304,15 +304,15 @@ describe('collect and pay is checked against the frozen order', () => {
 });
 
 describe('unpaid cancel by an unknown staff member', () => {
-  it('is rejected with bad staff', async () => {
+  it('is rejected with bad staff; a cashier switched off before the sync is kept and said', async () => {
     await push(t1, 'sync_push_preorder', preorderAction(unpaid()));
     const cancel = unpaid({ status: 'cancelled', version: 2, cancel_reason: 'x', cancelled_by: 'nobody' });
     await expect(push(t1, 'sync_push_preorder', preorderAction(cancel))).rejects.toThrow('rejected: bad staff');
     expect(await one(`select status from preorders`)).toEqual({ status: 'open' });
     await db.exec(`update staff set active = false where id = 'stf1'`);
-    await expect(
-      push(t1, 'sync_push_preorder', preorderAction({ ...cancel, cancelled_by: 'stf1' })),
-    ).rejects.toThrow('rejected: bad staff');
+    await push(t1, 'sync_push_preorder', preorderAction({ ...cancel, cancelled_by: 'stf1' }));
+    expect(await one(`select status from preorders`)).toEqual({ status: 'cancelled' });
+    expect(await count(`select * from owner_flags where kind = 'no_permission'`)).toBe(1);
   });
 
   it('pushing the same cancel twice raises one owner flag', async () => {

@@ -8,7 +8,7 @@
 // evenings are checked for exactly that difference.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { saleAction } from './fixtures';
+import { saleAction, purgeProof } from './fixtures';
 import { at, bal, dayOf, enable, postAll, push, q, setup, unbalanced, write } from './books-drawer-kit';
 import { formSees, ownerSays } from './books-drawer-owner';
 
@@ -16,7 +16,7 @@ const k = setup();
 /** The real call of the History screen. */
 async function clean(days: number) {
   await k.s.db.exec(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0) on conflict do nothing`);
-  await push(k.s.db, k.s.owner, 'bo_delete_history', { request_id: randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` });
+  await push(k.s.db, k.s.owner, 'bo_delete_history', purgeProof({ request_id: randomUUID(), staff_id: 'own1', before_date: dayOf(days), confirm: `DELETE HISTORY BEFORE ${dayOf(days)}` }));
 }
 beforeEach(async () => { await k.begin(); });
 function rng(seed: number) {

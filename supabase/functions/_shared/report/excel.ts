@@ -164,6 +164,7 @@ export async function buildWorkbook(s: ReportSnapshot): Promise<Uint8Array> {
     [
       { header: 'Shift', width: 8, get: (r) => r.id },
       { header: 'Opened by', width: 16, get: (r) => r.openedBy },
+      { header: 'Tablet', width: 8, get: (r) => text(r.deviceId ?? null) },
       { header: 'Opened at', width: 26, get: (r) => r.openedAt },
       { header: 'Closed at', width: 26, get: (r) => text(r.closedAt) },
       { header: 'Opening float', width: 14, get: (r) => r.openingFloatSen, money: true },

@@ -6,6 +6,7 @@ import { receiptInputFromSale } from '../../services/receipt';
 import { listPaymentTypes } from '../../services/paymentTypes';
 import { remainingQty, voidSale } from '../../services/refunds';
 import { getOpenShift } from '../../services/shift';
+import { otherSaleLogin, preorderLoginMessage, saleLoginMessage } from '../../services/tabletLogin';
 import { Button, Chip, inputClass, errorBoxClass } from '../../../ui';
 import { DateField } from '../../../shared/DateField';
 import { Dialog } from '../components/Dialog';
@@ -290,6 +291,8 @@ function SaleDetail({
   const settings = useLiveQuery(() => deps.db.settings.get('settings'), [deps]);
   const paymentTypes = useLiveQuery(() => listPaymentTypes(deps), [deps]);
   const openShift = useLiveQuery(() => getOpenShift(deps), [deps]);
+  // undefined while loading (no button yet), null when the sale is this tablet login's own.
+  const otherLogin = useLiveQuery(() => otherSaleLogin(deps, row.sale), [deps, row.sale.receiptNo]);
   const approval = useApproval(staff);
   const [reprint, setReprint] = useState(false);
   const [refunding, setRefunding] = useState(false);
@@ -306,8 +309,10 @@ function SaleDetail({
   // An uncollected pre-order is cancelled (with its refund) from Pickups, never refunded here.
   const uncollectedPreorder = sale.source === 'preorder' && preorderStatus !== 'collected';
   const refundable = sale.status !== 'voided' && hasRemaining;
-  const canRefund = refundable && !uncollectedPreorder;
-  const canVoid = sale.status === 'completed' && sale.source !== 'preorder' && openShift?.id === sale.shiftId;
+  const mayRefund = refundable && !uncollectedPreorder;
+  const mayVoid = sale.status === 'completed' && sale.source !== 'preorder' && openShift?.id === sale.shiftId;
+  const canRefund = mayRefund && otherLogin === null;
+  const canVoid = mayVoid && otherLogin === null;
 
   /** Reprinting needs the permission or a manager; every reprint goes in the audit log (best effort). */
   function reprintGate(run: () => void) {
@@ -390,7 +395,10 @@ function SaleDetail({
                 ))}
               </ul>
             )}
-            {refundable && uncollectedPreorder && <p className="mb-3 text-lg text-ink-2">Cancel it from Pickups</p>}
+            {refundable && uncollectedPreorder && !otherLogin && <p className="mb-3 text-lg text-ink-2">Cancel it from Pickups</p>}
+            {otherLogin && (refundable || mayVoid) && (
+              <p className="mb-3 text-lg text-ink-2">{uncollectedPreorder ? preorderLoginMessage(otherLogin) : saleLoginMessage(otherLogin)}</p>
+            )}
             {error && (
               <p role="alert" className={`mb-3 text-lg font-medium ${errorBoxClass}`}>
                 {error}

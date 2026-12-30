@@ -157,7 +157,7 @@ describe('daily report SQL', () => {
       expect(s.preorders).toEqual({ takenCount: 1, takenSen: 3000, collectedCount: 1, cancelledCount: 1 });
       expect(s.openShift).toBe(true);
       expect(s.shifts).toEqual([
-        { id: 'sh1', openedAt: '2026-11-20T01:00:00.000Z', closedAt: null, openedBy: 'Staff', openingFloatSen: 10000,
+        { id: 'sh1', openedAt: '2026-11-20T01:00:00.000Z', closedAt: null, openedBy: 'Staff', deviceId: 'T1', openingFloatSen: 10000,
           cashInSen: 500, cashOutSen: 200, expectedCashSen: null, countedCashSen: null },
       ]);
       expect(s.stock.wastage).toEqual([{ item: 'Loaf - Whole', qty: 3, costSen: 600, reason: 'dropped' }]);
@@ -334,7 +334,7 @@ describe('daily report SQL', () => {
       expect(await claim(D, 'resend')).toMatchObject({ claimed: false, reason: 'in progress' });
       await finish(D, 2, 'sent');
       expect(await claim(D, 'resend')).toMatchObject({ claimed: true, version: 3 });
-      // v3 went silent: a later resend finishes that version (R7) instead of stacking a fourth
+      // v3 went silent: a later resend finishes that version instead of stacking a fourth
       expect(await claim(D, 'resend', null, true, '2026-11-21T14:20:00Z')).toMatchObject({ claimed: true, version: 3, attempts: 2 });
       await finish(D, 3, 'sent');
       expect(await claim(D, 'resend')).toMatchObject({ claimed: true, version: 4 });

@@ -6,8 +6,8 @@ const lit = (type: string) =>
   type === 'jsonb' ? `'{}'::jsonb` : type === 'uuid' ? `'00000000-0000-4000-8000-000000000001'::uuid` : type === 'text' ? `'T1'`
   : /int|numeric/.test(type) ? `1::${type}` : type === 'boolean' ? 'true' : type === 'date' ? `'2026-12-24'::date` : type.endsWith('[]') ? `'{}'::${type}` : `null::${type}`;
 
-describe('g2 kitchen device role', () => {
-  it('g2-01 no table, view or app function gives a kitchen login a row', async () => {
+describe('kitchen device role', () => {
+  it('no table, view or app function gives a kitchen login a row', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')]));
     await place(w, body(w));
     const tables = await rows<{ t: string }>(w, `
@@ -33,7 +33,7 @@ describe('g2 kitchen device role', () => {
     expect({ seen, wrote }).toEqual({ seen: [], wrote: [] });
   });
 
-  it('g2-02 calls every function a signed-in user may execute; only the kitchen ones answer with shop data', async () => {
+  it('calls every function a signed-in user may execute; only the kitchen ones answer with shop data', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')]));
     const fns = await rows<{ name: string; args: string[] | null; nd: number }>(w, `
       select p.proname as name, p.pronargdefaults as nd,
@@ -59,7 +59,7 @@ describe('g2 kitchen device role', () => {
     expect(withData).toEqual([]);
   });
 
-  it('g2-03 sees and marks only its own outlet\'s tickets; a revoked or other-shop display gets nothing', async () => {
+  it('sees and marks only its own outlet\'s tickets; a revoked or other-shop display gets nothing', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')]));
     const ticket = (await rows(w, 'select id from kitchen_tickets'))[0].id;
     const outlet2 = (await rpc<any>(w, w.owner, `bo_save_outlet(null, 'Second', 'S2')`).catch(() => null));
@@ -77,6 +77,8 @@ describe('g2 kitchen device role', () => {
     const rivalOwner = await addUser(w.db, 'owner', undefined, shop);
     const { addAuthUser } = await import('../harness');
     const rk = await addAuthUser(w.db, 'rival@kitchen.local');
+    const { markPaired } = await import('../fixtures');
+    await markPaired(w.db, rk, shop);
     await rpc(w, rivalOwner, `bo_provision_kitchen($1, $2)`, ['rival@kitchen.local', 'K1']);
     const s3 = await rpc<any>(w, rk, 'kitchen_state()');
     expect([s3.open, s3.stations]).toEqual([[], []]);
@@ -90,7 +92,7 @@ describe('g2 kitchen device role', () => {
     expect(await errorOf(rpc(w, w.kds, 'kitchen_mark($1::jsonb)', [JSON.stringify({ ticket_id: ticket, done: true })]))).toMatch(/revoked/);
   });
 
-  it('g2-04 product photos: a kitchen login cannot write to storage', async () => {
+  it('product photos: a kitchen login cannot write to storage', async () => {
     const policies = await rows(w, `select schemaname, tablename, policyname, cmd, qual, with_check from pg_policies where schemaname = 'storage'`);
     console.log('STORAGE', JSON.stringify(policies));
   });

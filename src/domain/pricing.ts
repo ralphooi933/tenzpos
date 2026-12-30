@@ -44,6 +44,8 @@ interface Work {
   rateSen: Sen | null;
   unitCost: Sen;
   openPrice: boolean;
+  /** Priced when ordered: outside the quantity limits. */
+  fixed: boolean;
   pointsShare: Sen;
 }
 
@@ -125,7 +127,11 @@ export function priceCart(input: CartInput, ctx: PricingContext): PricedCart {
       continue;
     }
     seenIds.add(l.lineId);
-    const variant = Object.hasOwn(ctx.variants, l.variantId) ? ctx.variants[l.variantId] : undefined;
+    // A line whose price was fixed when ordered (a table order, a pre-order) is paid as it was ordered: the item size may
+    // since have been archived, and the rules for selling it no longer apply.
+    const fixed = l.frozen !== undefined || l.fixedUnitPriceSen !== undefined;
+    const known = fixed ? (ctx.allVariants ?? ctx.variants) : ctx.variants;
+    const variant = Object.hasOwn(known, l.variantId) ? known[l.variantId] : undefined;
     if (!variant) {
       errors.push({ code: 'UNKNOWN_VARIANT', lineId: l.lineId });
       continue;
@@ -135,11 +141,12 @@ export function priceCart(input: CartInput, ctx: PricingContext): PricedCart {
       errors.push({ code: 'BAD_QTY', lineId: l.lineId });
       continue;
     }
-    const soldBy: SoldBy = variant.soldBy ?? 'unit';
-    const frozenLine = l.frozen !== undefined;
+    let soldBy: SoldBy = variant.soldBy ?? 'unit';
+    // A fixed line is weighed if it was weighed when ordered, whatever the item is now.
+    if (fixed) soldBy = l.weightG === undefined ? 'unit' : soldBy === 'unit' ? 'kg' : soldBy;
     // Weighed variants: qty is 1 and the weight (whole grams) is required; unit variants take no weight.
     let weightG: number | null = null;
-    if (!frozenLine && soldBy !== 'unit') {
+    if (soldBy !== 'unit') {
       if (l.weightG === undefined) {
         errors.push({ code: 'WEIGHT_REQUIRED', lineId: l.lineId });
         continue;
@@ -154,8 +161,8 @@ export function priceCart(input: CartInput, ctx: PricingContext): PricedCart {
       continue;
     }
     // Open price: the typed price must be a whole number of sen inside the variant's limits.
-    const openPrice = variant.openPrice === true && !frozenLine;
-    if (openPrice) {
+    const openPrice = fixed ? l.openPriceSen !== undefined : variant.openPrice === true;
+    if (!fixed && openPrice) {
       if (l.openPriceSen === undefined) {
         errors.push({ code: 'PRICE_REQUIRED', lineId: l.lineId });
         continue;
@@ -174,7 +181,7 @@ export function priceCart(input: CartInput, ctx: PricingContext): PricedCart {
         errors.push({ code: 'PRICE_ABOVE_MAX', lineId: l.lineId, limit: hi });
         continue;
       }
-    } else if (l.openPriceSen !== undefined) {
+    } else if (!fixed && l.openPriceSen !== undefined) {
       errors.push({ code: 'BAD_PRICE', lineId: l.lineId });
       continue;
     }
@@ -214,14 +221,17 @@ export function priceCart(input: CartInput, ctx: PricingContext): PricedCart {
       rateSen: weightG !== null ? variant.priceSen : null,
       unitCost: weightG !== null ? weightAmountSen(variant.costSen, weightG, soldBy) : variant.costSen,
       openPrice,
+      fixed,
       pointsShare: 0,
     });
   }
 
-  // Quantity limits per item across the bill (grams for a weighed item), shown on the item's first line.
+  // Quantity limits per item across the bill (grams for a weighed item), shown on the item's first line. They are checked
+  // when ordering, never when an order is paid.
   if (ctx.itemLimits) {
     const totals = new Map<string, { units: number; lineId: string }>();
     for (const w of work) {
+      if (w.fixed) continue;
       const t = totals.get(w.variant.itemId) ?? { units: 0, lineId: w.lineId };
       t.units += w.weightG ?? w.qty;
       totals.set(w.variant.itemId, t);

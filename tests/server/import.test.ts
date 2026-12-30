@@ -343,7 +343,7 @@ describe('the lists stay complete as the database grows', () => {
   const RUN = ['stamp_shop', 'writable_trigger', 'check_tenant_refs', 'check_payment_method', 'check_qr_image', 'settings_logo_check',
     'check_sale_line_weight', 'catalog_defaults', 'variants_set_category', 'variants_check_clearance', 'sales_set_business_date',
     'members_derive_phone', 'staff_proof_key', 'outlets_check_default', 'payment_type_name_clean', 'sales_order_defaults',
-    'sales_deposit_defaults', 'refunds_order_defaults', 'sale_lines_default_addons', 'deposits_outlet_guard',
+    'sales_deposit_defaults', 'refunds_order_defaults', 'sale_lines_default_addons', 'deposits_outlet_guard', 'shift_drawer',
     // Lets only the owner choose the edition; the caller of an import is the owner.
     'settings_edition_guard',
     // These only act on a change or a removal, and an import only adds.

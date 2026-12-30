@@ -9,7 +9,7 @@ import { runResend, runScheduled, runTest, runToday, type RunDeps } from './run.
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info',
+  'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info, x-shop-id',
 };
 
 function json(status: number, body: unknown): Response {

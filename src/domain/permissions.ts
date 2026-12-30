@@ -124,7 +124,13 @@ export function canDiscount(g: Grants, pct: number): boolean {
   return g.owner || (g.permissions.has('manual_discount') && pct <= g.maxDiscountPct);
 }
 
-/** A manual discount as a percent of the amount it comes off (0 when there is nothing to discount). */
+/**
+ * The whole percent a manual discount counts as, against a role's limit: the smallest whole percent whose amount, rounded to
+ * the sen (floor((base * pct + 50) / 100)), covers it. So it is within a limit exactly when
+ * discountSen <= floor((baseSen * limit + 50) / 100), which is the server's rule too: 20% of RM3.33 is 67 sen and counts as
+ * 20. 0 when there is nothing to discount.
+ */
 export function discountPercent(discountSen: number, baseSen: number): number {
-  return baseSen > 0 ? (discountSen * 100) / baseSen : 0;
+  if (baseSen <= 0 || discountSen <= 0) return 0;
+  return Math.floor((discountSen * 100 - 50 + baseSen - 1) / baseSen);
 }

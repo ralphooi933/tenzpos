@@ -4,6 +4,7 @@ import { normalizeVoucherCode } from '../../domain';
 import type { OutboxRow, Preorder, Sale } from '../db/schema';
 import type { Deps } from '../services/deps';
 import { remapMember, memberRemapTables } from './memberRemap';
+import { memberDelta, sentMemberDeltas, SENT_MEMBER } from '../services/members';
 import { fromServerRow, toServer } from './mapping';
 import { AuthSyncError, RejectedSyncError, type SyncTransport } from './transport';
 
@@ -17,6 +18,13 @@ interface SaleResult {
   status: 'ok' | 'duplicate';
   voucherStatus: 'none' | 'confirmed' | 'conflict';
   voucherUsedCount: number | null;
+}
+
+/** What the server really counted for a member on a sale; absent from a server that does not send it. */
+interface CountedLoyalty {
+  points_earned?: unknown;
+  points_redeemed?: unknown;
+  credit_used_sen?: unknown;
 }
 
 interface ConflictResult {
@@ -79,18 +87,56 @@ function moveToProblems(deps: Deps, row: OutboxRow, error: string): Promise<void
   const { db } = deps;
   const refusedStart = row.payload.kind === 'event' && row.payload.op === 'start';
   return db.transaction('rw', [db.syncProblems, ...undoTables(db)], async () => {
+    // Another tab may have dealt with this row while it was being sent here.
+    if (!(await db.outbox.get(row.seq!))) return;
     await db.syncProblems.add({ row, error, at: deps.now().toISOString() });
     await db.outbox.delete(row.seq!);
     if (refusedStart) await undoRefusedStart(deps, row);
   });
 }
 
+/**
+ * Writes the server's loyalty figures on the sale and returns the payload as the server counted it. A refund already made
+ * works from the stored sale, so it follows. A pre-order's answer is about its payment sale, which was sent just before:
+ * what that send kept for the balance is then corrected by the difference.
+ */
+async function storeCountedLoyalty(deps: Deps, row: OutboxRow, result: unknown): Promise<OutboxRow['payload']> {
+  const { db } = deps;
+  const p = row.payload;
+  const counted = (result as { loyalty?: CountedLoyalty | null } | null)?.loyalty;
+  const saleId = p.kind === 'sale' ? p.sale.id : p.kind === 'preorder' ? p.preorder.saleId : null;
+  if (!counted || !saleId) return p;
+  const sale = await db.sales.get(saleId);
+  if (!sale?.memberId) return p;
+  const figure = (v: unknown, was: number): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : was);
+  const now = {
+    pointsEarned: figure(counted.points_earned, sale.pointsEarned ?? 0),
+    pointsRedeemed: figure(counted.points_redeemed, sale.pointsRedeemed ?? 0),
+    creditUsedSen: figure(counted.credit_used_sen, sale.creditUsedSen ?? 0),
+  };
+  await db.sales.update(sale.id, now);
+  if (p.kind === 'sale') return { ...p, sale: { ...p.sale, ...now } };
+  const points = now.pointsEarned - now.pointsRedeemed - ((sale.pointsEarned ?? 0) - (sale.pointsRedeemed ?? 0));
+  const creditSen = (sale.creditUsedSen ?? 0) - now.creditUsedSen;
+  const sent = await sentMemberDeltas(deps);
+  // Once a pull has brought the balance, there is nothing left to correct.
+  if ((points !== 0 || creditSen !== 0) && sent.some((d) => d.memberId === sale.memberId)) {
+    await db.meta.put({ key: SENT_MEMBER, value: [...sent, { memberId: sale.memberId, points, creditSen }] });
+  }
+  return p;
+}
+
 function applySuccess(deps: Deps, row: OutboxRow, result: unknown): Promise<void> {
   const { db } = deps;
   const at = deps.now().toISOString();
-  const tables = [db.outbox, db.sales, db.vouchers, db.preorders, db.stockMovements, db.shifts, db.syncConflicts, db.meta, ...memberRemapTables(db)];
+  const tables = [db.outbox, db.sales, db.vouchers, db.preorders, db.stockMovements, db.shifts, db.syncConflicts, db.meta, db.saleLines, db.refunds, ...memberRemapTables(db)];
   return db.transaction('rw', tables, async () => {
     await db.outbox.delete(row.seq!);
+    // The server's counted points and credit replace the tablet's on the sale, before anything is worked out from it.
+    const counted = await storeCountedLoyalty(deps, row, result);
+    // The member's balance here is from before this action: it stays counted until a pull brings a newer one.
+    const delta = await memberDelta(deps, counted);
+    if (delta) await db.meta.put({ key: SENT_MEMBER, value: [...(await sentMemberDeltas(deps)), delta] });
     if (row.payload.kind === 'event' && row.payload.op === 'start') await db.meta.delete(startUndoKey(row.recordId));
     if (row.kind === 'sale') {
       const r = result as SaleResult;

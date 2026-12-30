@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { addAuthUser, as, sharedServer } from './harness';
-import { seedPushServer } from './fixtures';
+import { seedPushServer, markPaired } from './fixtures';
 
 /*
  * Every function signature in public and app that anon or authenticated can EXECUTE is on this list: the client-facing RPCs and
@@ -76,6 +76,7 @@ const ALLOWED = [
   'public.bo_sales_summary(date,date,uuid)',
   'public.bo_search_sales(date,date,text,boolean,integer,integer,text,text,uuid)',
   'public.bo_move_device(text,uuid)',
+  'public.bo_set_device_drawer(text,text)',
   'public.bo_save_outlet(jsonb)',
   'public.bo_billing_status()', 'public.bo_books_trial()', // yearly plans (20261226008100)
   'public.bo_set_default_outlet(uuid)',
@@ -83,6 +84,12 @@ const ALLOWED = [
   'public.bo_audit_list(timestamp with time zone,timestamp with time zone,text,text,integer,integer)',
   'public.bo_count_sales_before(date)',
   'public.bo_create_preorder(jsonb)',
+  'public.bo_export_deposits(timestamp with time zone,timestamp with time zone,uuid)',
+  'public.bo_preorder_payment(text)',
+  'public.bo_preorder_pricing()',
+  'public.bo_shop_header()',
+  'public.bo_stock_owners()',
+  'public.bo_device_sync()',
   'public.bo_dashboard(date,date,text,text)',
   'public.bo_delete_history(jsonb)',
   'public.bo_edit_shift(jsonb)',
@@ -155,7 +162,7 @@ const ALLOWED = [
   // Event edition (20261225200000).
   'public.sync_push_event(jsonb)',
   'public.bo_event(jsonb)',
-  // Attack 4 fixes (20261225610000).
+  // Event sales and photo QR (20261225610000).
   'public.bo_event_sales(date,date)',
   'public.bo_event_owed()',
   'app.photo_qr_allowed(text,text)',
@@ -249,6 +256,7 @@ describe('a kitchen display login', () => {
     const db = server();
     const { owner } = await seedPushServer(db);
     const k = await addAuthUser(db, 'kitchen@test.local');
+    await markPaired(db, k);
     await as(db, owner, (tx) => tx.query(`select bo_provision_kitchen('kitchen@test.local', 'K1')`));
     const tables = (
       await db.query<{ t: string }>(`select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth', 'app')`)

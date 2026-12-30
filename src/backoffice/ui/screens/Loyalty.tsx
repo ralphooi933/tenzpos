@@ -13,6 +13,7 @@ export function Loyalty() {
   // Expiring points by hand is owner-only on the server (the daily job runs on its own).
   const canExpire = useShop().role !== 'manager';
   const [s, setS] = useState<LoyaltySettings | null>(null);
+  const [loaded, setLoaded] = useState<LoyaltySettings | null>(null);
   const [expiry, setExpiry] = useState('');
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +25,7 @@ export function Loyalty() {
   const reload = useCallback(async () => {
     const [a, t] = await Promise.all([loadLoyaltySettings(deps), listTiers(deps)]);
     setS(a);
+    setLoaded(a);
     setExpiry(a.expiryMonths === null ? '' : String(a.expiryMonths));
     setTiers(t);
   }, [deps]);
@@ -62,7 +64,7 @@ export function Loyalty() {
         onSubmit={(e) => {
           e.preventDefault();
           void run(async () => {
-            await saveLoyaltySettings(deps, { ...s, expiryMonths: expiry.trim() === '' ? null : Number(expiry) });
+            await saveLoyaltySettings(deps, { ...s, expiryMonths: expiry.trim() === '' ? null : Number(expiry) }, loaded ?? undefined);
             return 'Saved';
           });
         }}

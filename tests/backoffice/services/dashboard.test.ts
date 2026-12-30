@@ -168,7 +168,7 @@ describe('dashboard service', () => {
       await addUser(db, 'device', 'T1');
       const d = await loadDashboard(deps);
       expect(d.devices).toHaveLength(1);
-      expect(d.devices[0]).toMatchObject({ deviceId: 'T1', reportedAt: null });
+      expect(d.devices![0]).toMatchObject({ deviceId: 'T1', reportedAt: null });
     });
   });
 

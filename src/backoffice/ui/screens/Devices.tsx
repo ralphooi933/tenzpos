@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { APP_VERSION, compareVersions } from '../../../shared/appVersion';
 import { formatMytDateTime } from '../../format';
-import { latestAppRelease, listDevices, provisionDevice, revokeDevice, type DeviceRow } from '../../services/devices';
+import { latestAppRelease, listDevices, provisionDevice, revokeDevice, setDeviceDrawer, type DeviceRow } from '../../services/devices';
 import { useBoDeps } from '../BoDepsContext';
+import { useShop } from '../ShopContext';
 import { OutletPicker } from '../components/OutletPicker';
 import { useOutlets } from '../useOutlets';
 import { moveDevice } from '../../services/outlets';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { inputClass } from '../components/Field';
 import { Badge, Button, errorBoxClass } from '../../../ui';
 import { reasonOf } from '../errors';
 import type { OutletSet } from '../../services/outlets';
@@ -45,6 +47,54 @@ function MoveDevice({ device, outlets, onMoved }: { device: DeviceRow; outlets: 
         </div>
       ) : null}
       {device.hasOpenShift ? <p className="text-xs text-warn">A shift is open on this tablet: close it before moving the tablet.</p> : null}
+      {error ? (
+        <p role="alert" className={`mt-1 text-sm ${errorBoxClass}`}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether the tablet counts its own cash drawer or shares another tablet's (shown once an outlet has two counter tablets). */
+function DrawerSetting({ device, devices, onSaved }: { device: DeviceRow; devices: DeviceRow[]; onSaved(): Promise<void> }) {
+  const deps = useBoDeps();
+  const now = device.sharesDrawerWith?.[0] ?? '';
+  const [to, setTo] = useState(now);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setTo(now), [now]);
+  const others = devices.filter((d) => d.deviceId !== device.deviceId && d.role !== 'kitchen' && d.revokedAt === null && d.outletId === device.outletId);
+  if (device.role === 'kitchen' || device.revokedAt !== null || others.length === 0) return null;
+  return (
+    <div className="mt-2">
+      <div className="flex items-center gap-2 text-sm text-ink-2">
+        <label className="flex items-center gap-2">
+          Cash drawer
+          <select aria-label={`Cash drawer for ${device.deviceId}`} className={inputClass} value={to} disabled={device.hasOpenShift === true} onChange={(e) => setTo(e.target.value)}>
+            <option value="">Its own</option>
+            {others.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>{`Shares with ${d.deviceId}`}</option>
+            ))}
+          </select>
+        </label>
+        <Button
+          aria-label={`Save drawer for ${device.deviceId}`}
+          disabled={busy || to === now || device.hasOpenShift === true}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            setDeviceDrawer(deps, device.deviceId, to || null)
+              .then(onSaved)
+              .catch((e: unknown) => setError(reasonOf(e)))
+              .finally(() => setBusy(false));
+          }}
+          className="text-sm"
+        >
+          Save
+        </Button>
+      </div>
+      {device.hasOpenShift ? <p className="text-xs text-warn">A shift is open on this tablet: close it before changing its cash drawer.</p> : null}
       {error ? (
         <p role="alert" className={`mt-1 text-sm ${errorBoxClass}`}>
           {error}
@@ -100,6 +150,8 @@ function DeviceStatus({ device: d, latest }: { device: DeviceRow; latest: string
 export function Devices() {
   const deps = useBoDeps();
   const outlets = useOutlets();
+  // Lapsed: only revoking a tablet works.
+  const { readOnly } = useShop();
   const [devices, setDevices] = useState<DeviceRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<DeviceRow | null>(null);
@@ -142,15 +194,22 @@ export function Devices() {
   return (
     <section>
       <h1 className="text-[26px] font-[750] tracking-tight">Devices</h1>
-      <AddTablet kitchen={kitchen} onAdded={reload} />
-      <h2 className="mt-4 text-sm font-semibold text-ink-2">Or use a login you made yourself</h2>
-      <ProvisionForm
-        kitchen={kitchen}
-        onProvision={async (email, id, kind) => {
-          await provisionDevice(deps, email, id, kind);
-          await reload();
-        }}
-      />
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+        <AddTablet kitchen={kitchen} onAdded={reload} />
+        {/* The hosted server takes only logins it made itself. */}
+        {deps.billingMode === 'hosted' ? null : (
+          <>
+            <h2 className="mt-4 text-sm font-semibold text-ink-2">Or use a login you made yourself</h2>
+            <ProvisionForm
+              kitchen={kitchen}
+              onProvision={async (email, id, kind) => {
+                await provisionDevice(deps, email, id, kind);
+                await reload();
+              }}
+            />
+          </>
+        )}
+      </fieldset>
       {latest ? <p className="mt-4 text-sm text-ink-2">{`Latest published: ${latest}`}</p> : null}
       <ul className={`${latest ? 'mt-2' : 'mt-4'} flex max-w-3xl flex-col gap-2`}>
         {devices.length === 0 ? <li className="text-ink-2">No tablets yet.</li> : null}
@@ -165,7 +224,10 @@ export function Devices() {
                   <Badge tone="danger">Revoked</Badge>
                 </p>
               ) : null}
-              <MoveDevice device={d} outlets={outlets} onMoved={reload} />
+              <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+                <MoveDevice device={d} outlets={outlets} onMoved={reload} />
+                <DrawerSetting device={d} devices={devices} onSaved={reload} />
+              </fieldset>
             </div>
             {d.revokedAt === null ? (
               <Button variant="danger" aria-label={`Revoke ${d.deviceId}`} onClick={() => setRevoking(d)} className="text-sm">

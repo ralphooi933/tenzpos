@@ -13,7 +13,7 @@ const owner = async () => { const user = await addAuthUser(db); return { user, s
 const PIN = { saltB64: 'c2FsdA==', hashB64: 'aGFzaA==', iterations: 1000 };
 beforeAll(async () => { db = await bootServer({ emptyDatabase: true }); });
 const h = (s: string) => s.padEnd(64, '0').slice(0, 64).replace(/[^0-9a-f]/g, 'a');
-const TABLES = ['outlets', 'staff', 'shifts', 'cash_movements', 'expenses', 'money_moves', 'books_links'];
+const TABLES = ['outlets', 'staff', 'cash_drawers', 'shifts', 'cash_movements', 'expenses', 'money_moves', 'books_links'];
 
 async function source() {
   const o = await owner();

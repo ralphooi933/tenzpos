@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatMytDateTime } from '../../format';
 import type { DeviceRow } from '../../services/devices';
-import type { StaffRow } from '../../services/staff';
+import { AlreadySaved } from '../../services/saved';
+import { useFormId } from '../useFormId';
 import { adjustStock, loadMovements, setThreshold, STOCK_CHANGED, type MovementRow, type StockRow, stockLabel } from '../../services/stock';
 import { useBoDeps } from '../BoDepsContext';
 import { Field, inputClass } from '../components/Field';
@@ -93,7 +94,7 @@ export function StockAdjustPanel({
   /** This variant's stock at each outlet. */
   breakdown: StockRow[];
   startOutletId: string | null;
-  owners: StaffRow[];
+  owners: Array<{ id: string; name: string }>;
   devices: DeviceRow[];
   onDone(): Promise<void>;
   onReload(): Promise<void>;
@@ -113,13 +114,15 @@ export function StockAdjustPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [moves, setMoves] = useState<MovementRow[] | null>(null);
+  const [movesError, setMovesError] = useState<string | null>(null);
+  const [formId, renewForm] = useFormId();
   const waiting = devices.filter((d) => (d.pendingActions ?? 0) > 0);
 
   useEffect(() => {
     let live = true;
     loadMovements(deps, row.variantId, 50, multi ? outletId : null)
-      .then((m) => live && setMoves(m))
-      .catch(() => live && setMoves([]));
+      .then((m) => live && (setMoves(m), setMovesError(null)))
+      .catch((e: unknown) => live && setMovesError(messageOf(e)));
     return () => {
       live = false;
     };
@@ -151,11 +154,14 @@ export function StockAdjustPanel({
         // "Count to" is a count against what was on screen: refuse if that has moved.
         expectedOnHand: mode === 'count' ? row.onHand : undefined,
         ...(multi ? { outletId } : {}),
+        formId,
       });
+      renewForm();
       await onDone();
     } catch (err) {
       setError(messageOf(err));
-      if (messageOf(err) === STOCK_CHANGED) await onReload().catch(() => undefined);
+      if (err instanceof AlreadySaved) renewForm();
+      if (messageOf(err) === STOCK_CHANGED || err instanceof AlreadySaved) await onReload().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -229,6 +235,7 @@ export function StockAdjustPanel({
       </form>
 
       <LowStockLevelForm variantId={row.variantId} threshold={row.threshold} busy={busy} setBusy={setBusy} onSaved={onReload} />
+      {movesError ? <p role="alert" className={`mt-2 ${errorBoxClass}`}>{movesError}</p> : null}
       <RecentMovements moves={moves} />
     </div>
   );

@@ -167,7 +167,7 @@ describe('a back-office pre-order on the tablet', () => {
     expect(await server.query(`select on_hand from stock_levels where variant_id = 'cake6'`).then((r) => r.rows[0])).toEqual({ on_hand: -1 });
   });
 
-  describe('Review Focus 4: both sides edit the same version', () => {
+  describe('both sides edit the same version', () => {
     it('the owner edits notes while the tablet marks ready offline: the tablet is refused, flagged, and takes the server row', async () => {
       await boCreate();
       await pull();
@@ -226,7 +226,7 @@ describe('a back-office pre-order on the tablet', () => {
     });
   });
 
-  describe('a pre-order entered on the tablet, then handled in the back office (R1)', () => {
+  describe('a pre-order entered on the tablet, then handled in the back office', () => {
     async function t1Create(): Promise<string> {
       const p = await createPreorder(deps, {
         requestId: 'po-t1',

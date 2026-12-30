@@ -5,6 +5,8 @@ role: manager
 permission: settings
 keywords: settings, receipt, logo, address, service charge, opening days, holiday, daily report, payment type, tetapan
 ---
+If saving says someone else changed this, reload the page and make your change again. If you switched shop in another window, tap **Reload** first.
+
 ## Business and receipt
 Change the shop name, address, footer, **Receipt width** and logo, then tap **Save business settings**.
 

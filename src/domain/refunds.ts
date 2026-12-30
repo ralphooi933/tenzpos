@@ -53,23 +53,38 @@ export function refundTotal(
 }
 
 /**
- * Cash refund that settles a cash sale: when a refund leaves nothing refundable, pay what is
- * left of the cash collected (sale total minus earlier refunds), so separately rounded refunds
- * add up to exactly what the customer paid. Never negative.
+ * The money one refund gives back. The server follows the same rule.
+ *   exactCum = exact (unrounded) value of everything refunded so far, this refund included
+ *   soFar    = money already given back
+ *   paid     = what the customer really paid for the sale
+ *   due      = exactCum - soFar, or paid - soFar when everything left is being refunded
+ * Cash gives roundTo5sen(due), never more than roundTo5sen(paid - soFar): always an amount coins can make. Any other method
+ * gives due, never more than paid - soFar. Neither goes below 0. soFar is what was really given, so rounding never piles up.
  */
-export function closingCashRefund(
-  saleTotalSen: Sen,
-  priorRefundTotalsSen: Sen[],
-  totalBeforeRoundingSen: Sen,
-): { totalBeforeRoundingSen: Sen; roundingAdjustmentSen: Sen; totalSen: Sen } {
+export function refundMoney(args: {
+  /** The exact value of this refund. */
+  exactSen: Sen;
+  prior: ReadonlyArray<{ totalBeforeRoundingSen: Sen; totalSen: Sen }>;
+  paidSen: Sen;
+  cash: boolean;
+  /** Nothing is left to refund after this one. */
+  everythingLeft: boolean;
+}): { totalBeforeRoundingSen: Sen; roundingAdjustmentSen: Sen; totalSen: Sen } {
   const nonNegative = (n: Sen, what: string): Sen => {
     assertSen(n);
     if (n < 0) throw new RangeError(`${what} must not be negative, got ${n}`);
     return n;
   };
-  let left = nonNegative(saleTotalSen, 'saleTotalSen');
-  for (const p of priorRefundTotalsSen) left -= nonNegative(p, 'prior refund total');
-  nonNegative(totalBeforeRoundingSen, 'totalBeforeRoundingSen');
-  const totalSen = Math.max(0, left);
-  return { totalBeforeRoundingSen, roundingAdjustmentSen: totalSen - totalBeforeRoundingSen, totalSen };
+  const exact = nonNegative(args.exactSen, 'exactSen');
+  let exactCum = exact;
+  let soFar = 0;
+  for (const r of args.prior) {
+    exactCum += nonNegative(r.totalBeforeRoundingSen, 'prior refund value');
+    soFar += nonNegative(r.totalSen, 'prior refund total');
+  }
+  const left = Math.max(0, nonNegative(args.paidSen, 'paidSen') - soFar);
+  const due = Math.max(0, args.everythingLeft ? left : exactCum - soFar);
+  const give = (sen: Sen): Sen => (args.cash ? roundCash(sen).roundedSen : sen);
+  const totalSen = Math.min(give(due), give(left));
+  return { totalBeforeRoundingSen: exact, roundingAdjustmentSen: totalSen - exact, totalSen };
 }

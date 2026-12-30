@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { canCountStocktake, parseCountQty, STOCKTAKE_STATUS_LABELS } from '../../../domain/transfers';
 import { Button, errorBoxClass } from '../../../ui';
 import { formatMytDateTime } from '../../format';
+import { listDevices, type DeviceRow } from '../../services/devices';
 import { buildStocktakeWorkbook, cancelStocktake, loadStocktake, postStocktake, saveCounts, stocktakeExportFileName, type PostResult, type StocktakeDetail, type StocktakeLine } from '../../services/stocktake';
 import { useBoDeps } from '../BoDepsContext';
 import { type Download } from '../download';
@@ -23,6 +24,18 @@ export function Sheet({ id, download, print, onBack }: { id: string; download: D
   const [confirmed, setConfirmed] = useState(false);
   const [posted, setPosted] = useState<PostResult | null>(null);
   const postRequest = useRef<string | null>(null);
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
+  const [unchecked, setUnchecked] = useState(false);
+  useEffect(() => {
+    // A warning only: counting goes on, but the person is told when it could not be checked.
+    listDevices(deps).then(
+      (d) => {
+        setDevices(d);
+        setUnchecked(false);
+      },
+      () => setUnchecked(true),
+    );
+  }, [deps, mode]);
 
   const load = useCallback(
     async (reveal: boolean) => {
@@ -138,6 +151,12 @@ export function Sheet({ id, download, print, onBack }: { id: string; download: D
   if (mode === 'print') return <PrintableCountSheet detail={detail} print={print} onClose={() => setMode('count')} />;
 
   const s = detail.summary;
+  // Tablets of this outlet that may still hold sales the count does not know about.
+  const waiting = devices.filter(
+    (d) =>
+      d.role !== 'kitchen' && d.revokedAt === null && (d.outletId === undefined || d.outletId === detail.outletId) &&
+      ((d.pendingActions ?? 0) > 0 || d.reportedAt === null || deps.now().getTime() - Date.parse(d.reportedAt) > 60 * 60_000),
+  );
   return (
     <section>
       <div className="flex items-center gap-3">
@@ -155,6 +174,16 @@ export function Sheet({ id, download, print, onBack }: { id: string; download: D
       {error ? <p role="alert" className={`mt-2 ${errorBoxClass}`}>{error}</p> : null}
       {note ? <p role="status" className="mt-2 text-sm text-ink-2">{note}</p> : null}
       {posted ? <PostedSummary result={posted} /> : null}
+      {editable && unchecked ? (
+        <p role="status" className="mt-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn ring-1 ring-warn/40">
+          Could not check whether the tablets have synced. Open each tablet and tap Sync now before you post.
+        </p>
+      ) : null}
+      {editable && waiting.length > 0 ? (
+        <p role="status" className="mt-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn ring-1 ring-warn/40">
+          {`Some tablets have not synced in the last hour or still have sales to send (${waiting.map((d) => d.deviceId).join(', ')}). Those sales are missing from the expected figures. Open each tablet and tap Sync now before you post.`}
+        </p>
+      ) : null}
 
       {mode === 'review' ? (
         <Review detail={detail} confirmed={confirmed} onConfirm={setConfirmed} busy={busy} onPost={() => void post()} onBack={() => setMode('count')} />

@@ -32,7 +32,7 @@ beforeAll(async () => {
 });
 
 describe('saved means saved', () => {
-  it('[S16] a shop that was just made is there after the app is killed', async () => {
+  it('a shop that was just made is there after the app is killed', async () => {
     shop = await createSoloShop(db, { shopName: 'Kedai', ownerName: 'Aina', pin: '482913', pinIterations: 1000 });
     const killed = await openSoloDb({ name: await killedShop(NAME) });
     const found = await loadShop(killed);
@@ -40,7 +40,7 @@ describe('saved means saved', () => {
     expect(found).toEqual(shop);
   });
 
-  it('[S16] an owner’s change that was answered is there after the app is killed', async () => {
+  it('an owner’s change that was answered is there after the app is killed', async () => {
     await addSampleMenu(officeDeps(db, shop.ownerUserId, new Map()));
     const gw = localGateway(db, { userId: shop.ownerUserId });
     const item = (await gw.select('items', { limit: 1 }))[0] as { id: string };
@@ -53,7 +53,7 @@ describe('saved means saved', () => {
     expect(name).toBe('New name');
   });
 
-  it('[S16] with the storage full, a sale is never dropped from the queue before the books have it on disk', async () => {
+  it('with the storage full, a sale is never dropped from the queue before the books have it on disk', async () => {
     const { runtime } = await startCounter(deps, db, shop);
     const s = runtime.scheduler!;
     const run = async () => {

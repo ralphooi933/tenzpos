@@ -7,7 +7,7 @@ beforeEach(async () => { await k.begin(); });
 const pays = (c: string, o = {}) => k.ar({ op: 'receipt', ...rid(), customer_id: c, date: dayOf(5), method: 'cash', amount_sen: 5000, allocations: [], ...o });
 const cancel = (id: string, o = {}) => k.ar({ op: 'receipt_cancel', receipt_id: id, reason: 'x', ...o });
 
-describe('old finding 15: taking back a cancelled payment', () => {
+describe('taking back a cancelled payment', () => {
   it('inside the books: cancelled by mistake, entered again; the count corrected in between', async () => {
     await enable(k.s, 20);
     const c = await k.customer();

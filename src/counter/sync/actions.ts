@@ -100,7 +100,7 @@ export type ActionTables = Pick<
 
 /** Tables a transaction that calls queueOutbox must include, besides the ones it writes. */
 export function actionTables(db: PosDb) {
-  return [db.sales, db.saleLines, db.stockMovements, db.refunds, db.shifts, db.cashMovements, db.preorders, db.items, db.variants, db.paymentTypes, db.outbox, db.members, db.memberTopups, db.depositMoves, db.events, db.eventItems];
+  return [db.sales, db.saleLines, db.stockMovements, db.refunds, db.shifts, db.cashMovements, db.preorders, db.items, db.variants, db.paymentTypes, db.outbox, db.members, db.memberTopups, db.depositMoves, db.events, db.eventItems, db.syncProblems];
 }
 
 const missing = (): ValidationError => new ValidationError('outbox record missing');

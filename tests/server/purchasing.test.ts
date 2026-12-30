@@ -432,7 +432,7 @@ describe('permission', () => {
     expect(await fail(buyer, 'bo_po_receive', { po_id: po.id, request_id: randomUUID(), lines: [{ po_line_id: b!.id, qty: 100, unit_cost_sen: 470, update_cost: true }] })).toContain('no permission (catalog)');
     expect(await onHand('vtea')).toBe(0);
     // The stock permission still guards every other direct write to stock_movements.
-    await expect(as(db, buyer, (tx) => tx.query(`insert into stock_movements (id, device_id, variant_id, type, qty, created_at, staff_id) values ('x', 'BO', 'v1', 'adjustment', 1, now(), 'BO')`))).rejects.toThrow(/no permission \(stock\)/);
+    await expect(as(db, buyer, (tx) => tx.query(`insert into stock_movements (id, device_id, variant_id, type, qty, created_at, staff_id) values ('x', 'BO', 'v1', 'adjustment', 1, now(), 'BO')`))).rejects.toThrow(/permission denied for table stock_movements/);
     const buyCat = await addUser(db, 'manager');
     await db.query(`update shop_members set role_id = 'buycat' where user_id = $1`, [buyCat]);
     await receive(buyCat, po.id, [{ po_line_id: b!.id, qty: 100, unit_cost_sen: 470, update_cost: true }]);

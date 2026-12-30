@@ -36,6 +36,7 @@ export async function loadPricingContext(deps: Deps): Promise<PricingContext> {
 
   return {
     variants: active,
+    allVariants: Object.fromEntries(variants.map((v) => [v.id, v])),
     promotions,
     campaigns,
     vouchers: vouchers.map((v) => ({

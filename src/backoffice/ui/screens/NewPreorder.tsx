@@ -111,7 +111,7 @@ export function NewPreorder({
   catalog: CatalogData;
   staffId: string;
   today: string;
-  onSaved(receiptNo: string): Promise<void>;
+  onSaved(receiptNo: string, savedAt?: string): Promise<void>;
   onClose(): void;
   /** For a shop with more than one outlet: the outlets, and the one chosen on the list (the order is taken, and held, there). */
   outlets?: OutletSet | null;
@@ -178,7 +178,7 @@ export function NewPreorder({
         staffId, customerName: customer, phone, pickupAt, notes, lines, paymentMethod: method, requestId,
         ...(outlets?.multi ? { outletId: orderOutlet } : {}),
       });
-      await onSaved(r.receiptNo);
+      await onSaved(r.receiptNo, r.savedAt);
     } catch (err) {
       setError(messageOf(err));
     } finally {

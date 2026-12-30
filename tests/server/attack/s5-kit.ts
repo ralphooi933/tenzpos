@@ -49,6 +49,7 @@ export const dev = (w: World, fn: string, p: Json, user = w.t1) => fx.push(w.db,
 export async function kitchenLogin(w: World, device: string): Promise<string> {
   const email = `${device.toLowerCase()}-${randomUUID().slice(0, 6)}@kitchen.local`;
   const id = await addAuthUser(w.db, email);
+  await fx.markPaired(w.db, id);
   await as(w.db, w.owner, (tx) => tx.query(`select bo_provision_kitchen($1, $2)`, [email, device]));
   return id;
 }

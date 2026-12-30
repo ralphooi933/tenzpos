@@ -5,6 +5,7 @@ import {
 } from '../../../domain';
 import type { LocalFloorTable, LocalOrder, LocalOrderLine, Settings, Staff } from '../../db/schema';
 import { loadPricingContext } from '../../services/catalog';
+import { ValidationError } from '../../services/errors';
 import { billInput } from '../../services/receipt';
 import type { SaleResult } from '../../services/sales';
 import { allPicks, assertPayable, mergeTables, moveTable, orderCart, refreshFloor, voidOrderLine } from '../../services/tableOrders';
@@ -97,7 +98,7 @@ export function Tables({ staff, onRound }: { staff: Staff; onRound: (round: Tabl
     try {
       await print.printBill(await billInput(deps, order, table.name));
     } catch (e) {
-      setError(printErrorMessage(e));
+      setError(e instanceof ValidationError ? e.message : printErrorMessage(e));
     }
   }
 

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lastSyncedText } from '../../services/dashboard';
 import { listDevices, type DeviceRow } from '../../services/devices';
-import { listStaff, type StaffRow } from '../../services/staff';
-import { loadStock, loadStockByOutlet, type StockRow, stockLabel } from '../../services/stock';
+import { loadStock, loadStockByOutlet, stockOwners, type StockRow, stockLabel } from '../../services/stock';
 import { useBoDeps } from '../BoDepsContext';
 import { OutletPicker } from '../components/OutletPicker';
 import { useOutlets } from '../useOutlets';
@@ -13,7 +12,7 @@ import { StockAdjustPanel } from './StockAdjustPanel';
 export function Stock() {
   const deps = useBoDeps();
   const [rows, setRows] = useState<StockRow[] | null>(null);
-  const [owners, setOwners] = useState<StaffRow[]>([]);
+  const [owners, setOwners] = useState<Array<{ id: string; name: string }>>([]);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -28,7 +27,7 @@ export function Stock() {
   const reload = useCallback(async () => {
     const [stock, staff, tablets, perOutlet] = await Promise.all([
       only ? loadStockByOutlet(deps, only) : loadStock(deps),
-      listStaff(deps),
+      stockOwners(deps),
       // Tablet status is advice: the stock list still shows when it cannot be read.
       listDevices(deps).catch(() => [] as DeviceRow[]),
       multi ? loadStockByOutlet(deps) : Promise.resolve([] as StockRow[]),
@@ -36,7 +35,7 @@ export function Stock() {
     setRows(stock);
     setByOutlet(perOutlet);
     setDevices(tablets.filter((d) => d.revokedAt === null));
-    setOwners(staff.filter((s) => s.role === 'owner' && s.active));
+    setOwners(staff);
   }, [deps, only, multi]);
 
   useEffect(() => {

@@ -5,6 +5,8 @@ import {
   buildImportTemplate,
   parseImportFile,
   planItemImport,
+  IMPORT_MAX_BYTES,
+  TOO_BIG_FILE,
   type ImportPlan,
 } from '../../services/itemImport';
 import { loadCatalog } from '../../services/catalog';
@@ -37,6 +39,8 @@ export function ItemImportDialog({
     setResult(null);
     setPlan(null);
     try {
+      // Refused before it is read into memory.
+      if (file.size > IMPORT_MAX_BYTES) throw new Error(TOO_BIG_FILE);
       const rows = await parseImportFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
       setPlan(planItemImport(rows, await loadCatalog(deps)));
     } catch (e) {

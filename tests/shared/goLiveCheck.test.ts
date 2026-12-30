@@ -96,14 +96,14 @@ describe('checkNoDemoInBuild', () => {
   it('passes a build with no demo code', () => {
     expect(checkNoDemoInBuild(clean).ok).toBe(true);
   });
-  it.each(['bakery-bo-demo-x', 'backoffice/demo/boot', '00000000-0000-4000-8000-0000000000e1', 'DEMO — nothing is saved online'])('fails when a file contains %s', (m) => {
+  it.each(['tenzpos-bo-demo-x', 'backoffice/demo/boot', '00000000-0000-4000-8000-0000000000e1', 'DEMO — nothing is saved online'])('fails when a file contains %s', (m) => {
     const r = checkNoDemoInBuild([...clean, { path: 'assets/backoffice-x.js', data: Buffer.from(`a${m}b`) }]);
     expect(r.ok).toBe(false);
     expect(r.detail).toContain('assets/backoffice-x.js');
     expect(r.detail).not.toContain(m);
   });
   it('fails on a demo file name and on an empty build', () => {
-    expect(checkNoDemoInBuild([{ path: 'assets/bakery-bo-demo-x.js', data: '' }]).ok).toBe(false);
+    expect(checkNoDemoInBuild([{ path: 'assets/tenzpos-bo-demo-x.js', data: '' }]).ok).toBe(false);
     // Solo mode ships PGlite.
     expect(checkNoDemoInBuild([{ path: 'assets/pglite-x.wasm', data: 'PGlite' }]).ok).toBe(true);
     expect(checkNoDemoInBuild([]).ok).toBe(false);

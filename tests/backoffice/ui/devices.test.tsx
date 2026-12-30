@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { markPaired } from '../../server/fixtures';
 import type { PGlite } from '@electric-sql/pglite';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,6 +27,7 @@ describe('Devices screen', () => {
 
   it('lists a reported device with its last synced time (Malaysia time) and pending count', async () => {
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 'T1');
     await db.query(`insert into device_status values ('T1', '2026-11-25T01:30:00Z', 3, 1, null)`);
     renderBo(<Devices />, deps);
@@ -36,8 +38,52 @@ describe('Devices screen', () => {
     expect(within(row).getByText('1 problem')).toBeInTheDocument();
   });
 
+  const tablet = async (id: string) => {
+    const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
+    await provisionDevice(deps, u.email, id);
+  };
+
+  it('offers no cash drawer choice while the outlet has one tablet', async () => {
+    await tablet('T1');
+    renderBo(<Devices />, deps);
+    await screen.findByText('T1');
+    expect(screen.queryByLabelText('Cash drawer for T1')).not.toBeInTheDocument();
+  });
+
+  it('sets a tablet to share another\'s cash drawer, and back to its own', async () => {
+    const user = userEvent.setup();
+    await tablet('T1');
+    await tablet('T2');
+    renderBo(<Devices />, deps);
+    const select = await screen.findByLabelText('Cash drawer for T2');
+    expect(select).toHaveDisplayValue('Its own');
+    const save = screen.getByRole('button', { name: 'Save drawer for T2' });
+    expect(save).toBeDisabled();
+    await user.selectOptions(select, 'Shares with T1');
+    await user.click(save);
+    await waitFor(() => expect(screen.getByLabelText('Cash drawer for T1')).toHaveDisplayValue('Shares with T2'));
+    expect(screen.getByLabelText('Cash drawer for T2')).toHaveDisplayValue('Shares with T1');
+    await user.selectOptions(screen.getByLabelText('Cash drawer for T2'), 'Its own');
+    await user.click(screen.getByRole('button', { name: 'Save drawer for T2' }));
+    await waitFor(() => expect(screen.getByLabelText('Cash drawer for T1')).toHaveDisplayValue('Its own'));
+    expect((await listDevices(deps)).map((d) => d.sharesDrawerWith)).toEqual([undefined, undefined]);
+  });
+
+  it('does not let the drawer be changed while that tablet has a shift open', async () => {
+    await tablet('T1');
+    await tablet('T2');
+    await db.query(`insert into shifts (id, device_id, opened_at, opened_by, opening_float_sen) values ('s1', 'T1', now(), 'staff-owner', 0)`);
+    renderBo(<Devices />, deps);
+    expect(await screen.findByLabelText('Cash drawer for T1')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save drawer for T1' })).toBeDisabled();
+    expect(screen.getByText('A shift is open on this tablet: close it before changing its cash drawer.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Cash drawer for T2')).toBeEnabled();
+  });
+
   it('says never reported for a tablet that has not reported', async () => {
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 'T1');
     renderBo(<Devices />, deps);
     expect(await screen.findByText('Never reported')).toBeInTheDocument();
@@ -46,6 +92,7 @@ describe('Devices screen', () => {
   it('asks before revoking, and Cancel revokes nothing', async () => {
     const user = userEvent.setup();
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     await provisionDevice(deps, u.email, 'T1');
     renderBo(<Devices />, deps);
     await user.click(await screen.findByRole('button', { name: 'Revoke T1' }));
@@ -62,6 +109,7 @@ describe('Devices screen', () => {
   it('provisions a tablet by its login email', async () => {
     const user = userEvent.setup();
     const u = await addFreshUser(db, false);
+    await markPaired(db, u.userId);
     renderBo(<Devices />, deps);
     await screen.findByText('No tablets yet.');
     await user.type(screen.getByLabelText('Tablet login email'), u.email);

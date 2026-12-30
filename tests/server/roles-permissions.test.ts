@@ -20,6 +20,14 @@ const push = (user: string, fn: string, p: Json) => fx.push(db, user, fn, p);
 const one = <T>(sql: string, params: unknown[] = []) => fx.one<T>(db, sql, params);
 const rows = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows;
 const sendReject = (user: string, fn: string, p: Json) => push(user, fn, p).then(() => null, (e: Error) => e.message);
+const noPermission = async (record: string) => (await rows<{ n: string }>(
+  `select detail ->> 'action' as n from owner_flags where kind = 'no_permission' and record_id = $1 order by id`, [record])).map((x) => x.n);
+/** Kept, and said: the server could not check the PIN approval. */
+const keptUnproven = async (fn: string, p: Json) => {
+  const before = (await rows(`select 1 from owner_flags where kind = 'approval_unverified'`)).length;
+  expect(await push(t1, fn, p)).toMatchObject({ status: 'ok' });
+  expect((await rows(`select 1 from owner_flags where kind = 'approval_unverified'`)).length).toBe(before + 1);
+};
 const audit = (action: string) => rows<{ action: string; actor_staff: string | null; approved_by: string | null; before: unknown; after: Json }>(
   `select action, actor_staff, approved_by, before, after from audit_log where action = $1 order by at, id`, [action]);
 
@@ -79,47 +87,57 @@ describe('the catalogue and the default roles', () => {
   });
 });
 
-describe('counter actions are checked by permission', () => {
-  it('a cashier sells; a role without sell cannot', async () => {
+describe('counter actions are checked by permission: what already happened is kept and said', () => {
+  it('a cashier sells; a sale by a role without sell is flagged', async () => {
     expect(await push(t1, 'sync_push_sale', fx.saleAction('s1', { staff_id: 'csh1' }))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('s1')).toEqual([]);
     await db.exec(`update shop_roles set permissions = array['cash_in_out'] where preset = 'cashier'`);
-    expect(await sendReject(t1, 'sync_push_sale', fx.saleAction('s2', { staff_id: 'csh1' }))).toContain('no permission (sell)');
+    expect(await push(t1, 'sync_push_sale', fx.saleAction('s2', { staff_id: 'csh1' }))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('s2')).toEqual(['sale']);
   });
 
   it('a manual discount needs the permission and the cap; a supervisor approves up to 20%', async () => {
-    expect(await sendReject(t1, 'sync_push_sale', discounted('d1', 'csh1'))).toContain('no permission (manual_discount)');
+    await push(t1, 'sync_push_sale', discounted('d1', 'csh1'));
+    expect(await noPermission('d1')).toEqual(['discount']);
     expect(await push(t1, 'sync_push_sale', discounted('d2', 'csh1', 'sup1'))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('d2')).toEqual([]);
     const a = await audit('sale.discount_approved');
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ actor_staff: 'csh1', approved_by: 'sup1' });
     // 30% is over the supervisor's cap.
-    expect(await sendReject(t1, 'sync_push_sale', discounted('d3', 'csh1', 'sup1', 270))).toContain('no permission (manual_discount)');
+    await push(t1, 'sync_push_sale', discounted('d3', 'csh1', 'sup1', 270));
+    expect(await noPermission('d3')).toEqual(['discount']);
     // The manager role (cap 100) may.
     expect(await push(t1, 'sync_push_sale', discounted('d4', 'csh1', 'stf1', 270))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('d4')).toEqual([]);
   });
 
-  it('an unknown staff id is judged by the rest of the action, not by a role', async () => {
-    expect(await push(t1, 'sync_push_sale', fx.saleAction('s9', { staff_id: 'ghost' }))).not.toMatchObject({ status: 'rejected' });
+  it('an unknown staff id is flagged', async () => {
+    expect(await push(t1, 'sync_push_sale', fx.saleAction('s9', { staff_id: 'ghost' }))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('s9')).toEqual(['sale']);
   });
 
   it('stock in and mark-down/wastage need their permissions, or an approver who has them', async () => {
-    const mv = (type: string, qty: number, staff: string, over: Json = {}) =>
-      fx.stockAction([fx.movement(`m-${randomUUID()}`, { type, qty, staff_id: staff, supplier_name: type === 'supplier_in' ? 'Acme' : null, reason: type === 'disposal' ? 'burnt' : null, ...over })]);
-    expect(await sendReject(t1, 'sync_push_stock', mv('supplier_in', 5, 'csh1'))).toContain('no permission (stock_in)');
-    expect(await sendReject(t1, 'sync_push_stock', mv('disposal', -1, 'csh1'))).toContain('no permission (markdown_wastage)');
-    expect(await push(t1, 'sync_push_stock', mv('supplier_in', 5, 'sup1'))).toMatchObject({ status: 'ok' });
-    expect(await push(t1, 'sync_push_stock', fx.approve({ ...mv('disposal', -1, 'csh1'), approved_by: 'sup1' }, 'stock', 'sup1'))).toMatchObject({ status: 'ok' });
-    expect((await audit('stock.disposal'))[0]).toMatchObject({ actor_staff: 'csh1' });
+    const mv = (id: string, type: string, qty: number, staff: string, over: Json = {}) =>
+      fx.stockAction([fx.movement(id, { type, qty, staff_id: staff, supplier_name: type === 'supplier_in' ? 'Acme' : null, reason: type === 'disposal' ? 'burnt' : null, ...over })]);
+    await push(t1, 'sync_push_stock', mv('m1', 'supplier_in', 5, 'csh1'));
+    await push(t1, 'sync_push_stock', mv('m2', 'disposal', -1, 'csh1'));
+    expect([await noPermission('m1'), await noPermission('m2')]).toEqual([['stock'], ['stock']]);
+    expect(await push(t1, 'sync_push_stock', mv('m3', 'supplier_in', 5, 'sup1'))).toMatchObject({ status: 'ok' });
+    expect(await push(t1, 'sync_push_stock', fx.approve({ ...mv('m4', 'disposal', -1, 'csh1'), approved_by: 'sup1' }, 'stock', 'sup1'))).toMatchObject({ status: 'ok' });
+    expect([await noPermission('m3'), await noPermission('m4')]).toEqual([[], []]);
+    expect((await audit('stock.disposal')).map((x) => x.actor_staff)).toContain('csh1');
   });
 
-  it('cash in and out and closing the shift are allowed for a cashier, refused when the role lacks them', async () => {
+  it('cash in and out and closing the shift are allowed for a cashier, flagged when the role lacks them', async () => {
     expect(await push(t1, 'sync_push_cash', fx.cashAction('c1', { staff_id: 'csh1' }))).toMatchObject({ status: 'ok' });
     expect((await audit('cash.out'))[0]).toMatchObject({ actor_staff: 'csh1' });
     await db.exec(`update shop_roles set permissions = array['sell'] where preset = 'cashier'`);
-    expect(await sendReject(t1, 'sync_push_cash', fx.cashAction('c2', { staff_id: 'csh1' }))).toContain('no permission (cash_in_out)');
+    expect(await push(t1, 'sync_push_cash', fx.cashAction('c2', { staff_id: 'csh1' }))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('c2')).toEqual(['cash']);
     const close = fx.shift('sh1', { closed_at: '2026-11-21T10:00:00.000Z', closed_by: 'csh1', counted_cash_sen: 9500, expected_cash_sen: 10000 });
-    expect(await sendReject(t1, 'sync_push_shift', fx.shiftAction(close))).toContain('no permission (close_shift)');
-    expect(await push(t1, 'sync_push_shift', fx.approve({ ...fx.shiftAction(close), approved_by: 'sup1' }, 'shift', 'sup1'))).toMatchObject({ status: 'ok' });
+    expect(await push(t1, 'sync_push_shift', fx.shiftAction(close))).toMatchObject({ status: 'ok' });
+    expect(await noPermission('sh1')).toEqual(['shift_close']);
     const v = await audit('shift.close');
     expect(v[0]!.after).toMatchObject({ variance_sen: -500 });
   });
@@ -127,20 +145,24 @@ describe('counter actions are checked by permission', () => {
   it('a refund approver needs the refund permission, and the refund is audited with the approver', async () => {
     await push(t1, 'sync_push_sale', fx.saleAction('s1', { staff_id: 'csh1' }));
     const bad = fx.refundAction('r1', 's1', [['s1-l0', 1]], { approved_by: 'csh1', staff_id: 'csh1' });
-    expect(await sendReject(t1, 'sync_push_refund', bad)).toContain('approver lacks permission (refund)');
-    const good = fx.refundAction('r2', 's1', [['s1-l0', 1]], { approved_by: 'sup1', staff_id: 'csh1' });
+    expect(await push(t1, 'sync_push_refund', bad)).toMatchObject({ status: 'ok' });
+    expect(await noPermission('r1')).toEqual(['refund']);
+    const good = fx.refundAction('r2', 's1', [['s1-l1', 1]], { approved_by: 'sup1', staff_id: 'csh1' });
     expect(await push(t1, 'sync_push_refund', good)).toMatchObject({ status: 'ok' });
-    expect((await audit('refund.create'))[0]).toMatchObject({ actor_staff: 'csh1', approved_by: 'sup1' });
+    expect((await audit('refund.create')).map((x) => x.approved_by)).toContain('sup1');
   });
 
-  it('a pre-order cancel by a cashier is refused unless a manager approves', async () => {
+  it('a pre-order cancel by a cashier is kept and said; one a manager approved is not', async () => {
     const po = fx.preorder({ staff_id: 'csh1', sale_id: null, frozen_lines: [{ line_id: 'ln0', variant_id: 'v1', qty: 2, unit_price_sen: 450, promotion_id: null, promotion_discount_sen: 0 }], due_sen: 900 });
     expect(await push(t1, 'sync_push_preorder', fx.preorderAction(po, []))).toMatchObject({ status: 'ok' });
     const cancel = { ...po, status: 'cancelled', cancelled_by: 'csh1', cancel_reason: 'no show', cancelled_at: '2026-11-21T04:00:00.000Z', version: 2 };
-    const r = await sendReject(t1, 'sync_push_preorder', fx.preorderAction(cancel, []));
-    expect(r).toContain('no permission (edit_preorders)');
-    const r2 = await push(t1, 'sync_push_preorder', fx.approve({ ...fx.preorderAction({ ...cancel, cancelled_by: 'sup1' }, []), approved_by: 'sup1' }, 'preorder', 'sup1'));
-    expect(r2).not.toMatchObject({ status: 'rejected' });
+    expect(await push(t1, 'sync_push_preorder', fx.preorderAction(cancel, []))).toMatchObject({ status: 'ok' });
+    expect(await noPermission(po.id as string)).toEqual(['preorder']);
+    const other = { ...po, id: 'po-approved' };
+    await push(t1, 'sync_push_preorder', fx.preorderAction(other, []));
+    const approved = { ...other, status: 'cancelled', cancelled_by: 'sup1', cancel_reason: 'no show', cancelled_at: '2026-11-21T04:00:00.000Z', version: 2 };
+    await push(t1, 'sync_push_preorder', fx.approve({ ...fx.preorderAction(approved, []), approved_by: 'sup1' }, 'preorder', 'sup1'));
+    expect(await noPermission('po-approved')).toEqual([]);
   });
 });
 
@@ -312,34 +334,37 @@ describe('approval proofs (the server does not trust a staff id alone)', () => {
   const cash = (id: string, by: string) => ({ ...fx.cashAction(id, { staff_id: 'csh1' }), approved_by: by });
   const flags = () => rows<{ kind: string; record_id: string; detail: Json }>(`select kind, record_id, detail from owner_flags where kind = 'approval_unverified'`);
 
-  it('a valid approver id with no proof is refused for cash, stock, shifts, refunds and catalog changes', async () => {
-    expect(await sendReject(t1, 'sync_push_cash', cash('c1', 'sup1'))).toContain('approval proof invalid');
+  it('a valid approver id with no proof is kept and flagged for cash, stock and refunds', async () => {
+    await keptUnproven('sync_push_cash', cash('c1', 'sup1'));
     const stock = { ...fx.stockAction([fx.movement('m1', { type: 'supplier_in', qty: 2, staff_id: 'csh1', supplier_name: 'Acme' })]), approved_by: 'sup1' };
-    expect(await sendReject(t1, 'sync_push_stock', stock)).toContain('approval proof invalid');
+    await keptUnproven('sync_push_stock', stock);
     await push(t1, 'sync_push_sale', fx.saleAction('s1', { staff_id: 'csh1' }));
     const refund = fx.refundAction('r1', 's1', [['s1-l0', 1]], { approved_by: 'sup1' });
     delete (refund as Json).approval_proof;
-    expect(await sendReject(t1, 'sync_push_refund', refund)).toContain('approval proof invalid');
-    expect(await one(`select count(*)::int as n from refunds`)).toEqual({ n: 0 });
+    await keptUnproven('sync_push_refund', refund);
+    expect(await one(`select count(*)::int as n from refunds`)).toEqual({ n: 1 });
   });
 
-  it('a proof for another action, amount, approver or time is refused', async () => {
-    const good = fx.approve(cash('c2', 'sup1'), 'cash', 'sup1');
+  it('a proof for another action, amount, approver or time does not count: kept and flagged', async () => {
+    const signed = (id: string, ts?: number, key = 'sup1') => fx.approve(cash(id, 'sup1'), 'cash', key, ts);
     // Another action id: the same proof cannot be replayed on a new action.
-    expect(await sendReject(t1, 'sync_push_cash', { ...good, action_id: randomUUID() })).toContain('approval proof invalid');
+    await keptUnproven('sync_push_cash', { ...signed('c2'), action_id: randomUUID() });
     // A bigger amount than was approved.
-    const m = (good.movement as Json);
-    expect(await sendReject(t1, 'sync_push_cash', { ...good, movement: { ...m, sen: 99999 } })).toContain('approval proof invalid');
+    const big = signed('c3');
+    await keptUnproven('sync_push_cash', { ...big, movement: { ...(big.movement as Json), sen: 99999 } });
     // csh1's key signing as sup1, an old proof, and one from the future.
-    const forged = fx.approve({ ...cash('c3', 'sup1') }, 'cash', 'csh1');
-    expect(await sendReject(t1, 'sync_push_cash', { ...forged, approval_proof: { ...(forged.approval_proof as Json), approver_id: 'sup1' } })).toContain('approval proof invalid');
-    expect(await sendReject(t1, 'sync_push_cash', fx.approve(cash('c4', 'sup1'), 'cash', 'sup1', Date.now() - 15 * 86_400_000))).toContain('approval proof invalid');
-    expect(await sendReject(t1, 'sync_push_cash', fx.approve(cash('c5', 'sup1'), 'cash', 'sup1', Date.now() + 3_600_000))).toContain('approval proof invalid');
-    // An archived approver, or one with no key.
+    const forged = signed('c4', undefined, 'csh1');
+    await keptUnproven('sync_push_cash', { ...forged, approval_proof: { ...(forged.approval_proof as Json), approver_id: 'sup1' } });
+    await keptUnproven('sync_push_cash', signed('c5', Date.now() - 15 * 86_400_000));
+    await keptUnproven('sync_push_cash', signed('c6', Date.now() + 3_600_000));
+    // An archived approver.
     await db.exec(`update staff set active = false where id = 'sup1'`);
-    expect(await sendReject(t1, 'sync_push_cash', fx.approve(cash('c6', 'sup1'), 'cash', 'sup1'))).toBeTruthy();
+    await keptUnproven('sync_push_cash', signed('c7'));
+    expect(await noPermission('c7')).toContain('cash');
     await db.exec(`update staff set active = true where id = 'sup1'`);
-    expect(await push(t1, 'sync_push_cash', good)).toMatchObject({ status: 'ok' });
+    const before = (await flags()).length;
+    expect(await push(t1, 'sync_push_cash', signed('c8'))).toMatchObject({ status: 'ok' });
+    expect((await flags()).length).toBe(before);
   });
 
   it('a proof made a week ago offline is accepted when it syncs', async () => {

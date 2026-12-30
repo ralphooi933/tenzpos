@@ -5,7 +5,7 @@ const w = world();
 const R = ['2026-11-20', '2026-11-30'] as const;
 const KEYS = ['bills', 'billTotalSen', 'voids', 'refunds', 'refundedSen', 'discountSen', 'netSen', 'sstSen', 'serviceChargeSen', 'roundingSen', 'revenueSen', 'costSen', 'profitSen'] as const;
 
-describe('g1 report figures on random trade', () => {
+describe('report figures on random trade', () => {
   for (const seed of [1, 2, 3, 4]) {
     it(`g1-fig seed ${seed}: every sales report equals the hand model, the dashboard and the daily report`, async () => {
       const m = await randomTrade(w, seed, 40);

@@ -14,7 +14,7 @@ export function CategoriesPanel({ open, categories, run }: {
 }) {
   const deps = useBoDeps();
   const [newCategory, setNewCategory] = useState('');
-  const [editCategory, setEditCategory] = useState<{ id: string; name: string } | null>(null);
+  const [editCategory, setEditCategory] = useState<{ id: string; name: string; was: Category } | null>(null);
   if (!open) return null;
 
   const nextSort = (xs: Array<{ sortOrder: number }>): number => xs.reduce((m, x) => Math.max(m, x.sortOrder), 0) + 1;
@@ -33,7 +33,7 @@ export function CategoriesPanel({ open, categories, run }: {
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => saveCategory(deps, { ...c, name: editCategory.name })).then((ok) => ok && setEditCategory(null));
+              void run(() => saveCategory(deps, { ...c, name: editCategory.name, was: editCategory.was })).then((ok) => ok && setEditCategory(null));
             }}
           >
             <Field label="Rename category">
@@ -57,14 +57,14 @@ export function CategoriesPanel({ open, categories, run }: {
             <Button
               className="text-sm"
               aria-label={`Rename category ${c.name}`}
-              onClick={() => setEditCategory({ id: c.id, name: c.name })}
+              onClick={() => setEditCategory({ id: c.id, name: c.name, was: c })}
             >
               Rename
             </Button>
             <Button
               className="text-sm"
               aria-label={`${c.active ? 'Archive' : 'Restore'} category ${c.name}`}
-              onClick={() => void run(() => saveCategory(deps, { ...c, active: !c.active }))}
+              onClick={() => void run(() => saveCategory(deps, { ...c, active: !c.active, was: c }))}
             >
               {c.active ? 'Archive' : 'Restore'}
             </Button>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { myInvites, setActiveShop, whoami, type Invitation, type Whoami } from '../services/auth';
 import { billingEnabled, billingState } from '../services/billing';
 import { followShopEdition } from '../services/edition';
+import { resetExportSession } from '../services/exportData';
 import { Button, errorBoxClass } from '../../ui';
 import { useBoDeps } from './BoDepsContext';
 import { FirstRun } from './screens/FirstRun';
@@ -49,6 +50,20 @@ export function App() {
   // "Not now" holds for this visit; the invitation stays.
   const skipped = useRef(false);
   const [ownShop, setOwnShop] = useState(false);
+  // Another window switched shop: what is on screen is the old one until reloaded.
+  const [stale, setStale] = useState(false);
+  useEffect(() => deps.gw.shop?.onChanged(() => setStale(true)), [deps]);
+  /** Shows what a fresh whoami says, and tells the server which shop that is with every request from now on. */
+  const show = useCallback(
+    async (who: Whoami) => {
+      const next = stateFor(who);
+      deps.gw.shop?.set(next.kind === 'owner' ? who.shopId : null);
+      setStale(false);
+      await followShopEdition(deps, who);
+      setState(next);
+    },
+    [deps],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -71,12 +86,44 @@ export function App() {
         return;
       }
       const who = await whoami(deps);
-      await followShopEdition(deps, who);
-      setState(stateFor(who));
+      const onScreen = deps.gw.shop?.id();
+      // Refreshing must not quietly swap the shop under an open form.
+      if (onScreen && who.shopId !== onScreen && who.shops.some((s) => s.id === onScreen)) {
+        setStale(true);
+        return;
+      }
+      await show(who);
     } catch (e) {
       setState({ kind: 'error', message: messageOf(e) });
     }
-  }, [deps]);
+  }, [deps, show]);
+
+  // Windows of this browser tell each other which shop they are on; an older one reloads, or says so when something was typed.
+  const shownShop = state.kind === 'owner' ? state.who.shopId : null;
+  useEffect(() => {
+    if (!shownShop || !deps.gw.shop || typeof BroadcastChannel === 'undefined') return;
+    let typed = false;
+    const onInput = () => {
+      typed = true;
+    };
+    const onMove = () => {
+      typed = false;
+    };
+    document.addEventListener('input', onInput, true);
+    window.addEventListener('hashchange', onMove);
+    const channel = new BroadcastChannel('tenzpos-shop');
+    channel.onmessage = (e: MessageEvent) => {
+      if (e.data === shownShop) return;
+      if (typed) setStale(true);
+      else window.location.reload();
+    };
+    channel.postMessage(shownShop);
+    return () => {
+      channel.close();
+      document.removeEventListener('input', onInput, true);
+      window.removeEventListener('hashchange', onMove);
+    };
+  }, [deps, shownShop]);
 
   useEffect(() => {
     void refresh();
@@ -92,6 +139,9 @@ export function App() {
       await deps.gw.auth.signOut();
     } finally {
       window.location.hash = '';
+      resetExportSession();
+      deps.gw.shop?.set(null);
+      setStale(false);
       setState({ kind: 'signed-out' });
     }
   }, [deps]);
@@ -114,8 +164,7 @@ export function App() {
         changed = true;
         const w = await whoami(deps);
         if (w.shopId !== shopId) throw new Error('The server did not switch shops.');
-        await followShopEdition(deps, w);
-        setState(stateFor(w));
+        await show(w);
       } catch (e) {
         setSwitchError(`Could not switch shop: ${messageOf(e)}`);
         if (changed && before) {
@@ -131,7 +180,7 @@ export function App() {
         setSwitching(false);
       }
     },
-    [deps, state],
+    [deps, show, state],
   );
 
   if (resetting && state.kind !== 'loading' && state.kind !== 'signed-out') {
@@ -174,6 +223,8 @@ export function App() {
       <NameShop
         onDone={() => {
           setOwnShop(false);
+          // The new shop is the active one now.
+          deps.gw.shop?.set(null);
           void refresh();
         }}
         onSignOut={() => {
@@ -200,7 +251,15 @@ export function App() {
         />
       );
     case 'no-shop':
-      return <NameShop onDone={() => void refresh()} onSignOut={() => void signOut()} />;
+      return (
+        <NameShop
+          onDone={() => {
+            deps.gw.shop?.set(null);
+            void refresh();
+          }}
+          onSignOut={() => void signOut()}
+        />
+      );
     case 'first-run':
       return <FirstRun onDone={() => void refresh()} onSignOut={() => void signOut()} />;
     case 'owner': {
@@ -220,6 +279,12 @@ export function App() {
       };
       return (
         <ShopProvider value={value}>
+          {stale ? (
+            <div role="alert" className={`sticky top-0 z-50 m-2 flex items-center justify-between gap-3 ${errorBoxClass}`}>
+              <span>You switched to another shop in another window.</span>
+              <Button onClick={() => window.location.reload()}>Reload</Button>
+            </div>
+          ) : null}
           <Shell onSignOut={() => void signOut()} />
         </ShopProvider>
       );

@@ -8,7 +8,7 @@ keywords: plan, price, pay, subscribe, cancel, upgrade, stripe, fpx, harga, baya
 Only the shop owner can subscribe or change the plan.
 
 ## Prices
-- Starter {{starter}} a year: 1 outlet, 2 devices.
+- Starter {{starter}} a year: 1 outlet, 2 devices (for example two tills, each with its own cash drawer).
 - Pro {{pro}} a year: 3 outlets, 6 devices, QR ordering and the kitchen display.
 - Bookkeeping add-on {{books}} or {{books_plus}} a year, on Starter or Pro.
 - Event pass {{event}} for 30 days, for the Event version.

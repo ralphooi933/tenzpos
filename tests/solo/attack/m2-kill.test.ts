@@ -48,7 +48,7 @@ describe('killed halfway', () => {
     await db.close();
   });
 
-  it('[S15] a restore killed just after the switch still removes the old shop’s data', async () => {
+  it('a restore killed just after the switch still removes the old shop’s data', async () => {
     const migrations = [...allMigrations(), ...extra];
     const db = await openSoloDb({ name: NAME, migrations });
     const old = (await stores())[0]!;
@@ -65,7 +65,7 @@ describe('killed halfway', () => {
     expect(await stores()).toEqual([dataStoreName(NAME, slot)]);
   });
 
-  it('[S14] unpacking stops at some size instead of filling the memory', async () => {
+  it('unpacking stops at some size instead of filling the memory', async () => {
     // 48 MB of zeros in about 48 KB. No shop packs a thousand to one.
     const bomb = await gzip(new Uint8Array(48 * 1024 * 1024));
     expect(bomb.length).toBeLessThan(100_000);

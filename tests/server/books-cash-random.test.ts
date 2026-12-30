@@ -8,7 +8,7 @@ import { cashAction, saleAction, shiftAction } from './fixtures';
 import { ago, booksShop, dayOf, DEFAULT_SHOP, enable, postAll, push, q, randomUUID, unbalanced, write, type BooksShop } from './books-kit';
 import { bill, pay, supplier } from './books-ap-kit';
 import { bal, calls } from './books-refix-kit';
-import { addUser, sharedServer } from './harness';
+import { addUser, as, sharedServer } from './harness';
 
 const server = sharedServer({ supabaseDefaults: true });
 let s: BooksShop;
@@ -132,6 +132,8 @@ describe.each([[1, true], [2, true], [3, true], [4, true], [5, true], [6, true],
        where o.shop_id = '${DEFAULT_SHOP}' and (o.code = 'TWO') = (d in ('T3', 'T4'));
       insert into members (shop_id, id, phone, name) values ('${DEFAULT_SHOP}', 'mem', '+60120000000', 'M');
       set session_replication_role = origin`);
+    // In each outlet the two tablets take turns at one drawer.
+    for (const [dev, other] of [['T2', 'T1'], ['T4', 'T3']]) await as(s.db, s.owner, (tx) => tx.query(`select bo_set_device_drawer('${dev}', '${other}')`));
     const outletId = `(select id from outlets where shop_id = '${DEFAULT_SHOP}' and (code = 'TWO') = `;
     const replica = (sql: string) => s.db.exec(`set session_replication_role = replica; ${sql}; set session_replication_role = origin`);
     let start = 45; // days ago

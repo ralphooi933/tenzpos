@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       headers: {
         'access-control-allow-origin': '*',
         'access-control-allow-methods': 'POST, OPTIONS',
-        'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info',
+        'access-control-allow-headers': 'authorization, content-type, apikey, x-client-info, x-shop-id',
       },
     });
   }
@@ -134,7 +134,17 @@ Deno.serve(async (req) => {
     caller = null;
   }
   if (caller === null) return reply(401, { error: 'unauthorized' });
-  if (caller.who !== 'cron') return handlerFor(caller.who, caller.shop!)(req);
+  if (caller.who !== 'cron') {
+    // The window that asked shows another shop than the caller now works in: send nothing.
+    const shown = req.headers.get('x-shop-id');
+    if (shown !== null && shown.toLowerCase() !== caller.shop) {
+      return new Response(JSON.stringify({ error: 'You switched to another shop in another window. Reload this page.' }), {
+        status: 409,
+        headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+      });
+    }
+    return handlerFor(caller.who, caller.shop!)(req);
+  }
 
   // The schedule runs the report for every shop that can still sync; one shop failing does not stop the others.
   const { data, error } = await admin.rpc('list_active_shops');

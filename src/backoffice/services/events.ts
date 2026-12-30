@@ -3,7 +3,7 @@ import { eventProblem, type EventRecord } from '../../domain/events';
 import type { PaymentKind } from '../../domain/types';
 import { ValidationError } from '../../counter/services/errors';
 import { toCamel } from '../../counter/sync/mapping';
-import { GatewayError, selectAll, type Row } from '../data/gateway';
+import { GatewayError, selectAll, type Row, unclearAnswer } from '../data/gateway';
 import type { BoDeps } from '../deps';
 import { discardPhoto, photoProblem } from './catalog';
 
@@ -88,7 +88,8 @@ export async function uploadQr(deps: BoDeps, type: QrType, file: Blob, ext: stri
   try {
     await setQr(deps, type.id, url);
   } catch (e) {
-    await discardPhoto(deps, url);
+    // After an unclear answer the payment type may already hold the new picture: delete nothing.
+    if (!unclearAnswer(e)) await discardPhoto(deps, url);
     throw e;
   }
   await discardPhoto(deps, type.qrImageUrl);

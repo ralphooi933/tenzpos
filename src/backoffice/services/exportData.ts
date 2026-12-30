@@ -334,8 +334,31 @@ export async function loadExportData(deps: BoDeps, r: ExportRange, o: { outletId
   });
   refunds.sort(byWhen);
 
+  // Deposit money moved on its own: when it was taken and when it was given back. Named apart from the sale
+  // payments, so the plain method names still add up to the Summary sheet.
+  const deposits =
+    (await deps.gw.rpc<Array<{ kind: string; sen: number; method: string; receiptNo: string; at: string }> | null>('bo_export_deposits', {
+      p_from: startUtc,
+      p_to: endUtc,
+      ...(outletId ? { p_outlet: outletId } : {}),
+    })) ?? [];
+
   const payments: Row[] = [
-    ...sales.map((s) => ({ date: s.date, time: s.time, type: 'sale', receipt: s.receipt, method: s.method, amount: s.total })),
+    ...saleRows.flatMap((s) => {
+      const when = mytParts(s.created_at);
+      const used = num(s.deposit_sen);
+      const paid = { ...when, type: 'sale', receipt: text(s.receipt_no), method: nameOf(text(s.payment_method)), amount: rm(num(s.total_sen) - used) };
+      if (used === 0) return [paid];
+      const fromDeposit = { ...when, type: 'sale', receipt: text(s.receipt_no), method: 'Deposit', amount: rm(used) };
+      return used === num(s.total_sen) ? [fromDeposit] : [paid, fromDeposit];
+    }),
+    ...deposits.map((d) => ({
+      ...mytParts(d.at),
+      type: d.kind === 'taken' ? 'deposit taken' : 'deposit refunded',
+      receipt: d.receiptNo,
+      method: `${nameOf(d.method)} (deposit)`,
+      amount: d.kind === 'taken' ? rm(d.sen) : -rm(d.sen),
+    })),
     ...refundRows.map((x) => ({
       ...mytParts(x.created_at),
       type: 'refund',
@@ -434,14 +457,15 @@ export function exportFileName(r: ExportRange, kind: 'xlsx' | 'sales-csv' | 'lin
 
 // The Excel exports made in this browser session, in memory only. History deletion asks
 // whether the days it removes were exported first.
-let exported: ExportRange[] = [];
+let exported: Array<ExportRange & { shopId: string | null }> = [];
 
-export function noteExcelExport(r: ExportRange): void {
-  exported.push({ from: r.from, to: r.to });
+export function noteExcelExport(r: ExportRange, shopId: string | null = null): void {
+  exported.push({ from: r.from, to: r.to, shopId });
 }
 
-export function exportedRangesThisSession(): ExportRange[] {
-  return exported.map((r) => ({ ...r }));
+/** The ranges exported for this shop: one shop's export says nothing about another's history. */
+export function exportedRangesThisSession(shopId: string | null = null): ExportRange[] {
+  return exported.filter((r) => r.shopId === shopId).map(({ from, to }) => ({ from, to }));
 }
 
 export function resetExportSession(): void {

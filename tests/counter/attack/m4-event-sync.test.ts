@@ -49,7 +49,7 @@ const event = (name: string, over = {}) => ({ name, startsOn: '2026-11-20', ends
 const countedStock = async () => (await rows<{ q: number }>(`select coalesce(sum(qty), 0)::int as q from stock_movements where reason = 'Event count' and variant_id = 'croissant'`))[0]!.q;
 
 describe('two tablets at one stall', () => {
-  it('EV-1 both say they brought the same 200: the stock ledger holds 200, not 400', async () => {
+  it('both say they brought the same 200: the stock ledger holds 200, not 400', async () => {
     await startEvent(a, event('Market'));
     await sync(a);
     await sync(b);
@@ -62,7 +62,7 @@ describe('two tablets at one stall', () => {
     expect(await countedStock()).toBe(brought);
   });
 
-  it('EV-2 a start the server refuses leaves no stock behind and no prices of its own', async () => {
+  it('a start the server refuses leaves no stock behind and no prices of its own', async () => {
     const old = await startEvent(a, event('Old', { endsOn: '2026-11-20' }));
     await setBrought(a, { counts: [{ variantId: 'croissant', brought: 40 }], staffId: aina });
     a.advance(60_000);
@@ -87,7 +87,7 @@ describe('two tablets at one stall', () => {
     expect({ stockAdded: (await countedStock()) - before, tabletPrice: tablet }).toEqual({ stockAdded: 0, tabletPrice: server_ });
   });
 
-  it('EV-3 the tablet whose start was refused joins the event that is on', async () => {
+  it('the tablet whose start was refused joins the event that is on', async () => {
     const first = await startEvent(a, event('Fair'));
     await sync(a);
     b.advance(60_000);
@@ -99,7 +99,7 @@ describe('two tablets at one stall', () => {
 });
 
 describe('an end in the back office', () => {
-  it('EV-4 reaches a tablet that had a count waiting when it pulled', async () => {
+  it('reaches a tablet that had a count waiting when it pulled', async () => {
     const e = await startEvent(a, event('Market'));
     await sync(a);
     await setBrought(a, { counts: [{ variantId: 'croissant', brought: 5 }], staffId: aina });
@@ -113,7 +113,7 @@ describe('an end in the back office', () => {
 });
 
 describe('items sold by weight', () => {
-  it('EV-5 "I brought 5" of a per-kg item is not sold out after 500 g', async () => {
+  it('"I brought 5" of a per-kg item is not sold out after 500 g', async () => {
     await a.db.variants.update('croissant', { soldBy: 'kg' });
     await openShift(a, aina, 0);
     await startEvent(a, event('Market'));
@@ -126,7 +126,7 @@ describe('items sold by weight', () => {
 });
 
 describe('permissions', () => {
-  it('EV-6 whoever the tablet lets start from the last menu can also start it on the server', async () => {
+  it('whoever the tablet lets start from the last menu can also start it on the server', async () => {
     const old = await startEvent(a, event('Old', { endsOn: '2026-11-20' }));
     a.advance(60_000);
     await endEvent(a, { staffId: aina });
@@ -144,8 +144,8 @@ describe('permissions', () => {
   });
 });
 
-describe('held up', () => {
-  it('HELD a count sent twice or after the event ended keeps ledger and count equal', async () => {
+describe('counts, overselling and refused starts', () => {
+  it('a count sent twice or after the event ended keeps ledger and count equal', async () => {
     await startEvent(a, event('Market'));
     await setBrought(a, { counts: [{ variantId: 'croissant', brought: 10 }], staffId: aina });
     await pushOutbox(a, pgliteTransport(server, users.get(a)![0], { mode: 'drop-after', failTimes: 1 }), 'T1');
@@ -159,7 +159,7 @@ describe('held up', () => {
     expect(await rows(`select brought from event_items where variant_id = 'croissant'`)).toEqual([{ brought: 7 }]);
   });
 
-  it('HELD selling more than was brought is counted below zero, and a void gives it back', async () => {
+  it('selling more than was brought is counted below zero, and a void gives it back', async () => {
     await openShift(a, aina, 0);
     await startEvent(a, event('Market'));
     await setBrought(a, { counts: [{ variantId: 'croissant', brought: 2 }], staffId: aina });
@@ -171,7 +171,7 @@ describe('held up', () => {
     expect((await eventStock(a)).croissant).toMatchObject({ left: 2, soldOut: false });
   });
 
-  it('HELD sales rung up under a refused start still reach the server', async () => {
+  it('sales rung up under a refused start still reach the server', async () => {
     await startEvent(a, event('Fair'));
     await sync(a);
     b.advance(60_000);
@@ -185,7 +185,7 @@ describe('held up', () => {
 });
 
 describe('clocks', () => {
-  it('EV-13 a tablet whose clock is 10 minutes slow counts sales of an event started in the back office', async () => {
+  it('a tablet whose clock is 10 minutes slow counts sales of an event started in the back office', async () => {
     await as(server, owner, (tx) => tx.query(`select bo_event($1::jsonb)`, [JSON.stringify({ op: 'start', id: 'bo1', name: 'Fair', starts_on: '2026-11-20', ends_on: '2026-11-21', float_sen: 0 })]));
     const id = (await rows<{ id: string }>(`select id from events`))[0]!.id;
     await server.query(`update events set started_at = $1`, [new Date(a.now().getTime() + 600_000).toISOString()]);

@@ -1,4 +1,4 @@
-// What an adversarial review of the books found, kept as tests of the right behaviour.
+// Adversarial cases for the books, each testing the right behaviour.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { shiftAction } from './fixtures';
 import { ago, balance, booksShop, dayOf, enable, postAll, push, q, randomUUID, write, type BooksShop, type Json } from './books-kit';

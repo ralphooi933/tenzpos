@@ -11,8 +11,8 @@ const ticket = (station: string, over: Json = {}): Json => ({
   created_at: new Date().toISOString(), handled: true, ...over,
 });
 
-describe('g5 kitchen tickets', () => {
-  it('g5-01 a counter sale: tickets partly sent by the tablet, retried, then voided, reach each station once', async () => {
+describe('kitchen tickets', () => {
+  it('a counter sale: tickets partly sent by the tablet, retried, then voided, reach each station once', async () => {
     const a = saleAction('s1');
     (a.lines as Json[])[1]!.variant_id = 'v2';
     (a.movements as Json[])[1]!.variant_id = 'v2';
@@ -27,7 +27,7 @@ describe('g5 kitchen tickets', () => {
     expect(await sent('void')).toEqual(['s1-l0:Hot', 's1-l1:Drinks']);
   });
 
-  it('g5-02 routing changed between a round and its void: the void goes only to the station that got the line', async () => {
+  it('routing changed between a round and its void: the void goes only to the station that got the line', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')]));
     await bo(w, 'bo_save_kitchen_route', { outlet_id: w.outlet, category_id: 'c1', station_id: w.drinks });
     // The tablet routes the void by today's settings.
@@ -36,7 +36,7 @@ describe('g5 kitchen tickets', () => {
     expect(await sent('void')).toEqual(['l1:Hot']);
   });
 
-  it('g5-03 move, move back, merge and a second merge: each station is told, no line is re-cooked', async () => {
+  it('move, move back, merge and a second merge: each station is told, no line is re-cooked', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'a', [orderLine('l1', 'v1', 3), orderLine('l2', 'v2')]));
     await dev(w, 'sync_push_order', orderAction(w, 'b', [orderLine('l3')], [voidRow('x0', 'l3')], w.tables[1]));
     await dev(w, 'sync_push_order', orderAction(w, 'b', [orderLine('l4')], [], w.tables[1]));
@@ -50,7 +50,7 @@ describe('g5 kitchen tickets', () => {
     expect((await rows(w, `select distinct order_id from kitchen_tickets`)).map((r) => r.order_id)).toEqual(['b']);
   });
 
-  it('g5-04 QR accept, retried and by a second tablet, tickets each line once; display-only and printer stations differ', async () => {
+  it('QR accept, retried and by a second tablet, tickets each line once; display-only and printer stations differ', async () => {
     await place(w, body(w, {}, [{ variant_id: 'v1', qty: 2 }, { variant_id: 'v2', qty: 1, remark: 'no sugar' }]));
     const id = (await rows(w, 'select id from qr_orders'))[0].id;
     for (const u of [w.t2, w.t1, w.t2]) await dev(w, 'qr_decide', { id, accept: true, staff_id: 'stf1' }, u);
@@ -61,7 +61,7 @@ describe('g5 kitchen tickets', () => {
     expect((await rpc<any>(w, w.t2, 'sync_kitchen()')).jobs).toHaveLength(0);
   });
 
-  it('g5-05 a round is not lost because its kitchen ticket is out of date (tablet moved outlet, old station)', async () => {
+  it('a round is not lost because its kitchen ticket is out of date (tablet moved outlet, old station)', async () => {
     const other = (await rows(w, `insert into outlets (shop_id, name, code) select shop_id, 'Second', 'S2' from outlets limit 1 returning id`))[0].id;
     const st = (await bo(w, 'bo_save_kitchen_station', { outlet_id: other, name: 'Far' })).id as string;
     const got = await errorOf(dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')], [], w.tables[0], {
@@ -70,7 +70,7 @@ describe('g5 kitchen tickets', () => {
     expect((await rows(w, 'select 1 from open_order_lines')).length).toBe(1);
   });
 
-  it('g5-06 a remark or a name cannot put printer commands on a server-made ticket (tablet-made lines)', async () => {
+  it('a remark or a name cannot put printer commands on a server-made ticket (tablet-made lines)', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1', 'v1', 1, { note: 'a\u001dV\u0000b'.replace('\u0000', ''), item_name: 'Loaf\u001b@' })]));
     const state = await rpc<any>(w, w.t1, 'sync_kitchen()');
     const { formatKitchenRows } = await import('../../../src/domain');
@@ -78,7 +78,7 @@ describe('g5 kitchen tickets', () => {
     expect(formatKitchenRows({ ...state.jobs[0], stationName: 'Hot' }, 32).map((r) => r.text).join('|')).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/);
   });
 
-  it('g5-07 the display: marking, undo and a void after done keep every ticket visible exactly once', async () => {
+  it('the display: marking, undo and a void after done keep every ticket visible exactly once', async () => {
     await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1')]));
     const open = (await rpc<any>(w, w.kds, 'kitchen_state()')).open;
     await rpc(w, w.kds, 'kitchen_mark($1::jsonb)', [JSON.stringify({ ticket_id: open[0].id, done: true })]);

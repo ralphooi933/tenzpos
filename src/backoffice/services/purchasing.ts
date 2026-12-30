@@ -5,6 +5,7 @@ import { ValidationError } from '../../counter/services/errors';
 import { toCamel } from '../../counter/sync/mapping';
 import { selectAll, type Filter, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { assertUnchanged, snapshot } from './unchanged';
 import { mytDayAfter, mytDayStart } from '../format';
 import { loadExcelJs, neutraliseFormula, safeCell } from './exportData';
 
@@ -38,6 +39,8 @@ export interface SupplierInput {
   address?: string;
   notes?: string;
   active?: boolean;
+  /** The supplier as the screen showed it, so a stale form cannot put back a newer change. */
+  was?: Supplier;
 }
 
 const asSupplier = (r: Row): Supplier => {
@@ -62,6 +65,13 @@ export async function saveSupplier(deps: BoDeps, s: SupplierInput): Promise<stri
   if (name.length > 120) throw new ValidationError('The name is too long');
   const email = (s.email ?? '').trim();
   if (email !== '' && !EMAIL.test(email)) throw new ValidationError('That email does not look right');
+  if (s.id && s.was) {
+    const was = s.was;
+    assertUnchanged(snapshot(was), (await listSuppliers(deps)).find((x) => x.id === s.id), {
+      ...was, name, contactPerson: (s.contactPerson ?? '').trim(), phone: (s.phone ?? '').trim(), email,
+      address: (s.address ?? '').trim(), notes: (s.notes ?? '').trim(), active: s.active ?? was.active,
+    });
+  }
   const r = await deps.gw.rpc<{ id: string }>('bo_supplier_save', {
     p: {
       id: s.id ?? null, name, contact_person: (s.contactPerson ?? '').trim(), phone: (s.phone ?? '').trim(), email,

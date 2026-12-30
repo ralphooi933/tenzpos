@@ -20,7 +20,7 @@ function fake(answer: (method: string, path: string) => unknown) {
 }
 
 describe('cancelNow', () => {
-  it('R9: a card that has been charged after all (our server has not heard yet) is not cancelled', async () => {
+  it('a card that has been charged after all (our server has not heard yet) is not cancelled', async () => {
     const { calls, client } = fake(() => ({ status: 'active', latest_invoice: { id: 'in_1', status: 'paid' } }));
     await client.cancelNow('sub_1').catch(() => {});
     expect(calls.filter((c) => c.startsWith('DELETE'))).toEqual([]);
@@ -28,7 +28,7 @@ describe('cancelNow', () => {
 });
 
 describe('leaving with a failed card', () => {
-  it('R10: the unpaid subscription invoice is withdrawn too, so the card is not tried again', async () => {
+  it('the unpaid subscription invoice is withdrawn too, so the card is not tried again', async () => {
     const { calls, client } = fake((m, p) => {
       if (m !== 'GET') return {};
       if (p.startsWith('invoices?')) return { data: [{ id: 'in_year2', status: 'open', metadata: {} }] };
@@ -41,7 +41,7 @@ describe('leaving with a failed card', () => {
   });
 });
 
-describe('F2: cancelNow and a paid invoice the server has already counted', () => {
+describe('cancelNow and a paid invoice the server has already counted', () => {
   it('ends the card, whose last year is over', async () => {
     const { calls, client } = fake(() => ({ status: 'active', latest_invoice: { id: 'in_year1', status: 'paid', amount_paid: 34800 } }));
     expect(await client.cancelNow('sub_1', ['in_year1'])).toBe(true);
@@ -49,7 +49,7 @@ describe('F2: cancelNow and a paid invoice the server has already counted', () =
   });
 });
 
-describe('F1: a card stopped after a refund', () => {
+describe('a card stopped after a refund', () => {
   it('has its renewal switched off and its unpaid invoice withdrawn, and nothing else is charged or dated', async () => {
     const { calls, client } = fake((m, p) => (m === 'GET' && p.startsWith('invoices?') ? { data: [{ id: 'in_open' }] } : {}));
     const done: string[] = [];
@@ -71,7 +71,7 @@ describe('cancelNow and money that was given back', () => {
 });
 
 describe('closing', () => {
-  it('R10: withdraws open invoices before the customer is deleted', async () => {
+  it('withdraws open invoices before the customer is deleted', async () => {
     const { calls, client } = fake((m, p) => (m === 'GET' && p.startsWith('invoices?') ? { data: [{ id: 'in_open' }] } : {}));
     await client.deleteCustomer('cus_1');
     expect(calls.map((c) => c.split(' ').slice(0, 2).join(' '))).toEqual(['GET invoices?customer=cus_1&status=open&limit=100', 'POST invoices/in_open/void', 'DELETE customers/cus_1']);
@@ -114,12 +114,12 @@ describe('the checkout handler', () => {
       createCheckoutHandler(deps)(new Request('https://x', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ shop_id: SHOP, ...body }) }));
     return { calls, run };
   }
-  it('R8: drops the unfinished payment pages, at Stripe first', async () => {
+  it('drops the unfinished payment pages, at Stripe first', async () => {
     const h = handler(null);
     expect(await (await h.run({ drop: true })).json()).toEqual({ done: 'dropped' });
     expect(h.calls).toEqual(['expire', 'drop']);
   });
-  it('R9: makes no payment page when the card turns out to have been charged', async () => {
+  it('makes no payment page when the card turns out to have been charged', async () => {
     const h = handler({ status: 'ok', op_id: 'op', customer_id: 'cus_1', mode: 'payment', order_id: 'o', amount_sen: 1, price: 'once:x', trial_end: null, cancel: { subscription_id: 'sub_1', now: true } });
     const res = await h.run({ product: 'starter', method: 'bank' });
     expect(res.status).toBe(409);
@@ -127,7 +127,7 @@ describe('the checkout handler', () => {
   });
 });
 
-it('R3: a change of plan on an invoice carries the prices of both plans', () => {
+it('a change of plan on an invoice carries the prices of both plans', () => {
   const line = (price: string, unit: number, amount: number) =>
     ({ amount, period: { start: 100, end: 200 }, price: { id: price, unit_amount: unit, recurring: {} } });
   const m = mapEvent({ id: 'e', type: 'invoice.paid', created: 100, data: { object: { id: 'in_1', customer: 'cus_1', subscription: 'sub_1', total: 1000,

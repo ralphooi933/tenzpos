@@ -1,6 +1,6 @@
 // The journal engine, what each POS event books, months, the back-office calls and the books through the life of a shop.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cashAction, refundAction, saleAction, shiftAction } from './fixtures';
+import { cashAction, refundAction, saleAction, shiftAction, purgeProof } from './fixtures';
 import {
   accountId, ago, as, balance, booksShop, dayOf, DEFAULT_SHOP, enable, postAll, push, q, randomUUID, read, unbalanced, write, type BooksShop,
 } from './books-kit';
@@ -350,7 +350,7 @@ describe('the books through the life of a shop', () => {
     const day = dayOf(20);
     await s.db.query(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0)
       on conflict (shop_id, device_id) do update set reported_at = now()`);
-    await push(s.db, s.owner, 'bo_delete_history', { request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' });
+    await push(s.db, s.owner, 'bo_delete_history', purgeProof({ request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' }));
     expect(await q(s, `select 1 from sales where id = 'old'`)).toEqual([]);
     expect((await entries('sale')).map((e) => e.source_id)).toEqual(['old']);
     expect((await read(s, { op: 'status' })).clearedBefore).toBe(day);
@@ -367,7 +367,7 @@ describe('the books through the life of a shop', () => {
     await s.db.query(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0)
       on conflict (shop_id, device_id) do update set reported_at = now()`);
     const purge = () => push(s.db, s.owner, 'bo_delete_history',
-      { request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' });
+      purgeProof({ request_id: 'p1', before_date: day, confirm: `DELETE HISTORY BEFORE ${day}`, staff_id: 'own1' }));
     await expect(purge()).rejects.toThrow(/switch it on/);
     await write(s, { op: 'enable' });
     await purge();

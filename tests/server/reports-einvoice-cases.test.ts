@@ -240,7 +240,7 @@ describe('P2', () => {
   });
 });
 
-describe('attack findings', () => {
+describe('booking times', () => {
   it('the back office refuses a booking time that is no real date', async () => {
     const outlet = (await rows<{ id: string }>(`select id from outlets where is_default limit 1`))[0]!.id;
     for (const at of ['infinity', '-infinity', '2019-12-31T00:00:00Z', '2099-01-01T00:00:00Z']) {

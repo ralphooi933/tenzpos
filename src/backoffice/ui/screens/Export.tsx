@@ -11,6 +11,7 @@ import {
   type ExportRange,
 } from '../../services/exportData';
 import { useBoDeps } from '../BoDepsContext';
+import { useShop } from '../ShopContext';
 import { downloadBlob, type Download } from '../download';
 import { DateField } from '../../../shared/DateField';
 import { Field, dateBoxClass } from '../components/Field';
@@ -25,6 +26,7 @@ const BAD_DATE = 'A date must be a real day like 2026-11-25';
 /** Sales export for the accountant: Excel (five sheets) or CSV, for MYT days from the first to the last inclusive. */
 export function Export({ download = downloadBlob }: { download?: Download } = {}) {
   const deps = useBoDeps();
+  const { shopId } = useShop();
   const today = todayMyt(deps);
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
@@ -55,7 +57,7 @@ export function Export({ download = downloadBlob }: { download?: Download } = {}
         });
       if ((await download(name, blob)) === false) return;
       // Only an export of every outlet counts as "exported before deleting history".
-      if (kind === 'xlsx' && !(multi && outletId)) noteExcelExport(range);
+      if (kind === 'xlsx' && !(multi && outletId)) noteExcelExport(range, shopId);
       setDone(`Downloaded ${name}: ${data.sales.length} sales, ${data.refunds.length} refund lines.`);
     } catch (e) {
       setError(messageOf(e));

@@ -69,10 +69,17 @@ function TransferList({ items, download, onOpen, onNew }: { items: OrderableItem
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [onRoad, setOnRoad] = useState<InTransitRow[]>([]);
+  const [roadError, setRoadError] = useState<string | null>(null);
   const names = useMemo(() => new Map(items.map((x) => [x.variantId, x.label])), [items]);
 
   useEffect(() => {
-    loadInTransit(deps).then(setOnRoad, () => setOnRoad([]));
+    loadInTransit(deps).then(
+      (r) => {
+        setOnRoad(r);
+        setRoadError(null);
+      },
+      (e: unknown) => setRoadError(reasonOf(e)),
+    );
   }, [deps]);
 
   useEffect(() => {
@@ -128,12 +135,13 @@ function TransferList({ items, download, onOpen, onNew }: { items: OrderableItem
       </div>
       {error ? <p role="alert" className={`mt-2 ${errorBoxClass}`}>{error}</p> : null}
       {note ? <p role="status" className="mt-2 text-sm text-ink-2">{note}</p> : null}
+      {roadError ? <p role="alert" className={`mt-2 ${errorBoxClass}`}>Could not load what is on the road: {roadError}</p> : null}
       {onRoad.length > 0 ? (
         <div aria-label="In transit" className="mt-3 max-w-3xl rounded-xl border border-line p-3 text-sm">
           <p className="font-semibold">In transit now (counted in the shop's total, not at either outlet)</p>
           <ul className="mt-1">
             {onRoad.map((r) => (
-              <li key={`${r.transferId}-${r.variantId}`}>
+              <li key={`${r.variantId}-${r.fromOutletId}-${r.toOutletId}`}>
                 {names.get(r.variantId) ?? r.variantId}: {r.qty} from {outlets?.nameOf(r.fromOutletId)} to {outlets?.nameOf(r.toOutletId)}
               </li>
             ))}

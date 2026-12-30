@@ -150,9 +150,15 @@ describe('sale review flags', () => {
 
   it('does not compare the frozen prices of a pre-order sale', async () => {
     await db.query(`update variants set price_sen = 500 where id = 'v1'`);
-    const a = sale('s1', {}, { source: 'preorder', preorder_id: 'nope' });
+    const order = fx.preorder({ sale_id: null, due_sen: 450, lines: [{ variant_id: 'v1', qty: 1, item_name: 'Loaf', variant_name: 'Whole' }],
+      frozen_lines: [{ line_id: 'ln0', variant_id: 'v1', qty: 1, unit_price_sen: 450, promotion_id: null, promotion_discount_sen: 0, item_name: 'Loaf', variant_name: 'Whole' }] });
+    await push('sync_push_preorder', fx.preorderAction(order));
+    const a = sale('s1', {}, { source: 'preorder', preorder_id: 'po1' });
     await push('sync_push_sale', a);
     expect(await flagsOf('s1')).toEqual([]);
+    // One that names no order of the shop is compared like any sale.
+    await push('sync_push_sale', sale('s2', {}, { source: 'preorder', preorder_id: 'nope' }));
+    expect(await flagsOf('s2')).toEqual(['price_differs']);
   });
 
   it('the Sales search can show only the flagged sales', async () => {

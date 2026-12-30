@@ -194,7 +194,7 @@ export function Catalog() {
             className="text-sm"
             onClick={() =>
               void run(async () => {
-                for (const i of chosen) await saveItem(deps, { ...i, active: false });
+                for (const i of chosen) await saveItem(deps, { ...i, active: false, was: i });
               }).then(() => setSelected(new Set()))
             }
           >
@@ -204,7 +204,7 @@ export function Catalog() {
             className="text-sm"
             onClick={() =>
               void run(async () => {
-                for (const i of chosen) await saveItem(deps, { ...i, active: true });
+                for (const i of chosen) await saveItem(deps, { ...i, active: true, was: i });
               }).then(() => setSelected(new Set()))
             }
           >
@@ -255,7 +255,7 @@ export function Catalog() {
                 onSelect={() => setSelected(toggle(selected, item.id))}
                 onExpand={() => setExpanded(toggle(expanded, item.id))}
                 onEdit={() => setPanel({ item })}
-                onToggleHidden={() => void run(() => saveItem(deps, { ...item, active: !item.active }))}
+                onToggleHidden={() => void run(() => saveItem(deps, { ...item, active: !item.active, was: item }))}
                 onRecipe={(variantId) => { setRecipeTarget(variantId); go('/stock/recipes'); }}
               />
             ))}

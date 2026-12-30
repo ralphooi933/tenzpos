@@ -16,7 +16,45 @@ export interface SelectOpts {
   offset?: number;
 }
 
+/** The header that says which shop is on screen; the server refuses it when that is no longer the active shop. */
+export const SHOP_HEADER = 'x-shop-id';
+export const SHOP_CHANGED = 'You switched to another shop in another window. Reload this page.';
+/** Calls about the user's own account: they work whichever shop is on screen, so they are sent without it. */
+export const NO_SHOP_RPCS = new Set([
+  'bo_whoami', 'set_active_shop', 'my_invites', 'accept_invite', 'decline_invite', 'create_shop', 'create_shop_accepting', 'claim_first_owner',
+]);
+
+export interface ShopScope {
+  id(): string | null;
+  set(shopId: string | null): void;
+  /** Told when the server refused a call because the shop had changed. Returns the way to stop listening. */
+  onChanged(listener: () => void): () => void;
+  /** Passes an error through, telling the listeners when it is that refusal. */
+  seen<E extends GatewayError>(error: E): E;
+}
+
+export function shopScope(): ShopScope {
+  let id: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    id: () => id,
+    set(shopId) {
+      id = shopId;
+    },
+    onChanged(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    seen(error) {
+      if (error.reason === SHOP_CHANGED) listeners.forEach((l) => l());
+      return error;
+    },
+  };
+}
+
 export interface Gateway {
+  /** Only the online gateway has one: on a tablet (Solo) there is one shop. */
+  shop?: ShopScope;
   select(table: string, opts?: SelectOpts): Promise<Row[]>;
   insert(table: string, rows: Row[]): Promise<Row[]>;
   upsert(table: string, rows: Row[], onConflict: string): Promise<Row[]>;
@@ -43,6 +81,9 @@ export interface Gateway {
 }
 
 export type GatewayErrorKind = 'rejected' | 'constraint' | 'network' | 'auth' | 'other';
+
+/** The request may or may not have been carried out: nothing it might have used may be deleted. */
+export const unclearAnswer = (e: unknown): boolean => e instanceof GatewayError && (e.kind === 'network' || e.kind === 'other');
 
 export class GatewayError extends Error {
   kind: GatewayErrorKind;
@@ -78,7 +119,9 @@ export async function selectAll(
 /** The text a `rejected: ...` server message carries, or null when it is not a business rejection. */
 export function rejectedReason(message: string): string | null {
   const m = /^rejected:\s*([\s\S]*)$/.exec(message.trim());
-  return m ? m[1]!.trim() : null;
+  if (!m) return null;
+  const reason = m[1]!.trim();
+  return reason === 'shop_changed' ? SHOP_CHANGED : reason;
 }
 
 /** Escapes backslash, percent and underscore so user text matches literally inside an ilike pattern. */

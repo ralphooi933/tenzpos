@@ -14,7 +14,7 @@ const now = new Date(2026, 11, 24, 18, 0);
 const iso = (t: number) => new Date(t).toISOString();
 
 describe('a wrong clock', () => {
-  it('[S1] never throws away the backup that was just made, when the clock fell back to an old date', () => {
+  it('never throws away the backup that was just made, when the clock fell back to an old date', () => {
     const old = Array.from({ length: 70 }, (_, i) => ({ id: `d${i}`, createdAt: iso(now.getTime() - i * DAY), good: true }));
     const kept = old.filter((f) => !prune(old).includes(f));
     const justMade = { id: 'just-made', createdAt: iso(new Date(2015, 0, 1, 9, 0).getTime()), good: true };
@@ -22,7 +22,7 @@ describe('a wrong clock', () => {
     expect(prune([...kept, justMade], { now: new Date(justMade.createdAt), justMade: (f) => f.id === 'just-made' }).map((f) => f.id)).not.toContain('just-made');
   });
 
-  it('[S4] retries a failed backup after the clock is put right', () => {
+  it('retries a failed backup after the clock is put right', () => {
     const due = dueReason({
       now, lastSnapshotAt: iso(now.getTime() - 5 * DAY), lastAttemptAt: iso(new Date(2036, 0, 1).getTime()), failed: true,
       lastShiftClosedAt: iso(now.getTime() - 3600_000), idleMs: 10 * 60_000, selling: false,
@@ -30,11 +30,11 @@ describe('a wrong clock', () => {
     expect(due).not.toBeNull();
   });
 
-  it('[S3] does not call a last backup dated in the future fine', () => {
+  it('does not call a last backup dated in the future fine', () => {
     expect(health(now, iso(new Date(2036, 0, 1).getTime()), iso(now.getTime() - 90 * DAY))).not.toBe('ok');
   });
 
-  it('[S5] does not lock everyone out for years when the clock is put right after five wrong PINs', async () => {
+  it('does not lock everyone out for years when the clock is put right after five wrong PINs', async () => {
     let clock = new Date(2036, 0, 1, 9, 0).getTime();
     let running = 0; // the forward-only clock, which the date does not touch
     const deps: Deps = { db: new PosDb('m2-lock'), now: () => new Date(clock), newId: () => crypto.randomUUID(), pinIterations: 1000, elapsed: () => running };
@@ -49,13 +49,13 @@ describe('a wrong clock', () => {
 });
 
 describe('the backup password', () => {
-  it.each(['12345678', 'password', '11111111'])('[S9] refuses %s, which is guessed first', (p) => {
+  it.each(['12345678', 'password', '11111111'])('refuses %s, which is guessed first', (p) => {
     expect(passwordProblem(p, p, '')).not.toBeNull();
   });
 });
 
 describe('names sent to Google Drive', () => {
-  it('[S11] does not cut an emoji in half', async () => {
+  it('does not cut an emoji in half', async () => {
     const drive = fakeDrive();
     let sent = '';
     const spy = (async (u: string, init: RequestInit) => {

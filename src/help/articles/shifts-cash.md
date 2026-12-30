@@ -10,6 +10,11 @@ keywords: shift, open, close, float, drawer, cash in, cash out, count, syif, dui
 In the Event version you see **Count the cash in your box, then open the day**. Tap **Open the day**.
 :::
 
+## Two tills in one shop
+Each tablet has its own cash drawer and its own shift. Open, count and close each one on its own tablet.
+
+If your two tablets share one drawer, only one of them can have a shift open at a time. Close the shift on the first tablet before you open one on the second. A manager can change this in the back office under **Devices**.
+
 ## Put cash in or take cash out
 1. Open **Settings** and tap **Cash in / out**.
 2. Tap **Cash in** or **Cash out**.

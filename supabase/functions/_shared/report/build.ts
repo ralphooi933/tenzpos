@@ -48,6 +48,9 @@ function paymentRows(s: ReportSnapshot): Row[] {
     .map((id) => ({ label: names.get(id) ?? LEGACY_METHOD_LABELS[id] ?? id, value: formatRM(bm[id]!.salesSen - bm[id]!.refundsSen) }));
 }
 
+/** Who opened it and on which tablet. */
+const shiftName = (sh: ReportSnapshot['shifts'][number]): string => (sh.deviceId ? `${sh.openedBy}, ${sh.deviceId}` : sh.openedBy);
+
 function shiftRows(s: ReportSnapshot): ReportModel['sections'][number] {
   if (s.shifts.length === 0) return { heading: 'Cash shifts', rows: [], note: 'No shifts today' };
   const rows: Row[] = [];
@@ -55,7 +58,7 @@ function shiftRows(s: ReportSnapshot): ReportModel['sections'][number] {
   let expected = 0;
   let totals = 0;
   s.shifts.forEach((sh, i) => {
-    const p = `Shift ${i + 1} (${sh.openedBy}): `;
+    const p = `Shift ${i + 1} (${shiftName(sh)}): `;
     const open = sh.closedAt === null;
     rows.push({ label: `${p}opening float`, value: formatRM(sh.openingFloatSen) });
     rows.push({ label: `${p}cash in`, value: formatRM(sh.cashInSen) });
@@ -89,7 +92,7 @@ function shiftLines(s: ReportSnapshot): ShiftLine[] {
     const open = sh.closedAt === null;
     const known = sh.countedCashSen !== null && sh.expectedCashSen !== null;
     return {
-      name: sh.openedBy,
+      name: shiftName(sh),
       opened: hhmm(sh.openedAt),
       closed: open ? 'Open' : hhmm(sh.closedAt!),
       float: formatRM(sh.openingFloatSen),
@@ -108,7 +111,7 @@ function warningsFor(s: ReportSnapshot, now: Date, staleAfterMinutes: number): {
 
   for (const sh of s.shifts) {
     if (sh.closedAt === null) {
-      warnings.push(`A shift is still open (opened by ${sh.openedBy}), so its cash has not been counted.`);
+      warnings.push(`A shift is still open (opened by ${sh.openedBy}${sh.deviceId ? ` on ${sh.deviceId}` : ''}), so its cash has not been counted.`);
     }
   }
   if (s.openShift && !s.shifts.some((sh) => sh.closedAt === null)) {

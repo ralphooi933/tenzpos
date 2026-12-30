@@ -124,7 +124,7 @@ describe('pre-orders service', () => {
     it('replays by request id without creating a second order', async () => {
       const a = await createPreorder(deps, args({ requestId: 'same' }));
       const b = await createPreorder(deps, args({ requestId: 'same' }));
-      expect(b).toEqual(a);
+      expect(b).toEqual({ ...a, savedAt: expect.any(String) });
       expect((await db.query(`select 1 from preorders`)).rows).toHaveLength(1);
     });
   });

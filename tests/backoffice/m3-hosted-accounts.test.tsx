@@ -1,4 +1,4 @@
-// Attack round 3, hosted service: the delete screen after a reload, and the reset address without a reset link.
+// Hosted service: the delete screen after a reload, and the reset address without a reset link.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Gateway } from '../../src/backoffice/data/gateway';
@@ -10,7 +10,7 @@ import { ShopProvider, useShop, type ShopValue } from '../../src/backoffice/ui/S
 
 afterEach(cleanup);
 
-describe('m3: back office of a hosted shop', () => {
+describe('back office of a hosted shop', () => {
   it('H3d: opening the delete screen again still says that the subscription is running', async () => {
     const status = { shopName: 'Kopi', requestedAt: '2026-12-01T00:00:00Z', purgeAfter: '2026-12-31T00:00:00Z' };
     const gw = { rpc: async () => status, select: async () => [], invoke: async () => ({}) } as unknown as Gateway;
@@ -32,7 +32,7 @@ describe('m3: back office of a hosted shop', () => {
     expect(document.body.textContent).toMatch(/subscription (is still|still|could not)|still (being )?charged|renews/i);
   });
 
-  it('H9: "?reset=1" typed into the address of an open back office is not a reset link', () => {
+  it('"?reset=1" typed into the address of an open back office is not a reset link', () => {
     // No token, no error, no type=recovery: only the mark. The set-password screen then changes the signed-in owner's
     // password without asking for the old one.
     expect(recoveryFromUrl('?reset=1', '')).toBeUndefined();

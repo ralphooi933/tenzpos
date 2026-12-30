@@ -17,6 +17,7 @@ export function CollectExtras({
   voucher: string | null;
   onVoucher: (code: string | null) => void;
   discount: ManualDiscount | null;
+  /** May ask a manager first; calls back once the discount is allowed. */
   onDiscount: (d: ManualDiscount | null) => void;
   errors: PricingError[];
   pending: boolean;

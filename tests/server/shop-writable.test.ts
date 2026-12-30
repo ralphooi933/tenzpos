@@ -69,10 +69,10 @@ describe('server-side write gate (shop_read_only, PT402)', () => {
 
   it('lets an invited person accept an invite into a lapsed shop', async () => {
     const db = server();
-    await addUser(db, 'owner');
+    const owner = await addUser(db, 'owner');
     await lapse(db);
     const hire = await addAuthUser(db, 'hire@lapsed.test');
-    await db.query(`insert into shop_invites (shop_id, email, role) values ($1, 'hire@lapsed.test', 'staff')`, [DEFAULT_SHOP]);
+    await db.query(`insert into shop_invites (shop_id, email, role, invited_by) values ($1, 'hire@lapsed.test', 'staff', $2)`, [DEFAULT_SHOP, owner]);
     await as(db, hire, (tx) => tx.query(`select accept_invite($1)`, [DEFAULT_SHOP]));
     expect((await db.query(`select role from shop_members where user_id = $1 and shop_id = $2`, [hire, DEFAULT_SHOP])).rows).toEqual([{ role: 'staff' }]);
   });

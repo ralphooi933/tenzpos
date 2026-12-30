@@ -90,6 +90,10 @@ export interface OutletInfo {
   moved?: boolean;
   /** The shop has more than one active outlet (a single-outlet shop prints and shows nothing extra). */
   multi?: boolean;
+  /** Other tablets that use this tablet's cash drawer (absent: the drawer is its own). */
+  drawerSharedWith?: string[];
+  /** The one of them with a shift open when the tablet last synced: no shift can open here until it closes. */
+  drawerOpenOn?: string;
 }
 export interface Settings {
   id: 'settings';
@@ -381,6 +385,8 @@ export interface MemberTopup {
   /** How it was paid (cash, duitnow, ...). */
   method: PaymentMethod;
   note: string;
+  /** Who took it. Absent on top-ups saved by an older version. */
+  staffId?: string;
   createdAt: string;
 }
 export type OutboxKind =
@@ -495,7 +501,7 @@ export class PosDb extends Dexie {
     (this as unknown as { _options: { chromeTransactionDurability: string } })._options.chromeTransactionDurability = 'strict';
   }
 
-  constructor(name = 'bakery-pos', opts?: PosDbOptions) {
+  constructor(name = 'tenzpos', opts?: PosDbOptions) {
     super(name, opts);
     this.version(1).stores(SCHEMA_V1);
     // Version 2: unique requestId on stock and cash movements. Existing rows have no requestId,

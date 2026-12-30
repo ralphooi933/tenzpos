@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
-import { formatReceipt } from '../../../domain';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { formatReceipt, legacyNameOf } from '../../../domain';
 import type { Sale, SaleLine, Settings } from '../../db/schema';
+import { findPaymentType } from '../../services/paymentTypes';
 import { receiptInputFromSale } from '../../services/receipt';
 import { Button, errorBoxClass } from '../../../ui';
 import { Dialog } from '../components/Dialog';
+import { useOptionalDeps } from '../DepsContext';
 import { printErrorMessage, usePrint, usePrinterConfigured } from '../PrintContext';
 
 export function ReceiptPreview({
@@ -22,6 +25,7 @@ export function ReceiptPreview({
   collectAt?: string;
   onDone: () => void;
 }) {
+  const deps = useOptionalDeps();
   const print = usePrint();
   const configured = usePrinterConfigured();
   const [printing, setPrinting] = useState(false);
@@ -48,19 +52,22 @@ export function ReceiptPreview({
     }
   }
 
-  const text = formatReceipt(receiptInputFromSale(sale, lines, settings, staffName, false, collectAt), settings.receiptWidth).join(
-    '\n',
-  );
+  // A shop's own type has an id that means nothing on paper: its receipt is drawn once the type is read.
+  const type = useLiveQuery(async () => (deps ? ((await findPaymentType(deps, sale.paymentMethod)) ?? null) : null), [deps, sale.paymentMethod]);
+  const text =
+    type === undefined && legacyNameOf(sale.paymentMethod) === sale.paymentMethod
+      ? null
+      : formatReceipt(receiptInputFromSale(sale, lines, settings, staffName, false, collectAt, type ?? undefined), settings.receiptWidth).join('\n');
   return (
     <Dialog title="Receipt" onClose={onDone}>
-      <pre
+      {text !== null && <pre
         data-testid="receipt"
         data-paper
         style={{ background: '#fff', color: '#000' }}
         className="mx-auto mb-4 w-fit max-w-full overflow-x-auto rounded-2xl p-5 font-mono text-sm leading-snug shadow-sm"
       >
         {text}
-      </pre>
+      </pre>}
       {printError && (
         <p role="alert" className={`mb-3 text-lg font-medium ${errorBoxClass}`}>
           {printError}

@@ -171,19 +171,26 @@ describe('redeeming points', () => {
     expect((await ledgerSum('m1')).p).toBe(300 - 100 + 8);
   });
 
-  it('rejects a redemption larger than the balance, whole sale and all', async () => {
-    await expect(push('sync_push_sale', redeemSale('s1', 400))).rejects.toThrow(/not enough points/);
-    expect(await fx.count(db, 'select * from sales')).toBe(0);
-    expect((await bal('m1')).p).toBe(300);
+  const short = async () => (await db.query<{ d: Json }>(`select detail d from owner_flags where kind = 'loyalty_short' order by id`)).rows.map((x) => x.d);
+
+  it('keeps a redemption larger than the balance, takes what is there and says how much was short', async () => {
+    expect((await push('sync_push_sale', redeemSale('s1', 400))).status).toBe('ok');
+    // 300 points were there; floor(500 / 100) earned on what was paid.
+    expect((await bal('m1')).p).toBe(5);
+    expect((await ledgerSum('m1')).p).toBe(5);
+    expect(await short()).toMatchObject([{ points_short: 100 }]);
   });
 
-  it('rejects below the minimum and a discount that does not match the points', async () => {
-    await expect(push('sync_push_sale', redeemSale('s1', 50))).rejects.toThrow();
+  it('keeps one below the minimum or with a discount that does not match the points, and says so', async () => {
+    await push('sync_push_sale', redeemSale('s1', 50));
     const bad = redeemSale('s2', 100);
     (bad.sale as Json).points_discount_sen = 90;
     (bad.sale as Json).total_before_rounding_sen = 810;
     (bad.sale as Json).total_sen = 810;
-    await expect(push('sync_push_sale', bad)).rejects.toThrow();
+    (bad.sale as Json).change_sen = 190;
+    bad.lines = (bad.lines as Json[]).map((l) => ({ ...l, cart_discount_sen: 45, net_sen: 405 }));
+    await push('sync_push_sale', bad);
+    expect((await short()).map((x) => x.problems)).toEqual([['below_minimum'], ['points_value']]);
   });
 
   it('a voided sale gives the redeemed points back', async () => {
@@ -215,11 +222,12 @@ describe('store credit', () => {
     expect((await bal('m1')).c).toBe(1100);
   });
 
-  it('rejects a sale that would overdraw the credit', async () => {
+  it('keeps a sale that would overdraw the credit, takes what is there and says so', async () => {
     await topup('m1', 500);
-    await expect(push('sync_push_sale', creditSale('s1'))).rejects.toThrow(/not enough store credit/);
-    expect(await fx.count(db, 'select * from sales')).toBe(0);
-    expect((await bal('m1')).c).toBe(500);
+    expect((await push('sync_push_sale', creditSale('s1'))).status).toBe('ok');
+    expect((await bal('m1')).c).toBe(0);
+    expect((await ledgerSum('m1')).c).toBe(0);
+    expect((await db.query<{ d: Json }>(`select detail d from owner_flags where kind = 'loyalty_short'`)).rows.map((x) => x.d)).toMatchObject([{ credit_short_sen: 400 }]);
   });
 
   it('rejects credit with no member', async () => {

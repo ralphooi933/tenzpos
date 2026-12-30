@@ -179,7 +179,7 @@ describe('reservation rules', () => {
   });
 });
 
-describe('stage 6 review', () => {
+describe('unreadable rows and characters', () => {
   it('leaves out a reservation that cannot be read instead of failing the pull', async () => {
     const row = { id: 'r1', table_id: null, name: 'Mei', party_size: 2, note: '', status: 'booked', created_at: tomorrow(), deposits: [] };
     await storeReservations(deps, { rows: [{ ...row, id: 'bad', at: 'infinity' }, { ...row, at: tomorrow() }] });

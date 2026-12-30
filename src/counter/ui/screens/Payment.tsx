@@ -24,9 +24,12 @@ import { NoOpenShiftError, PriceChangedError, PricingValidationError, Validation
 import { memberView } from '../../services/members';
 import { createPreorder } from '../../services/preorders';
 import { listPaymentTypes } from '../../services/paymentTypes';
+import { checkDiscount, discountApprovalOf, type DiscountApproval } from '../../services/permissions';
+import { discountPercent } from '../../../domain/permissions';
 import type { SaleResult } from '../../services/sales';
 import type { BuyerDetails } from '../../../domain/einvoice';
 import { Button, inputClass, errorBoxClass } from '../../../ui';
+import { ApproverPinDialog, useApproval } from '../components/Approval';
 import { BuyerDialog } from '../components/BuyerDialog';
 import { Dialog } from '../components/Dialog';
 import { useDeps } from '../DepsContext';
@@ -60,7 +63,7 @@ export function Payment({
   ctx: liveCtx,
   settings,
   staff,
-  approvedBy,
+  approval: cartApproval,
   preorder,
   collect,
   tableOrder,
@@ -75,8 +78,8 @@ export function Payment({
   ctx: PricingContext;
   settings: Settings;
   staff: Staff;
-  /** The manager (staff id) who allowed the manual discount in this cart when the cashier's own role did not. */
-  approvedBy?: string;
+  /** A manager's approval of the manual discount already in this cart. It is checked again when the sale is paid. */
+  approval?: DiscountApproval | null;
   /** The cart is a pre-order for later: shows the details and offers "Pay at collection". */
   preorder?: CollectDetails;
   /** Collect & pay: the cart is this unpaid order's frozen lines; paying also collects it. */
@@ -123,6 +126,10 @@ export function Payment({
   // Collect & pay: a voucher or a manual discount may be added now (not at key-in).
   const [voucher, setVoucher] = useState<string | null>(null);
   const [cartDiscount, setCartDiscount] = useState<ManualDiscount | null>(null);
+  const [approval, setApproval] = useState<DiscountApproval | null>(cartApproval ?? null);
+  // Set while a manager is being asked at payment.
+  const [asking, setAsking] = useState<{ pct: number; paidAlready: boolean } | null>(null);
+  const grants = useApproval(staff);
   const [buyer, setBuyer] = useState<BuyerDetails | null>(null);
   const [buyerOpen, setBuyerOpen] = useState(false);
   const cart: CartInput = collect ? { ...cartProp, voucherCode: voucher, cartManualDiscount: cartDiscount } : cartProp;
@@ -136,6 +143,7 @@ export function Payment({
   const ctx = forPreorder ? withoutServiceCharge(ctxProp) : ctxProp;
   const priced = priceCart({ ...cart, paymentMethod: method, paymentKind: type?.kind }, ctx);
   const total = priced.totalSen;
+  const discountPct = discountPercent(priced.manualDiscountSen, priced.subtotalSen);
   const split = held ? splitDeposit(total, held.deposit.sen) : null;
   const due = split ? split.dueSen : total;
   // Store credit pays a whole sale, and only a member with enough credit can use it.
@@ -146,7 +154,7 @@ export function Payment({
   const change = takesCash && tendered >= due ? cashChange(due, tendered) : null;
   const cartErrors = collect ? priced.errors : [];
   const refMissing = (type?.needsReference ?? false) && paymentRef.trim() === '';
-  const canComplete = method !== null && !pending && !changed && cartErrors.length === 0 && (!takesCash || tendered >= due) && (!refMissing || due === 0);
+  const canComplete = method !== null && !pending && !changed && !asking && cartErrors.length === 0 && (!takesCash || tendered >= due) && (!refMissing || due === 0);
 
   // Enter on a keyboard does what the green button does.
   const keysRef = useRef<HTMLSpanElement>(null);
@@ -192,10 +200,21 @@ export function Payment({
   }
 
   /** `paidAlready`: the customer has paid the amount shown (by QR), so it is recorded with the prices it was made from. */
-  async function complete(paidAlready = false) {
+  async function complete(paidAlready = false, approvedNow?: string) {
     if (method === null || pendingRef.current || (changed && !paidAlready)) return;
     start();
     try {
+      // The one place money is taken: the discount is measured as the bill is now.
+      let approvedBy = approvedNow;
+      if (!approvedBy) {
+        const check = await checkDiscount(deps, staff.id, discountPct, approval);
+        if (!check.ok) {
+          setAsking({ pct: discountPct, paidAlready });
+          release();
+          return;
+        }
+        approvedBy = check.approvedBy;
+      }
       const result = await recordSale(deps, {
         requestId,
         staffId: staff.id,
@@ -221,6 +240,24 @@ export function Payment({
       setError(saleErrorMessage(e, cashShort));
       release();
     }
+  }
+
+  /** Collect & pay: a discount added now needs the same approval as one given on the Sell screen. */
+  function giveDiscount(d: ManualDiscount | null) {
+    if (d === null) {
+      setCartDiscount(null);
+      return;
+    }
+    const next = priceCart({ ...cart, cartManualDiscount: d }, ctx);
+    const pct = discountPercent(next.manualDiscountSen, next.subtotalSen);
+    grants.require(
+      'manual_discount',
+      (by) => {
+        setCartDiscount(d);
+        setApproval(by ? discountApprovalOf(deps, by.id, pct) : null);
+      },
+      { discountPct: pct, title: 'Ask a manager to allow this discount' },
+    );
   }
 
   const priceNotice = (qr: boolean) =>
@@ -274,7 +311,21 @@ export function Payment({
         </p>
       )}
       {collect && (
-        <CollectExtras voucher={voucher} onVoucher={setVoucher} discount={cartDiscount} onDiscount={setCartDiscount} errors={cartErrors} pending={pending} />
+        <CollectExtras voucher={voucher} onVoucher={setVoucher} discount={cartDiscount} onDiscount={giveDiscount} errors={cartErrors} pending={pending} />
+      )}
+      {grants.dialog}
+      {asking && (
+        <ApproverPinDialog
+          permission="manual_discount"
+          discountPct={asking.pct}
+          title="Ask a manager to allow this discount"
+          onCancel={() => setAsking(null)}
+          onApproved={(approver) => {
+            setApproval(discountApprovalOf(deps, approver.id, asking.pct));
+            setAsking(null);
+            void complete(asking.paidAlready, approver.id);
+          }}
+        />
       )}
       {buyerOpen && (
         <BuyerDialog

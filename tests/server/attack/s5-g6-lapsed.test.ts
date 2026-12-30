@@ -11,12 +11,12 @@ async function snapshot(): Promise<Record<string, string>> {
   return out;
 }
 
-describe('g6 a lapsed shop', () => {
+describe('a lapsed shop', () => {
   for (const [name, set] of [
     ['trial ended', `plan_status = 'trialing', trial_ends_at = now() - interval '8 days'`],
     ['past due', `plan_status = 'past_due', current_period_end = now() - interval '8 days'`],
   ] as const) {
-    it(`g6 ${name}: every stage 5 write is refused and no row changes`, async () => {
+    it(`${name}: every stage 5 write is refused and no row changes`, async () => {
       await dev(w, 'sync_push_order', orderAction(w, 'o1', [orderLine('l1', 'v1', 2)]));
       await dev(w, 'sync_push_order', orderAction(w, 'o2', [orderLine('l2')], [], w.tables[1]));
       await place(w, body(w));

@@ -3,6 +3,7 @@ import { ValidationError } from '../../counter/services/errors';
 import { toCamel } from '../../counter/sync/mapping';
 import { selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { loadShopHeader } from './settings';
 import { mytDayStart } from '../format';
 
 export interface SaleFilter {
@@ -60,6 +61,26 @@ export const SALE_REVIEW_LABELS: Record<string, string> = {
   deposit_used_twice: 'Reservation deposit used twice',
   deposit_unknown: 'Reservation deposit not found',
   deposit_mismatch: 'Reservation deposit used on another bill',
+  sst_differs: 'SST differs from the settings',
+  promotion_unknown: 'Discount from a promotion the shop does not have',
+  promotion_not_running: 'Promotion was not running at the time',
+  voucher_no_code: 'Voucher discount without a voucher code',
+  voucher_over_value: 'Voucher discount is more than the voucher is worth',
+  voucher_below_min: 'Voucher used below its minimum spend',
+  no_shift: 'No shift: the money is in no drawer count',
+  other_shift: 'Rung into another tablet\'s shift',
+  time_ahead: 'The tablet\'s clock is ahead',
+  status_differs: 'The tablet sent an unexpected sale status',
+  refund_no_shift: 'Refund with no shift: the money is in no drawer count',
+  refund_other_shift: 'Refund put in another tablet\'s shift',
+  refund_amount_differs: 'Refund amount differs from what was due',
+  refund_void_incomplete: 'Sent as a void but did not cover the whole sale; kept as a refund',
+  promotion_over_value: 'Discount is more than the promotion gives',
+  closed_shift: 'Arrived after its shift was closed: check that shift\'s cash count',
+  promotion_on_table: 'Promotion discount on a table bill, which the till does not give',
+  table_lines_differ: 'What was paid is not what is on the table order it names',
+  before_shift: 'Made before its shift was opened: check the tablet\'s clock',
+  refund_closed_shift: 'Refund arrived after its shift was closed: check that shift\'s cash count',
 };
 
 export const saleReviewLabel = (flag: string): string => SALE_REVIEW_LABELS[flag] ?? flag;
@@ -179,7 +200,7 @@ function lineName(itemName: string, variantName: string): string {
 export async function loadSale(deps: BoDeps, id: string): Promise<SaleDetail> {
   const [saleRow] = await deps.gw.select('sales', { filters: [{ col: 'id', op: 'eq', value: id }], limit: 1 });
   if (!saleRow) throw new ValidationError('Sale not found');
-  const [lineRows, refundRows, [staffRow], [settingsRow]] = await Promise.all([
+  const [lineRows, refundRows, [staffRow], s] = await Promise.all([
     selectAll(deps.gw, 'sale_lines', {
       filters: [{ col: 'sale_id', op: 'eq', value: id }],
       order: [{ col: 'line_index' }, { col: 'id' }],
@@ -189,7 +210,7 @@ export async function loadSale(deps: BoDeps, id: string): Promise<SaleDetail> {
       order: [{ col: 'created_at' }, { col: 'id' }],
     }),
     deps.gw.select('staff', { filters: [{ col: 'id', op: 'eq', value: text(saleRow.staff_id) }], limit: 1 }),
-    deps.gw.select('settings', { filters: [{ col: 'id', op: 'eq', value: 'settings' }], limit: 1 }),
+    loadShopHeader(deps),
   ]);
   const refundIds = refundRows.map((r) => text(r.id));
   const refundLineRows = refundIds.length === 0 ? [] : await selectAll(deps.gw, 'refund_lines', {
@@ -230,7 +251,6 @@ export async function loadSale(deps: BoDeps, id: string): Promise<SaleDetail> {
   const refundedSen = refunds.reduce((a, r) => a + r.totalSen, 0);
   const c = toCamel(saleRow);
   const staffName = staffRow ? text(staffRow.name) : text(saleRow.staff_id);
-  const s = settingsRow ?? {};
   const width = s.receipt_width === 48 ? 48 : 32;
   const input: ReceiptInput = {
     businessName: text(s.business_name),

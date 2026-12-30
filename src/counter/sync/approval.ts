@@ -20,13 +20,16 @@ type J = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
 const obj = (v: unknown): J => (v !== null && typeof v === 'object' ? (v as J) : {});
 
-/** The amount an approval covers, from the payload as the server receives it (snake case). Equals app.approval_amount. */
-export function approvalAmount(kind: string, p: J): number {
+/**
+ * What an approval covers, from the payload as the server receives it (snake case): the amount (app.approval_amount), and for a
+ * refund also the sale and whether it voids it (app.verify_approval).
+ */
+export function approvalAmount(kind: string, p: J): number | string {
   switch (kind) {
     case 'sale':
       return num(obj(p.sale).manual_discount_sen);
     case 'refund':
-      return num(obj(p.refund).total_sen);
+      return `${num(obj(p.refund).total_sen)}|${String(obj(p.refund).sale_id ?? '')}|${obj(p.refund).is_void === true}`;
     case 'cash':
       return num(obj(p.movement).sen);
     case 'stock':
@@ -48,7 +51,7 @@ export interface ApprovalScope {
   deviceId: string;
 }
 
-export const approvalBinding = (kind: string, scope: ApprovalScope, actionId: string, amount: number, approverId: string, ts: number): string =>
+export const approvalBinding = (kind: string, scope: ApprovalScope, actionId: string, amount: number | string, approverId: string, ts: number): string =>
   `tz2|${kind}|${scope.shopId}|${scope.deviceId}|${actionId}|${amount}|${approverId}|${ts}`;
 
 export function makeApprovalProof(
@@ -56,7 +59,7 @@ export function makeApprovalProof(
   kind: string,
   scope: ApprovalScope,
   actionId: string,
-  amount: number,
+  amount: number | string,
   approverId: string,
   ts: number,
 ): ApprovalProof {

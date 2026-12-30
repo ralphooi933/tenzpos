@@ -1,5 +1,5 @@
 // Only the till moves the books' drawer cash. What the back office writes down says what the money was for, so it is never
-// counted twice and never refused for want of a till record. (The findings of the third attack on the books, one by one; the
+// counted twice and never refused for want of a till record. (One case at a time; the
 // whole rule against money simulated by hand is in books-cash-random.test.ts.)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { shiftAction } from './fixtures';

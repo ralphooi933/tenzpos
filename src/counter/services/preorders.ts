@@ -6,6 +6,7 @@ import { NoOpenShiftError, PriceChangedError, PricingValidationError, REQUEST_RE
 import { actionTables } from '../sync/actions';
 import { queueOutbox } from './outbox';
 import { verifyApproverPin } from './pin';
+import { assertOwnPreorder } from './tabletLogin';
 import { priorRefund, refundTables, writeRefund } from './refunds';
 import { saleTables, writeSale, type SaleResult } from './sales';
 import type { BuyerDetails } from '../../domain/einvoice';
@@ -339,6 +340,8 @@ export async function cancelUnpaidPreorder(
   args: { preorderId: string; staffId: string; reason: string },
 ): Promise<Preorder> {
   const { db } = deps;
+  const before = await db.preorders.get(args.preorderId);
+  if (before) await assertOwnPreorder(deps, before);
   return db.transaction('rw', actionTables(db), async () => {
     const p = await db.preorders.get(args.preorderId);
     if (!p) throw new ValidationError(`Pre-order ${args.preorderId} not found`);
@@ -378,6 +381,8 @@ export async function setPreorderStatus(
   args: { staffId: string; preorderId: string; to: 'ready' | 'collected'; expectedVersion: number },
 ): Promise<Preorder> {
   const { db } = deps;
+  const before = await db.preorders.get(args.preorderId);
+  if (before) await assertOwnPreorder(deps, before);
   return db.transaction('rw', [...actionTables(db), db.variants], async () => {
     const p = await db.preorders.get(args.preorderId);
     if (!p) throw new ValidationError(`Pre-order ${args.preorderId} not found`);
@@ -443,6 +448,7 @@ export async function cancelPreorder(
     throw new ValidationError('This order was entered on the back office; cancel it there');
   }
   if (await priorRefund(db, args.requestId, p0.saleId)) return p0;
+  await assertOwnPreorder(deps, p0);
   if (p0.status !== 'open' && p0.status !== 'ready') {
     throw new ValidationError(`A ${p0.status} pre-order cannot be cancelled`);
   }

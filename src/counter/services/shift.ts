@@ -201,7 +201,8 @@ export async function editShiftCash(
       if (updated.countedCashSen !== null) differenceSen = cashDifference(updated.countedCashSen, updated.expectedCashSen);
     }
     await db.shifts.put(updated);
-    await queueOutbox(deps, 'shift', updated.id);
+    // Signed with the owner's PIN just entered, so the server can tell this edit from one made without it.
+    await queueOutbox(deps, 'shift', updated.id, { approvedBy: owner.id });
     return { ...updated, differenceSen };
   });
 }

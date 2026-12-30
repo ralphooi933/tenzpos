@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { markPaired } from './fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { addUser, as, DEFAULT_SHOP, sharedServer } from './harness';
@@ -18,6 +19,7 @@ async function addStaff(db: PGlite, id: string, role: 'owner' | 'staff', active 
 async function login(db: PGlite, email: string): Promise<string> {
   const id = randomUUID();
   await db.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
+  await markPaired(db, id);
   return id;
 }
 

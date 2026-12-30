@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { approvalAmount, makeApprovalProof } from '../../src/counter/sync/approval';
 import { addUser, as, DEFAULT_SHOP } from './harness';
 
@@ -36,6 +36,21 @@ let receipt = 0;
 /** Restarts the receipt numbers handed out by saleAction (call in beforeEach). */
 export function resetReceipts(): void {
   receipt = 0;
+}
+
+/** bo_delete_history's payload with the owner's PIN proof (the test approval key of its staff_id). */
+export function purgeProof<T extends Json>(p: T): T & { proof: string } {
+  const staff = p.staff_id as string;
+  const proof = createHmac('sha256', testKey(staff)).update(`tzpurge|${p.request_id as string}|${p.before_date as string}|${staff}`).digest('hex');
+  return { ...p, proof };
+}
+
+/** A hosted server makes a tablet only of a login pairing made: mark a hand-made test login as one. */
+export async function markPaired(db: PGlite, userId: string, shop = DEFAULT_SHOP): Promise<void> {
+  await db.query(
+    `insert into app.device_pairings (shop_id, device_id, kind, created_by, user_id, used_at) values ($1, 'TEST', 'device', $2, $2, now())`,
+    [shop, userId],
+  );
 }
 
 export async function push(db: PGlite, user: string, fn: string, p: Json): Promise<Json> {

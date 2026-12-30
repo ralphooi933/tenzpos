@@ -8,6 +8,9 @@ import { useApproval } from '../components/Approval';
 import type { CollectDetails } from '../components/CollectDialog';
 import { useDeps } from '../DepsContext';
 import { useCart } from '../useCart';
+import { keepRoundNotes, readRoundNotes } from '../roundDraft';
+import { refreshFloor } from '../../services/tableOrders';
+import { useSync } from '../SyncContext';
 import { setSelling } from '../../../shared/selling';
 import { CartPanel } from './sell/CartPanel';
 import { ALL, CategoryBar } from './sell/CategoryBar';
@@ -28,7 +31,14 @@ export function Sell({
   openCollect?: boolean;
   onCollectOpened?: () => void;
   /** Keying a round for a table: the cart goes on its order instead of being paid. */
-  round?: { tableName: string; send(cart: CartInput, notes: Record<string, string>): Promise<void>; cancel(): void };
+  round?: {
+    tableName: string;
+    orderId: string | null;
+    send(cart: CartInput, notes: Record<string, string>): Promise<void>;
+    cancel(): void;
+    /** The order was paid or closed meanwhile: keep the items for a new one. */
+    newOrder(): void;
+  };
 }) {
   const deps = useDeps();
   const [collect, setCollect] = useState<CollectDetails | null>(readCollect);
@@ -43,7 +53,21 @@ export function Sell({
   const searching = search !== null && search.trim() !== '';
 
   // A table round: its kitchen remarks per cart line, and sending it.
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>(() => (round ? readRoundNotes() : {}));
+  const inRound = !!round;
+  useEffect(() => {
+    if (inRound) keepRoundNotes(notes);
+  }, [inRound, notes]);
+  // The order the items are for may have been paid or closed since (on another tablet, or while this one was locked).
+  const orderId = round?.orderId ?? null;
+  const { transport } = useSync();
+  useEffect(() => {
+    if (orderId !== null) void refreshFloor(deps, transport).catch(() => undefined);
+  }, [deps, transport, orderId]);
+  const gone = useLiveQuery(
+    async () => orderId !== null && (await deps.db.openOrders.get(orderId))?.status !== 'open',
+    [deps, orderId],
+  );
   const [sending, setSending] = useState(false);
   const [roundError, setRoundError] = useState<string | null>(null);
   function sendRound() {
@@ -70,7 +94,6 @@ export function Sell({
     settings,
     collect,
     setCollect,
-    discountApprover: cartDialogs.discountApprover,
     openCollect,
     onCollectOpened,
     resetSale,
@@ -94,6 +117,20 @@ export function Sell({
             <span className="font-semibold">Adding to table {round.tableName}</span>
             <Button onClick={round.cancel}>Back to tables</Button>
           </div>
+        ) : null}
+        {round && gone ? (
+          <div role="alert" className={`mx-6 mb-2 flex items-center justify-between gap-3 ${errorBoxClass}`}>
+            <span>
+              Table {round.tableName}'s order was paid or closed, so these items are not on it and have not been sent to the
+              kitchen.
+            </span>
+            <Button onClick={round.newOrder}>Put them on a new order</Button>
+          </div>
+        ) : null}
+        {cartDialogs.notice ? (
+          <p role="status" className={`mx-6 mb-2 ${errorBoxClass}`}>
+            {cartDialogs.notice}
+          </p>
         ) : null}
         {roundError ? (
           <p role="alert" className={`mx-6 mb-2 ${errorBoxClass}`}>

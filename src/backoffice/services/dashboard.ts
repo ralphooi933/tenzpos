@@ -3,7 +3,7 @@ import { formatDateDMY, toMyt } from '../../domain/time';
 import { toCamel } from '../../counter/sync/mapping';
 import { selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
-import { listDevices, type DeviceRow } from './devices';
+import { listDevices, noPermission, type DeviceRow } from './devices';
 import { loadIngredientLevels, type IngredientLevel } from './ingredients';
 import { listPreorders, type PreorderRow } from './preorders';
 import { saleReviewLabel } from './sales';
@@ -71,9 +71,10 @@ export interface DashboardData {
   /** Ingredients at or under their level, and those below zero (empty when the person may not read ingredient stock). */
   lowIngredients: IngredientLevel[];
   negativeIngredients: IngredientLevel[];
-  latestShift: { shift: ShiftRow; cashInSen: number; cashOutSen: number } | null;
+  latestShift: { shift: ShiftRow; cashInSen: number; cashOutSen: number; alsoOpen?: ShiftRow[] } | null;
   flags: OwnerFlag[];
-  devices: DeviceRow[];
+  /** Null when this person's role may not see the tablets. */
+  devices: DeviceRow[] | null;
 }
 
 const PICKUP_DAYS = 6;
@@ -150,7 +151,12 @@ async function loadLatestShift(deps: BoDeps, outletId?: string | null): Promise<
     if (m.kind === 'cash_in') cashInSen += num(m.sen);
     else if (m.kind === 'cash_out') cashOutSen += num(m.sen);
   }
-  return { shift, cashInSen, cashOutSen };
+  // Each cash drawer has its own shift: any other one that is open is named too.
+  const open = await deps.gw.select('shifts', {
+    filters: [{ col: 'closed_at', op: 'is_null' }, ...(outletId ? [{ col: 'outlet_id', op: 'eq' as const, value: outletId }] : [])],
+    order: [{ col: 'opened_at', desc: true }, { col: 'id', desc: true }], limit: 20 });
+  const alsoOpen = open.map(shiftRow).filter((s) => s.id !== shift.id);
+  return { shift, cashInSen, cashOutSen, ...(alsoOpen.length ? { alsoOpen } : {}) };
 }
 
 /** The side panels of the dashboard (profit, pickups, stock, shift, flags, tablets), read as the owner. "Today" is the Malaysia day of `deps.now()`. */
@@ -171,7 +177,10 @@ export async function loadDashboard(deps: BoDeps, o: { outletId?: string | null;
       filters: [{ col: 'resolved_at', op: 'is_null' }],
       order: [{ col: 'created_at', desc: true }, { col: 'id', desc: true }],
     }),
-    listDevices(deps),
+    listDevices(deps).catch((e: unknown) => {
+      if (noPermission(e)) return null;
+      throw e;
+    }),
     // Ingredient stock is the stock permission's: a dashboard for someone without it simply has no ingredient lines.
     loadIngredientLevels(deps, outletId).catch(() => [] as IngredientLevel[]),
   ]);
@@ -200,14 +209,17 @@ export async function loadDashboard(deps: BoDeps, o: { outletId?: string | null;
   };
 }
 
+/** Flags about a pre-order (the record id) that do not keep the customer's name themselves. */
+const NAMED_ORDER_FLAGS = new Set(['collect_conflict', 'preorder_price', 'preorder_sale_reused', 'preorder_lines_differ']);
+
 /**
  * Adds the names a pre-order flag's sentence needs, which the server does not put in its payload:
- * the cashier who cancelled an unpaid order, and the customer of a collect conflict.
+ * the cashier who cancelled an unpaid order, and the customer of a pre-order named by its id.
  */
 async function nameFlags(deps: BoDeps, flags: OwnerFlag[]): Promise<OwnerFlag[]> {
   const staffIds = [...new Set(flags.filter((f) => f.kind === 'unpaid_order_cancelled').map((f) => detailText(f, 'cancelled_by')))]
     .filter((id): id is string => id !== null);
-  const orderIds = [...new Set(flags.filter((f) => f.kind === 'collect_conflict').map((f) => f.recordId))];
+  const orderIds = [...new Set(flags.filter((f) => NAMED_ORDER_FLAGS.has(f.kind)).map((f) => f.recordId))];
   const [staff, orders] = await Promise.all([
     staffIds.length > 0 ? deps.gw.select('staff', { filters: [{ col: 'id', op: 'in', value: staffIds }] }) : [],
     orderIds.length > 0 ? deps.gw.select('preorders', { filters: [{ col: 'id', op: 'in', value: orderIds }] }) : [],
@@ -220,7 +232,7 @@ async function nameFlags(deps: BoDeps, flags: OwnerFlag[]): Promise<OwnerFlag[]>
       const name = by === null ? undefined : staffName.get(by);
       return name ? { ...f, detail: { ...f.detail, cancelled_by_name: name } } : f;
     }
-    if (f.kind === 'collect_conflict') {
+    if (NAMED_ORDER_FLAGS.has(f.kind)) {
       const name = customer.get(f.recordId);
       return name ? { ...f, detail: { ...f.detail, customer_name: name } } : f;
     }
@@ -254,6 +266,19 @@ const orderText = (f: OwnerFlag, key: string): string | null => {
   return typeof v === 'string' && v !== '' ? v : null;
 };
 
+const ACTION_WORDS: Record<string, string> = {
+  sale: 'A sale',
+  discount: 'A discount',
+  own_discount: 'A discount',
+  refund: 'A refund',
+  stock: 'A stock change',
+  cash: 'A cash movement',
+  shift_close: 'A shift close',
+  shift_edit: 'A change to a shift\'s cash',
+  preorder: 'A cancelled pre-order',
+  reservation: 'A reservation or deposit step',
+};
+
 /** One readable sentence for an owner flag. */
 export function describeFlag(f: OwnerFlag): string {
   const tablet = `tablet ${f.deviceId}`;
@@ -284,6 +309,7 @@ export function describeFlag(f: OwnerFlag): string {
       }
       return `A change to a reservation from ${tablet} no longer fitted: it is now ${detailText(f, 'status')?.replace('_', '-') ?? 'different'}. Check it under Reservations.`;
     case 'auto_closed_shift':
+      if (f.detail.unpaired === true) return `Shift ${f.recordId} on ${tablet} was closed without a cash count because that tablet was unpaired. Count its drawer.`;
       return `Shift ${f.recordId} on ${tablet} was closed automatically when a new shift opened. Check its cash count.`;
     case 'shift_conflict':
       return `${tablet} and the server disagree about shift ${f.recordId}. The server's version was kept.`;
@@ -313,7 +339,67 @@ export function describeFlag(f: OwnerFlag): string {
       return `Shift ${f.recordId} on ${tablet} was closed while tables were still unpaid, without a manager's approval. Check the open tables.`;
     case 'topup_payment_type_inactive':
       return `A store-credit top-up on ${tablet} used a payment type that has since been switched off. It was kept.`;
+    case 'topup_not_permitted':
+      return `A store-credit top-up on ${tablet} was taken by someone who may not sell, or who is not known. It was kept. Check the money is there.`;
+    case 'topup_no_cash':
+      return `A cash store-credit top-up on ${tablet} arrived without its cash record. The credit was added. Check the cash is in the drawer.`;
+    case 'member_switched_off':
+      return `${tablet} signed up the number of a member who is switched off. The member stays off; switch them on under Members if they should be on.`;
+    case 'member_lookup_limit':
+      return `${tablet} looked up 60 phone numbers in one hour, the most allowed. Check what it is being used for.`;
+    case 'stock_after_count': {
+      const receipt = detailText(f, 'receipt_no');
+      return `${receipt ? `Sale ${receipt}` : 'A stock change'} from ${tablet} was made before ${detailText(f, 'item') ?? 'an item'} was counted in ${detailText(f, 'take') ?? 'a stock-take'} but arrived after. The counted figure may be wrong: count the item again.`;
+    }
+    case 'no_permission': {
+      const who = detailText(f, 'name') ?? detailText(f, 'staff_id') ?? 'someone unknown';
+      const why = { off: 'is switched off', unknown: 'is not on the staff list', not_allowed: 'is not allowed to' }[detailText(f, 'reason') ?? ''];
+      return `${who} ${why ?? 'may not'}${why === 'is not allowed to' ? ' do this' : ''}: ${ACTION_WORDS[detailText(f, 'action') ?? ''] ?? 'an action'} on ${tablet} (record ${f.recordId}). It was kept.`;
+    }
+    case 'stock_mismatch': {
+      const receipt = detailText(f, 'receipt_no');
+      const items = Array.isArray(f.detail.items) ? (f.detail.items as Array<Record<string, unknown>>) : [];
+      const what = items.map((i) => `${String(i.name ?? i.variant_id)} (expected ${String(i.expected)}, moved ${String(i.moved)})`).join('; ');
+      return `The stock moved on ${tablet} does not match what was sold or returned${receipt ? ` on ${receipt}` : ''}: ${what}.`;
+    }
+    case 'preorder_sale_reused':
+      return `${tablet} used one payment for two pre-orders (${detailText(f, 'customer_name') ?? f.recordId}). Check that both were paid.`;
+    case 'preorder_lines_differ':
+      return `The items on the pre-order for ${detailText(f, 'customer_name') ?? 'a customer'} from ${tablet} are not the items that were paid for. Check what was handed over.`;
+    case 'preorder_missing': {
+      const receipt = detailText(f, 'receipt_no');
+      return `${receipt ? `Sale ${receipt}` : 'A sale'} on ${tablet} was paid for a pre-order that has not arrived. If it is still missing after the tablet has synced, check that sale.`;
+    }
+    case 'expected_differs': {
+      const theirs = detailNumber(f, 'tablet_sen');
+      const ours = detailNumber(f, 'server_sen');
+      return `The cash expected in the drawer for shift ${f.recordId} does not add up: ${tablet} says ${theirs !== null ? formatRM(theirs) : 'nothing'}, its sales, refunds and cash records add up to ${ours !== null ? formatRM(ours) : 'something else'}. Check the drawer and the shift.`;
+    }
+    case 'late_cash': {
+      const sen = detailNumber(f, 'sen');
+      return `Cash ${detailText(f, 'kind') === 'cash_out' ? 'taken out' : 'put in'}${sen !== null ? ` (${formatRM(sen)})` : ''} on ${tablet} arrived after its shift was closed. Check that shift's cash count.`;
+    }
+    case 'time_ahead':
+      return `${tablet} sent a ${detailText(f, 'what') === 'stock' ? 'stock change' : 'cash record'} dated later than now. Check the date and time on that tablet.`;
+    case 'shift_time':
+      return `The opening and closing times of shift ${f.recordId} on ${tablet} do not fit what was rung up in it. Check the date and time on that tablet.`;
+    case 'preorder_price': {
+      const what = Array.isArray(f.detail.flags) ? (f.detail.flags as unknown[]).filter((x): x is string => typeof x === 'string').map(saleReviewLabel) : [];
+      return `The pre-order for ${detailText(f, 'customer_name') ?? 'a customer'} on ${tablet} was kept, but ${what.join('; ').toLowerCase()}.`;
+    }
+    case 'loyalty_short': {
+      const receipt = detailText(f, 'receipt_no') ?? f.recordId;
+      const points = detailNumber(f, 'points_short') ?? 0;
+      const credit = detailNumber(f, 'credit_short_sen') ?? 0;
+      const short = [points > 0 ? `${points} points` : '', credit > 0 ? `${formatRM(credit)} store credit` : ''].filter(Boolean).join(' and ');
+      return `Sale ${receipt} on ${tablet} was kept, but ${short ? `the member was ${short} short` : 'its points did not follow the loyalty settings'}.`;
+    }
     case 'approval_unverified': {
+      const action = detailText(f, 'action') ?? 'sale';
+      if (action !== 'sale') {
+        const who = detailText(f, 'name') ?? detailText(f, 'claimed_approver') ?? 'someone';
+        return `${ACTION_WORDS[action] ?? 'An action'} on ${tablet} (record ${f.recordId}) names ${who}, but their PIN could not be verified. It was kept. Check it with them.`;
+      }
       const by = detailText(f, 'claimed_approver') ?? 'a manager';
       return `A discounted sale on ${tablet} (record ${f.recordId}) claims approval by ${by}, but their PIN approval could not be verified. The sale was kept. Check it with ${by}.`;
     }

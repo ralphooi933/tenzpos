@@ -108,7 +108,13 @@ export function CashDrawer({ staff }: { staff: Staff }) {
       deps.db.cashMovements.where('shiftId').equals(shift.id).toArray(),
     ]);
     movements.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
-    return { expected: expectedCash(shift.openingFloatSen, events), movements };
+    // A top-up's record holds no name (it would outlive an erased member): it is looked up through the top-up.
+    const names = new Map<string, string>();
+    for (const t of await deps.db.memberTopups.toArray()) {
+      const name = (await deps.db.members.get(t.memberId))?.name;
+      if (name) names.set(`${t.requestId}:cash`, name);
+    }
+    return { expected: expectedCash(shift.openingFloatSen, events), movements, names };
   }, [deps]);
 
   return (
@@ -136,7 +142,10 @@ export function CashDrawer({ staff }: { staff: Staff }) {
             <li key={m.id} className="flex min-h-14 items-center gap-4 px-5 py-3 text-lg text-ink hover:bg-raised">
               <span className="tabular-nums text-ink-2">{hhmm}</span>
               <span className="w-24 font-semibold">{m.kind === 'cash_in' ? 'Cash in' : 'Cash out'}</span>
-              <span className="flex-1">{m.reason}</span>
+              <span className="flex-1">
+                {m.reason}
+                {data.names.has(m.requestId ?? '') ? `: ${data.names.get(m.requestId ?? '')}` : ''}
+              </span>
               <Money sen={m.sen} className={`tabular-nums ${m.kind === 'cash_in' ? 'text-success' : 'text-danger'}`} />
             </li>
           );

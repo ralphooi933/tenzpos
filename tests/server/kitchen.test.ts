@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { addAuthUser, addShop, addUser, as, sharedServer } from './harness';
 import * as fx from './fixtures';
-import { line, refundAction, resetReceipts, saleAction, shift, shiftAction, T0, type Json } from './fixtures';
+import { line, refundAction, resetReceipts, saleAction, shift, shiftAction, T0, type Json, markPaired } from './fixtures';
 
 /* Stage 5c: kitchen stations, routing, tickets and the kitchen display. */
 let db: PGlite;
@@ -26,6 +26,7 @@ const rpc = <T = Json>(user: string, sql: string, params: unknown[] = []) =>
 async function kitchenLogin(device = 'K1'): Promise<string> {
   const email = `${device.toLowerCase()}@kitchen.local`;
   const id = await addAuthUser(db, email);
+  await markPaired(db, id);
   await as(db, owner, (tx) => tx.query(`select bo_provision_kitchen($1, $2)`, [email, device]));
   return id;
 }
@@ -201,8 +202,8 @@ describe('counter sales', () => {
     // One loaf of the first line was refunded already; the void takes the other one and the second line.
     await push('sync_push_refund', refundAction('r1', 's1', [['s1-l0', 1]]));
     expect(await ticketCount('void')).toBe(0);
-    await push('sync_push_refund', refundAction('r2', 's1', [['s1-l0', 1]], { is_void: true }));
-    expect(await rows(`select line_id, qty from kitchen_ticket_lines where kind = 'void'`)).toEqual([{ line_id: 's1-l0', qty: 1 }]);
+    await push('sync_push_refund', refundAction('r2', 's1', [['s1-l0', 1], ['s1-l1', 1]], { is_void: true }));
+    expect(await rows(`select line_id, qty from kitchen_ticket_lines where kind = 'void' order by line_id`)).toEqual([{ line_id: 's1-l0', qty: 1 }, { line_id: 's1-l1', qty: 1 }]);
   });
 
   it('tickets a sale whose tablet sent none, never refuses a sale over a bad ticket, and skips a table payment', async () => {
@@ -307,6 +308,7 @@ describe('back office', () => {
     expect(list.map((d) => `${d.deviceId}:${d.role}`)).toEqual(['K1:kitchen', 'T1:device', 'T2:device']);
     await expect(as(db, owner, (tx) => tx.query(`select bo_provision_device('k1@kitchen.local', 'T9')`))).rejects.toThrow(/kitchen display/);
     const spare = await addAuthUser(db, 't3@test.local');
+    await markPaired(db, spare);
     await as(db, owner, (tx) => tx.query(`select bo_provision_device('t3@test.local', 'T3')`));
     await expect(as(db, owner, (tx) => tx.query(`select bo_provision_kitchen('t3@test.local', 'K3')`))).rejects.toThrow(/counter tablet/);
     expect(spare).toBeTruthy();

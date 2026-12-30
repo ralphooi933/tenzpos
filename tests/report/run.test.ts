@@ -312,7 +312,7 @@ describe('runScheduled: catch-up', () => {
   });
 });
 
-describe('runScheduled: failed and silent updated rows (R7)', () => {
+describe('runScheduled: failed and silent updated rows', () => {
   const bump = (world: World, n: number) => {
     const s = world.snapshotFor('2026-11-27');
     s.summary = { ...s.summary, salesSen: s.summary.salesSen + n };

@@ -1,6 +1,7 @@
 import { parseInstant, toMyt } from '../../domain';
 import { ValidationError } from '../../counter/services/errors';
-import { verifyPin, type PinHash } from '../../shared/pinHash';
+import { deriveProofKey, verifyPin, type PinHash } from '../../shared/pinHash';
+import { hmacSha256, toHex } from '../../shared/hmac';
 import type { ExportRange } from './exportData';
 import { GatewayError, selectAll } from '../data/gateway';
 import type { BoDeps } from '../deps';
@@ -47,6 +48,9 @@ const REASONS: Record<string, string> = {
   'device not synced':
     'The tablet has unsynced data. Open each tablet, tap Sync now, then try again within 15 minutes (each must report with nothing waiting).',
   'bad payload': 'The request was not complete; reload and try again',
+  'only the owner can delete history': 'Only the shop owner can delete history.',
+  'wrong owner PIN': 'Wrong owner PIN',
+  'set the owner PIN again': 'Set the owner PIN again on the Staff page, then try again.',
 };
 
 async function readable<T>(run: () => Promise<T>): Promise<T> {
@@ -116,12 +120,12 @@ export const EXPORT_FIRST = 'Export that range to Excel first';
 /**
  * Deletes the history before `beforeDate`. All three client gates run before the server is asked:
  * the typed confirmation, the Excel export of every day that would go (made in this session), and
- * the owner PIN against every active owner staff row. The server re-checks the confirmation, the
- * owner and that every tablet is synced and clean, and keeps stock on hand unchanged.
+ * the owner PIN against every active owner staff row. The server re-checks the confirmation, that the
+ * caller is the shop owner, the PIN, and that every tablet is synced and clean, and keeps stock on hand unchanged.
  */
 export async function deleteHistory(
   deps: BoDeps,
-  a: { beforeDate: string; ownerPin: string; typedConfirmation: string; staffId: string; exportedRanges: ExportRange[] },
+  a: { beforeDate: string; ownerPin: string; typedConfirmation: string; exportedRanges: ExportRange[] },
 ): Promise<{ counts: Record<string, number> }> {
   if (!isRealDate(a.beforeDate) || a.beforeDate > latestPurgeDate(deps.now())) {
     throw new ValidationError(REASONS['bad date']!);
@@ -137,13 +141,19 @@ export async function deleteHistory(
     filters: [{ col: 'role', op: 'eq', value: 'owner' }, { col: 'active', op: 'eq', value: true }],
     order: [{ col: 'id' }],
   });
-  let ok = false;
-  for (const o of owners) if (!ok && (await verifyPin(a.ownerPin, o.pin as PinHash))) ok = true;
-  if (!ok) throw new ValidationError(WRONG_PIN);
+  let owner: (typeof owners)[number] | undefined;
+  for (const o of owners) if (!owner && (await verifyPin(a.ownerPin, o.pin as PinHash))) owner = o;
+  if (!owner) throw new ValidationError(WRONG_PIN);
+  // The server checks the PIN too: a signature made with the key only this PIN gives.
+  const key = await deriveProofKey(a.ownerPin, owner.pin as PinHash);
+  if (!key) throw new ValidationError(REASONS['set the owner PIN again']!);
+  const requestId = deps.newId();
+  const staffId = String(owner.id);
+  const proof = toHex(hmacSha256(key, new TextEncoder().encode(`tzpurge|${requestId}|${a.beforeDate}|${staffId}`)));
 
   const r = await readable(() =>
     deps.gw.rpc<{ status: string; counts?: Record<string, number> }>('bo_delete_history', {
-      p: { request_id: deps.newId(), before_date: a.beforeDate, confirm: a.typedConfirmation, staff_id: a.staffId },
+      p: { request_id: requestId, before_date: a.beforeDate, confirm: a.typedConfirmation, staff_id: staffId, proof },
     }),
   );
   return { counts: r.counts ?? {} };

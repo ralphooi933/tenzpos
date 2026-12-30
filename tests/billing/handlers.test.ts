@@ -101,12 +101,12 @@ describe('billing-checkout', () => {
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('sk_live');
   });
-  it('409 when the shop already has a subscription, creating nothing (finding 3)', async () => {
+  it('409 when the shop already has a subscription, creating nothing', async () => {
     const { deps, calls, post } = owner({ begin: { status: 'already_subscribed' } });
     expect((await post(createCheckoutHandler(deps), { shop_id: SHOP, product: 'starter', method: 'card' })).status).toBe(409);
     expect(calls).toEqual([`begin:${SHOP}:price_m`]);
   });
-  it('a repeat click reuses the persisted operation id, so Stripe gets the same idempotency source (finding 1)', async () => {
+  it('a repeat click reuses the persisted operation id, so Stripe gets the same idempotency source', async () => {
     const { deps, calls, post } = owner({ customer: 'cus_1' });
     const h = createCheckoutHandler(deps);
     await post(h, { shop_id: SHOP, product: 'starter', method: 'card' });
@@ -223,7 +223,7 @@ describe('billing-webhook', () => {
     expect(await res.json()).toMatchObject({ duplicate: true });
     expect(h.applied).toEqual([]);
   });
-  it('an event another delivery is still processing gets 500 so Stripe retries (finding 2)', async () => {
+  it('an event another delivery is still processing gets 500 so Stripe retries', async () => {
     const h = hook({ claim: 'processing' });
     expect((await h.send(checkoutDone(SHOP))).status).toBe(500);
     expect(h.applied).toEqual([]);
@@ -248,7 +248,7 @@ describe('billing-webhook', () => {
     await h.send({ id: 'evt_i', type: 'invoice.payment_failed', created: NOW, data: { object: { customer: 'cus_1', subscription: 'sub_1', metadata: { shop_id: OTHER }, lines: { data: [{ price: { id: 'price_m', recurring: { product: 'starter', method: 'card' } } }] } } } });
     expect(h.applied[0]).toMatchObject({ kind: 'invoice', shopId: null, customerId: 'cus_1', subscriptionId: 'sub_1', patch: { plan_status: 'past_due' } });
   });
-  it('rejects an event with a missing or invalid created timestamp (finding 5)', async () => {
+  it('rejects an event with a missing or invalid created timestamp', async () => {
     const h = hook();
     for (const created of [undefined, 0, -5, 'x']) {
       const ev = { ...checkoutDone(SHOP), created };
@@ -257,7 +257,7 @@ describe('billing-webhook', () => {
     }
     expect(h.log).toEqual([]);
   });
-  it('an invoice without a recognised recurring line is acknowledged and applies nothing (finding 4)', async () => {
+  it('an invoice without a recognised recurring line is acknowledged and applies nothing', async () => {
     const h = hook();
     const res = await h.send({ id: 'evt_n', type: 'invoice.paid', created: NOW, data: { object: { customer: 'c', subscription: 's', lines: { data: [{ price: { id: 'price_other', recurring: {} } }] } } } });
     expect(await res.json()).toMatchObject({ ignored: true });

@@ -1,6 +1,5 @@
 import { formatDateDMY } from '../../../domain/time';
 import { useCallback, useEffect, useState } from 'react';
-import { listStaff } from '../../services/staff';
 import {
   buildWorkbook,
   exportedRangesThisSession,
@@ -21,6 +20,7 @@ import {
   type HistoryScope,
 } from '../../services/history';
 import { useBoDeps } from '../BoDepsContext';
+import { useShop } from '../ShopContext';
 import { isNative } from '../../../counter/native/platform';
 import { formatMytDateTime } from '../../format';
 import { DateField } from '../../../shared/DateField';
@@ -42,9 +42,11 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
  */
 export function History({ download = downloadBlob }: { download?: Download } = {}) {
   const deps = useBoDeps();
+  // The server allows the shop owner only.
+  const { shopId, role } = useShop();
+  const notOwner = role === 'manager';
   const [date, setDate] = useState('');
   const [scope, setScope] = useState<HistoryScope | null>(null);
-  const [ownerId, setOwnerId] = useState('');
   const [pin, setPin] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,16 +61,6 @@ export function History({ download = downloadBlob }: { download?: Download } = {
   const reload = useCallback(async () => {
     if (validDate) setScope(await loadHistoryScope(deps, date));
   }, [deps, date, validDate]);
-
-  useEffect(() => {
-    let live = true;
-    listStaff(deps)
-      .then((rows) => live && setOwnerId(rows.find((r) => r.role === 'owner' && r.active)?.id ?? ''))
-      .catch((e) => live && setError(messageOf(e)));
-    return () => {
-      live = false;
-    };
-  }, [deps]);
 
   useEffect(() => {
     let live = true;
@@ -87,14 +79,14 @@ export function History({ download = downloadBlob }: { download?: Download } = {
     validDate && scope?.earliestSaleDate && scope.earliestSaleDate <= shiftDay(date, -1)
       ? { from: scope.earliestSaleDate, to: shiftDay(date, -1) }
       : null;
-  const covered = exports >= 0 && (range === null || rangesCover(exportedRangesThisSession(), range.from, range.to));
+  const covered = exports >= 0 && (range === null || rangesCover(exportedRangesThisSession(shopId), range.from, range.to));
   const blockers = (scope?.blockers ?? []).filter((b) => b !== BAD_DATE);
   // In the Android app an older tablet counts picking a share target as saved, even if nothing was saved there.
   const [seen, setSeen] = useState(false);
   const mustLook = isNative() && range !== null;
   const textOk = validDate && typed === confirmationText(date);
   const ready =
-    validDate && scope !== null && blockers.length === 0 && covered && (!mustLook || seen) && textOk && /^[0-9]{6}$/.test(pin) && ownerId !== '' && !busy;
+    validDate && scope !== null && blockers.length === 0 && covered && (!mustLook || seen) && textOk && /^[0-9]{6}$/.test(pin) && !notOwner && !busy;
 
   async function exportRange() {
     if (!range) return;
@@ -108,7 +100,7 @@ export function History({ download = downloadBlob }: { download?: Download } = {
         setError('The Excel file was not saved or shared, so nothing can be deleted yet. Export again.');
         return;
       }
-      noteExcelExport(range);
+      noteExcelExport(range, shopId);
       setExports((n) => n + 1);
     } catch (e) {
       setError(messageOf(e));
@@ -126,8 +118,7 @@ export function History({ download = downloadBlob }: { download?: Download } = {
         beforeDate: date,
         ownerPin: pin,
         typedConfirmation: typed,
-        staffId: ownerId,
-        exportedRanges: exportedRangesThisSession(),
+        exportedRanges: exportedRangesThisSession(shopId),
       });
       setResult(
         `Deleted ${plural(counts.sales ?? 0, 'sale')}, ${plural(counts.refunds ?? 0, 'refund')}, ` +
@@ -148,6 +139,11 @@ export function History({ download = downloadBlob }: { download?: Download } = {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <h1 className="text-[26px] font-[750] tracking-tight">Delete history</h1>
+      {notOwner ? (
+        <p role="alert" className={errorBoxClass}>
+          Only the shop owner can delete history. Ask the owner to sign in and do it.
+        </p>
+      ) : null}
       <p className="text-sm text-ink-2">
         Business records must usually be kept for 7 years: export them first. If bookkeeping is on, its entries stay; only the
         sales behind them are deleted.

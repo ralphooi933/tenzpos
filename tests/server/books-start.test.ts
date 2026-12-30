@@ -1,4 +1,4 @@
-// Findings 2, 3, 6: bills dated before the start, the start date moving, and who may change the opening balances.
+// Bills dated before the start, the start date moving, and who may change the opening balances.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ago, balance, booksShop, closeFixtureShift, dayOf, enable, push, q, randomUUID, read, unbalanced, write, type BooksShop } from './books-kit';
 import { ap, apw, draft, limit, manager, pay, supplier } from './books-ap-kit';

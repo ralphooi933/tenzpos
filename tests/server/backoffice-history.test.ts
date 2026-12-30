@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { addUser, as, sharedServer } from './harness';
-import { count, one, preorder as preorderPayload, preorderAction, push, refundAction, saleAction, seedPushServer, shift, shiftAction, type Json } from './fixtures';
+import { count, one, preorder as preorderPayload, preorderAction, push, refundAction, saleAction, seedPushServer, shift, shiftAction, type Json, purgeProof } from './fixtures';
 import { resetFixtureSeq, seedRefund, seedSale } from '../backoffice/reportFixtures';
 
 /*
- * Review Focus 3: history deletion must not damage what it should keep. The cutoff used here is
+ * History deletion must not damage what it should keep. The cutoff used here is
  * 2026-11-20 00:00 MYT (2026-11-19T16:00Z). "Old" means before it, "new" on or after it.
  */
 
@@ -97,7 +97,7 @@ describe('bo_delete_history', () => {
   const purge = (over: Json = {}, user: string | null = owner): Promise<Json> =>
     as(db, user, async (tx) =>
       (await tx.query<{ r: Json }>(`select bo_delete_history($1::jsonb) as r`, [
-        JSON.stringify({ request_id: 'req-1', before_date: BEFORE, confirm: CONFIRM, staff_id: 'own1', ...over }),
+        JSON.stringify(purgeProof({ request_id: 'req-1', before_date: BEFORE, confirm: CONFIRM, staff_id: 'own1', ...over })),
       ])).rows[0]!.r,
     );
   const ids = async (table: string): Promise<string[]> =>
@@ -285,7 +285,7 @@ describe('bo_delete_history', () => {
     });
   });
 
-  describe('an action that arrives for a purged sale (R3)', () => {
+  describe('an action that arrives for a purged sale', () => {
     const flags = () => db.query<{ kind: string; device_id: string; record_id: string; detail: Json }>(`select kind, device_id, record_id, detail from owner_flags order by id`).then((r) => r.rows);
 
     it('a refund is answered rejected: sale purged, and kept for the owner as a flag holding the payload', async () => {
@@ -320,7 +320,8 @@ describe('bo_delete_history', () => {
       await purge();
       const r = await push(db, t1, 'sync_push_refund', refundAction('rk', 'sRefLater', [['sRefLater-l1', 1]])).catch((e: Error) => ({ status: e.message }));
       expect(r).not.toMatchObject({ reason: 'sale purged' });
-      expect(await flags()).toHaveLength(0);
+      // (The fixture's refund names no shift of the server and puts back another loaf, which is said.)
+      expect((await flags()).map((f) => f.kind)).not.toContain('refund_after_purge');
     });
   });
 

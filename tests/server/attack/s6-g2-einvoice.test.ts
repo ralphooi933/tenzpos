@@ -25,7 +25,7 @@ const sale = async (x: World, id: string, over: Json = {}, buyer?: Json) => {
   return a;
 };
 
-describe('g2 e-invoice amounts', () => {
+describe('e-invoice amounts', () => {
   for (const seed of [11, 12, 13]) {
     it(`g2-amt seed ${seed}: documents add up to the sales report and the hand model to the sen`, async () => {
       await settings(w);
@@ -80,8 +80,8 @@ describe('g2 e-invoice amounts', () => {
   }
 });
 
-describe('g2 e-invoice access and personal data', () => {
-  it('g2-01 no einvoice permission, tablet, anon, other shop: every function refused; tables closed', async () => {
+describe('e-invoice access and personal data', () => {
+  it('no einvoice permission, tablet, anon, other shop: every function refused; tables closed', async () => {
     await settings(w);
     await sale(w, 's1', {}, BUYER);
     await doExport(w);
@@ -119,7 +119,7 @@ describe('g2 e-invoice access and personal data', () => {
     expect(bad).toEqual([]);
   });
 
-  it('g2-02 buyer details reach no tablet, no other table (audit, change log, action log)', async () => {
+  it('buyer details reach no tablet, no other table (audit, change log, action log)', async () => {
     await settings(w);
     await sale(w, 's1', {}, BUYER);
     await sale(w, 's2');
@@ -154,21 +154,21 @@ describe('g2 e-invoice access and personal data', () => {
     expect(leaks).toEqual([]);
   });
 
-  it('g2-03 history clean-up removes the buyer details with the sales', async () => {
+  it('history clean-up removes the buyer details with the sales', async () => {
     await settings(w);
     await sale(w, 's1', { created_at: '2026-01-05T03:00:00.000Z' }, BUYER);
     await w.db.query(`update shifts set opened_at = '2026-01-05T01:00:00Z', closed_at = '2026-01-05T09:00:00Z' where id = 'sh1'`);
     const before = (await rows(w, `select count(*)::int n from sale_buyers`))[0].n;
     await w.db.query(`update app_users set revoked_at = now()`);
-    await rpc(w, w.owner, 'bo_delete_history($1::jsonb)', [JSON.stringify({ request_id: 'p1', staff_id: 'own1', before_date: '2026-03-01', confirm: 'DELETE HISTORY BEFORE 2026-03-01' })]);
+    await rpc(w, w.owner, 'bo_delete_history($1::jsonb)', [JSON.stringify(fx.purgeProof({ request_id: 'p1', staff_id: 'own1', before_date: '2026-03-01', confirm: 'DELETE HISTORY BEFORE 2026-03-01' }))]);
     expect(before).toBe(1);
     expect((await rows(w, `select count(*)::int n from sales where id='s1'`))[0].n).toBe(0);
     expect((await rows(w, `select count(*)::int n from sale_buyers`))[0].n).toBe(0);
   });
 });
 
-describe('g2 e-invoice re-export, later changes and odd input', () => {
-  it('g2-11 which characters in a buyer name corrupt summary.xlsx', async () => {
+describe('e-invoice re-export, later changes and odd input', () => {
+  it('which characters in a buyer name corrupt summary.xlsx', async () => {
     await settings(w);
     await sale(w, 's1');
     const broken: string[] = [];
@@ -182,7 +182,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect(broken).toEqual([]);
   });
 
-  it('g2-04 a second export needs confirmation; buyer frozen after export; a re-sent sale adds no buyer', async () => {
+  it('a second export needs confirmation; buyer frozen after export; a re-sent sale adds no buyer', async () => {
     await settings(w);
     const a = await sale(w, 's1');
     await doExport(w);
@@ -196,7 +196,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect((await rows(w, `select count(*)::int n from sale_buyers`))[0].n).toBe(0);
   });
 
-  it('g2-05 a refund synced late with an earlier time does not take an exported credit note number; exported docs stay stable', async () => {
+  it('a refund synced late with an earlier time does not take an exported credit note number; exported docs stay stable', async () => {
     await settings(w);
     const m = await randomTrade(w, 21, 6);
     m.refunds.length = 0;
@@ -209,7 +209,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     for (const d of p1.documents) expect(p2.documents.find((x: any) => x.key === d.key)?.no).toBe(d.no);
   });
 
-  it('g2-06 a sale that syncs late into an exported month changes only the consolidated invoice', async () => {
+  it('a sale that syncs late into an exported month changes only the consolidated invoice', async () => {
     await settings(w);
     await sale(w, 's1');
     await doExport(w);
@@ -219,7 +219,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect(await errorOf(doExport(w))).toMatch(/already exported/);
   });
 
-  it('g2-07 odd buyer input: formulas, control characters, huge strings, bad types', async () => {
+  it('odd buyer input: formulas, control characters, huge strings, bad types', async () => {
     await settings(w);
     await sale(w, 's1');
     const bad: string[] = [];
@@ -247,7 +247,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect(bad).toEqual([]);
   });
 
-  it('g2-08 hostile counter buyer details never stop the sale from syncing', async () => {
+  it('hostile counter buyer details never stop the sale from syncing', async () => {
     await settings(w);
     const cases: [string, unknown][] = [
       ['huge', { ...BUYER, name: 'x'.repeat(200_000), id_no: 'y'.repeat(5000) }], ['types', { name: { a: 1 }, tin: [1], id_type: 7, postcode: true }],
@@ -268,7 +268,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect(await rows(w, `select id from sales where 'buyer_dropped' = any(review_flags) order by id`)).toEqual([{ id: 'h2' }, { id: 'h3' }]);
   });
 
-  it('g2-09 a receipt number without a numeric tail does not break the month export', async () => {
+  it('a receipt number without a numeric tail does not break the month export', async () => {
     await settings(w);
     await sale(w, 's1');
     const e = await errorOf(sale(w, 's2', { receipt_no: 'T1-ABC' }));
@@ -276,7 +276,7 @@ describe('g2 e-invoice re-export, later changes and odd input', () => {
     expect(await errorOf(preview(w).then((p) => p.documents.length))).toMatch(/^ANSWERED/);
   });
 
-  it('g2-10 lapsed shop: export allowed, details and buyers frozen', async () => {
+  it('lapsed shop: export allowed, details and buyers frozen', async () => {
     await settings(w);
     await sale(w, 's1');
     await w.db.query(`update shops set plan = 'starter', plan_status = 'canceled', trial_ends_at = null, current_period_end = now() - interval '60 days' where id = $1`, [DEFAULT_SHOP]);

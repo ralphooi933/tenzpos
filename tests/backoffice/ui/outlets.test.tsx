@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { markPaired } from '../../server/fixtures';
 import type { PGlite } from '@electric-sql/pglite';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -145,6 +146,7 @@ describe('outlets in the back office', () => {
     it('Devices: shows each tablet\'s outlet and moves it', async () => {
       const user = userEvent.setup();
       const u = await addFreshUser(db, false);
+      await markPaired(db, u.userId);
       await provisionDevice(deps, u.email, 'T1');
       renderBo(<Devices />, deps);
       const li = (await screen.findByText('T1')).closest('li')!;

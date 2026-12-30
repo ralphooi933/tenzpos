@@ -2,6 +2,7 @@ import { ValidationError } from '../../counter/services/errors';
 import { toCamel } from '../../counter/sync/mapping';
 import { GatewayError, selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { alreadySaved } from './saved';
 
 export interface StockRow {
   variantId: string;
@@ -115,12 +116,12 @@ export async function loadStock(deps: BoDeps): Promise<StockRow[]> {
 /**
  * Adds an owner adjustment (signed, not zero). `expectedOnHand`, when given, is what the owner
  * counted against: the server refuses if the on-hand has moved since, so a sale made during the
- * count is not overwritten. Both ids come from newId, so retrying this call is a new adjustment,
- * never a repeat of an old one.
+ * count is not overwritten. `formId` is the open form's (ui/useFormId): sent again after a lost answer,
+ * the server does it once and this says it was already saved.
  */
 export async function adjustStock(
   deps: BoDeps,
-  a: { variantId: string; deltaQty: number; reason: string; staffId: string; expectedOnHand?: number; outletId?: string },
+  a: { variantId: string; deltaQty: number; reason: string; staffId: string; expectedOnHand?: number; outletId?: string; formId?: string },
 ): Promise<{ onHand: number }> {
   if (!Number.isInteger(a.deltaQty) || a.deltaQty === 0 || Math.abs(a.deltaQty) > MAX_ADJUSTMENT) {
     throw new ValidationError(REASONS['bad quantity']!);
@@ -129,7 +130,7 @@ export async function adjustStock(
   if (reason === '') throw new ValidationError(REASONS['reason required']!);
   const payload: Record<string, unknown> = {
     id: deps.newId(),
-    request_id: deps.newId(),
+    request_id: a.formId ?? deps.newId(),
     variant_id: a.variantId,
     qty: a.deltaQty,
     reason,
@@ -138,22 +139,17 @@ export async function adjustStock(
   if (a.expectedOnHand !== undefined) payload.expected_on_hand = a.expectedOnHand;
   // A shop with more than one outlet must say which one the adjustment is for (the server refuses without it).
   if (a.outletId) payload.outlet_id = a.outletId;
-  let res: { status: string; onHand?: number };
+  let res: { status: string; onHand?: number; qty?: number; at?: string };
   try {
-    res = await deps.gw.rpc<{ status: string; onHand?: number }>('bo_adjust_stock', { p: payload });
+    res = await deps.gw.rpc<typeof res>('bo_adjust_stock', { p: payload });
   } catch (e) {
     if (e instanceof GatewayError && e.kind === 'rejected') throw new ValidationError(REASONS[e.reason] ?? e.reason);
     throw e;
   }
-  if (typeof res.onHand === 'number') return { onHand: res.onHand };
-  // A replayed request: nothing was written; read what is there.
-  const [row] = a.outletId
-    ? await deps.gw.select('stock_levels_by_outlet', {
-        filters: [{ col: 'variant_id', op: 'eq', value: a.variantId }, { col: 'outlet_id', op: 'eq', value: a.outletId }],
-        limit: 1,
-      })
-    : await deps.gw.select('stock_levels', { filters: [{ col: 'variant_id', op: 'eq', value: a.variantId }], limit: 1 });
-  return { onHand: row ? stockRow(row).onHand : 0 };
+  if (res.status === 'duplicate') {
+    throw alreadySaved(res.at, res.qty === undefined ? 'This' : `A change of ${res.qty > 0 ? '+' : ''}${res.qty}`);
+  }
+  return { onHand: res.onHand ?? 0 };
 }
 
 /** The low-stock level a variant warns at (whole number, 0 or more). Reaches the tablet by sync. */
@@ -167,6 +163,11 @@ export async function setThreshold(deps: BoDeps, variantId: string, threshold: n
     [{ col: 'id', op: 'eq', value: variantId }],
   );
   if (updated.length === 0) throw new ValidationError(REASONS['unknown variant']!);
+}
+
+/** Who an adjustment can be recorded under (row security hides the staff list from a "stock" manager). */
+export async function stockOwners(deps: BoDeps): Promise<Array<{ id: string; name: string }>> {
+  return deps.gw.rpc<Array<{ id: string; name: string }>>('bo_stock_owners');
 }
 
 /** A variant's latest stock movements, newest first. */

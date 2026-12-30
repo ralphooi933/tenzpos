@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { markPaired } from './fixtures';
 import type { PGlite } from '@electric-sql/pglite';
 import { addAuthUser, addUser, as, sharedServer } from './harness';
 
@@ -54,6 +55,8 @@ describe('privileges under Supabase-like default grants', () => {
       ...['floor_areas', 'dining_tables', 'open_orders', 'open_order_lines', 'open_order_voids'].map((t) => `authenticated:${t}:SELECT`),
       ...['kitchen_stations', 'kitchen_category_routes', 'kitchen_item_routes'].map((t) => `authenticated:${t}:SELECT`),
       'authenticated:device_outlet_assignments:SELECT',
+      // Cash drawers and which tablet uses which: read only; written by the server's own functions.
+      ...['cash_drawers', 'device_drawers'].map((t) => `authenticated:${t}:SELECT`),
       'authenticated:shift_edits:SELECT',
       'authenticated:history_purges:SELECT',
       'authenticated:purged_sales:SELECT',
@@ -65,7 +68,6 @@ describe('privileges under Supabase-like default grants', () => {
       'authenticated:loyalty_settings:DELETE',
       ...dml.map((p) => `authenticated:member_tiers:${p}`),
       ...dml.map((p) => `authenticated:report_settings:${p}`),
-      'authenticated:shops:SELECT',
       'authenticated:shop_members:SELECT',
       'authenticated:user_prefs:SELECT',
       'authenticated:shop_invites:SELECT',
@@ -81,7 +83,9 @@ describe('privileges under Supabase-like default grants', () => {
       // lines are never read directly (bo_stocktake_get hides a blind count's expected quantities); every write is an RPC.
       ...['stock_transfers', 'stock_transfer_lines', 'stock_in_transit', 'stock_takes'].map((t) => `authenticated:${t}:SELECT`),
       ...dml.map((p) => `authenticated:shop_roles:${p}`),
-      ...[...catalog, 'stock_movements'].flatMap((t) => dml.map((p) => `authenticated:${t}:${p}`)),
+      // Items and variants are archived, never deleted; stock history is written by the server only.
+      ...catalog.flatMap((t) => dml.filter((p) => p !== 'DELETE' || (t !== 'items' && t !== 'variants')).map((p) => `authenticated:${t}:${p}`)),
+      'authenticated:stock_movements:SELECT',
       ...readOnly.map((t) => `authenticated:${t}:SELECT`),
       ...['SELECT', 'UPDATE'].map((p) => `authenticated:owner_flags:${p}`),
     ].sort();
@@ -164,6 +168,7 @@ describe('device provisioning guards', () => {
 
   it('refuses a device id held by another user', async () => {
     const other = await addAuthUser(db);
+    await markPaired(db, other);
     await expect(
       as(db, owner, (tx) => tx.query('select provision_device($1, $2)', [other, 'T1'])),
     ).rejects.toThrow('rejected: device id in use');

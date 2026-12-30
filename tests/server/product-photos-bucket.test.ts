@@ -73,9 +73,31 @@ describe('product-photos bucket migration', () => {
     await db.query(`delete from storage.objects`);
   });
 
-  it('lets anyone read the bucket', async () => {
+  // A public bucket serves a picture by its address without any policy; this policy is only for listing.
+  it('lists only your own shop\'s folder', async () => {
+    const other = await addShop(db, 'Third');
+    const otherOwner = await addUser(db, 'owner', undefined, other);
     await as(db, owner, (tx) => put(tx));
-    expect((await as(db, null, (tx) => tx.query(`select 1 from storage.objects`))).rows).toHaveLength(1);
+    const list = (u: string | null) => as(db, u, async (tx) => (await tx.query(`select 1 from storage.objects`)).rows.length);
+    expect([await list(owner), await list(otherOwner), await list(device), await list(null)]).toEqual([1, 0, 0, 0]);
+    await db.query(`delete from storage.objects`);
+  });
+
+  it('asks a limited manager for "catalog" on item pictures and "settings" on logos and payment pictures', async () => {
+    const manager = async (perm: string) => {
+      const u = await addUser(db, 'manager');
+      await db.query(`insert into shop_roles (id, shop_id, name, permissions) values ($1, $2, $1, $3)`, [`r-${perm}`, DEFAULT_SHOP, [perm]]);
+      await db.query(`update shop_members set role_id = $1 where user_id = $2`, [`r-${perm}`, u]);
+      return u;
+    };
+    const [catalog, settings, reports] = [await manager('catalog'), await manager('settings'), await manager('reports')];
+    const can = (u: string, name: string) =>
+      as(db, u, (tx) => tx.query(`insert into storage.objects (bucket_id, name) values ('product-photos', $1)`, [`${DEFAULT_SHOP}/${name}`])).then(() => true, () => false);
+    expect([await can(catalog, 'a1.png'), await can(catalog, 'logo-1.png'), await can(catalog, 'payment-qr-1.png')]).toEqual([true, false, false]);
+    expect([await can(settings, 'a2.png'), await can(settings, 'logo-2.png'), await can(settings, 'payment-qr-2.png')]).toEqual([false, true, true]);
+    expect(await can(reports, 'a3.png')).toBe(false);
+    await as(db, reports, (tx) => tx.query(`delete from storage.objects`));
+    expect((await db.query(`select 1 from storage.objects`)).rows).toHaveLength(3);
     await db.query(`delete from storage.objects`);
   });
 

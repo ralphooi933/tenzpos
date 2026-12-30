@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import type { Deps } from '../../../counter/services/deps';
 import { deviceWord } from '../../../counter/native/platform';
 import { verifyOwnerPin } from '../../../counter/services/pin';
-import { PinError } from '../../../counter/services/errors';
+import { lockedMessage, PinError } from '../../../counter/services/errors';
 import { BrandLogo, Button, errorBoxClass, inputClass } from '../../../ui';
 import type { OpenOptions } from '../../database';
 import { DriveClient, DriveError, type DriveFile, type DriveOptions } from '../drive';
@@ -65,7 +65,7 @@ export function RestoreScreen({ deps, platform, existing, onCancel, onBegin, onD
         e instanceof BackupError || e instanceof DriveError
           ? e.message
           : e instanceof PinError
-            ? e.reason === 'locked' ? 'Too many tries. Wait 5 minutes.' : 'That is not the owner PIN.'
+            ? e.reason === 'locked' ? `${lockedMessage(e)}.` : 'That is not the owner PIN.'
             : `That did not work. Nothing on this ${deviceWord()} has changed. Try again; if the ${deviceWord()} is full, delete some ${deviceWord() === 'computer' ? 'files' : 'photos or apps'} first.`,
       );
     } finally {

@@ -237,7 +237,8 @@ export async function writeSale(deps: Deps, args: CompleteSaleArgs): Promise<Sal
   const toKitchen: TicketLine[] = [];
   const kitchen = source === 'counter' && !args.tableOrder;
   for (const [lineIndex, pl] of pricedLines.entries()) {
-    const variant = ctx.variants[pl.variantId]!;
+    // A line fixed when ordered may be of a size archived since.
+    const variant = (ctx.variants[pl.variantId] ?? ctx.allVariants?.[pl.variantId])!;
     const item = await db.items.get(variant.itemId);
     if (!item) throw new ValidationError(`Item ${variant.itemId} not found`);
     const saleLine: SaleLine = {
@@ -370,12 +371,18 @@ async function useDeposit(deps: Deps, sale: Sale, held: LocalDeposit, returnedSe
   }
 }
 
-/** This tablet's next queue number; the count starts again each business day (Malaysia time). Call inside the sale's transaction. */
+/** How many business days keep their last queue number, so a wrong clock cannot give one out twice. */
+const QUEUE_DAYS = 7;
+
+/** This tablet's next queue number; each business day (Malaysia time) counts for itself. Call inside the sale's transaction. */
 async function nextQueueNo(deps: Deps, deviceId: string, createdAt: string): Promise<string> {
   const date = toMyt(new Date(createdAt)).dateISO;
-  const prev = (await deps.db.meta.get('queueSeq'))?.value as { date: string; seq: number } | undefined;
-  const seq = prev?.date === date ? prev.seq + 1 : 1;
-  await deps.db.meta.put({ key: 'queueSeq', value: { date, seq } });
+  type Day = { date: string; seq: number };
+  const stored = (await deps.db.meta.get('queueSeq'))?.value as Day | Day[] | undefined;
+  // One day alone is what earlier versions stored. Kept in the order last used: the oldest go first.
+  const days = stored === undefined ? [] : Array.isArray(stored) ? stored : [stored];
+  const seq = (days.find((d) => d.date === date)?.seq ?? 0) + 1;
+  await deps.db.meta.put({ key: 'queueSeq', value: [...days.filter((d) => d.date !== date), { date, seq }].slice(-QUEUE_DAYS) });
   return formatQueueNo(deviceId, seq);
 }
 

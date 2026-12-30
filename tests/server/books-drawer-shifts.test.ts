@@ -1,11 +1,16 @@
 // Drawer money where shifts, outlets and the books' first day meet.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { at, dayOf, DEFAULT_SHOP, enable, push, q, randomUUID, setup, write } from './books-drawer-kit';
+import { as } from './harness';
 const k = setup();
 beforeEach(async () => { await k.begin(); });
 const open = (cash: number) => write(k.s, { op: 'opening', amounts: { cash } });
+/** The owner says T2 uses T1's drawer, before either has opened a shift. */
+async function share() { await as(k.s.db, k.s.owner, (tx) => tx.query(`select bo_set_device_drawer('T2', 'T1')`)); }
 
-describe('two tablets at one counter: an outlet has one open shift at a time, so they share its drawer', () => {
+describe('two tablets set to share one drawer: it has one open shift at a time', () => {
+  // The owner says T2 uses T1's drawer, before either has opened a shift.
+  beforeEach(share);
   it('T1 in the morning and T2 in the evening', async () => {
     await enable(k.s, 20); await open(10000);
     await k.shift('m1', 'T1', at(5, 8), 10000, at(5, 14), 10000, 10000);
@@ -44,7 +49,7 @@ describe('the start of the books (each till in its own outlet)', () => {
     await k.shift('a', 'T1', at(18, 9), 50000, at(18, 21), 50000, 50000);
     expect(await k.books('cash', 'drawer_open')).toEqual({ cash: 80000, drawer_open: 0 });
   });
-  it('S1: one till\'s shift runs over midnight into the first day, the other till opens normally', async () => {
+  it('one till\'s shift runs over midnight into the first day, the other till opens normally', async () => {
     await k.shift('b', 'T2', at(21, 18), 30000, at(20, 1), 30000, 30000);
     await enable(k.s, 20); await open(80000);
     await k.shift('a', 'T1', at(20, 9), 50000, at(20, 21), 50000, 50000);
@@ -57,7 +62,7 @@ describe('the start of the books (each till in its own outlet)', () => {
     await k.shift('a', 'T1', at(18, 9), 50000, at(18, 21), 50000, 50000);
     expect(await k.books('cash', 'drawer_open')).toEqual({ cash: 80000, drawer_open: 0 });
   });
-  it('S2: the second till\'s first float carried from the first till\'s last closing before the start', async () => {
+  it('the second till\'s first float carried from the first till\'s last closing before the start', async () => {
     await k.shift('a0', 'T1', at(21, 9), 50000, at(21, 21), 50000, 50000);
     await enable(k.s, 20); await open(50000);
     await k.shift('a', 'T1', at(20, 9), 40000, at(20, 21), 40000, 40000);
@@ -75,7 +80,7 @@ describe('the start of the books (each till in its own outlet)', () => {
     await k.shift('a', 'T1', at(20, 9), 10000, at(20, 21), 10000, 10000);
     expect(await k.books('cash', 'drawer_open')).toEqual({ cash: 10000, drawer_open: 0 });
   });
-  it('S3: money said to be from before the start, then the start moves before it', async () => {
+  it('money said to be from before the start, then the start moves before it', async () => {
     await enable(k.s, 10);
     await k.shift('a', 'T1', at(12, 9), 10000, at(12, 21), 10000, 10000);
     await k.expense({ date: dayOf(11), amount_sen: 3000 });
@@ -90,7 +95,7 @@ describe('the start of the books (each till in its own outlet)', () => {
 
 describe('shifts', () => {
   // Shift a runs over midnight: opened at 23:00 yesterday, with the top-up taken at 00:00 today.
-  it('S4: a shift closed by itself when the next opened, with a cash top-up in it', async () => {
+  it('a shift closed by itself when the next opened, with a cash top-up in it', async () => {
     await enable(k.s, 20);
     await push(k.s.db, k.s.t1, 'sync_push_member', { action_id: randomUUID(), member: { id: 'm1', device_id: 'T1', phone: '+60123456789', name: 'Mei' } });
     await k.shift('a', 'T1', at(1, 23), 10000, null, null, null);
@@ -107,7 +112,7 @@ describe('shifts', () => {
     await k.shift('b', 'T1', new Date().toISOString(), 15000, null, null, null);
     expect(await k.books('cash', 'drawer_open')).toEqual({ cash: 15000, drawer_open: 0 });
   });
-  it('S5: a count short, explained, then corrected to over: the list shows the rest', async () => {
+  it('a count short, explained, then corrected to over: the list shows the rest', async () => {
     await enable(k.s, 20);
     await k.shift('a', 'T1', at(5, 9), 0, at(5, 21), 10000, 5000);
     await k.expense({ amount_sen: 5000, date: dayOf(5), link: { kind: 'count', id: 'a' } });
@@ -116,7 +121,7 @@ describe('shifts', () => {
     expect(await k.items()).toEqual([['count', 'a', 5000, 5000]]);
     expect((await k.drawer()).records).toHaveLength(1);
   });
-  it('S6: a record larger than one till record can still be named for the second', async () => {
+  it('a record larger than one till record can still be named for the second', async () => {
     await enable(k.s, 20);
     await k.shift('a', 'T1', at(5, 9), 10000, null, null, null);
     await k.cash('m1', 'a', 'T1', 'cash_out', 5000, at(5, 10));
@@ -128,7 +133,7 @@ describe('shifts', () => {
 });
 
 describe('after the till is no longer used', () => {
-  it('S7: an event shop pays from the takings a week after the last closing', async () => {
+  it('an event shop pays from the takings a week after the last closing', async () => {
     await enable(k.s, 30);
     await k.shift('a', 'T1', at(20, 9), 0, at(20, 21), 50000, 50000);
     await k.cash('m', 'a', 'T1', 'cash_in', 50000, at(20, 12));
@@ -148,7 +153,7 @@ describe('after the till is no longer used', () => {
 });
 
 describe('rights', () => {
-  it('S8: a manager who may not say "before the books" may not cancel it either', async () => {
+  it('a manager who may not say "before the books" may not cancel it either', async () => {
     const { manager, limit } = await import('../server/books-ap-kit');
     await enable(k.s, 20);
     const m = await manager(k.s); await limit(k.s, m, ['bookkeeping']);
@@ -159,7 +164,7 @@ describe('rights', () => {
 });
 
 describe('two tablets taking turns at one drawer', () => {
-  beforeEach(async () => { await enable(k.s, 20); await open(10000); });
+  beforeEach(async () => { await share(); await enable(k.s, 20); await open(10000); });
   const turns = async (days: number) => { for (let d = days; d > 0; d -= 1) { await k.shift(`m${d}`, 'T1', at(d, 8), 10000, at(d, 14), 10000, 10000); await k.shift(`e${d}`, 'T2', at(d, 15), 10000, at(d, 22), 10000, 10000); } };
 
   it('taken to the bank at each closing by the other tablet: cash follows the one drawer', async () => {
@@ -176,7 +181,7 @@ describe('two tablets taking turns at one drawer', () => {
     expect(await k.books('cash', 'drawer_open', 'opening_difference')).toEqual({ cash: 10000, drawer_open: 0, opening_difference: -10000 });
     expect(await k.items()).toEqual([]);
   });
-  it('S9: the till tried on one day only, then costs written by hand for months', async () => {
+  it('the till tried on one day only, then costs written by hand for months', async () => {
     await k.shift('try', 'T1', at(15, 9), 10000, at(15, 10), 10000, 10000);
     // What the screen chooses for each of these.
     for (const d of [10, 5, 2]) await k.expense({ date: dayOf(d), amount_sen: 2000, after_shift_id: 'try' });

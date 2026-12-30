@@ -61,7 +61,7 @@ export function checkDist(exists) {
  * Strings that only the offline demo contains (its banner, saved-database name and sample shop id). None may reach a production
  * build. PGlite itself does ship: Solo mode runs the real server on the device with it.
  */
-export const DEMO_MARKERS = ['bakery-bo-demo', 'backoffice/demo', '00000000-0000-4000-8000-0000000000e1', 'DEMO — nothing is saved online'];
+export const DEMO_MARKERS = ['tenzpos-bo-demo', 'backoffice/demo', '00000000-0000-4000-8000-0000000000e1', 'DEMO — nothing is saved online'];
 
 /**
  * `files` is a list of { path, data } for every file of a production build (data a Buffer or string).

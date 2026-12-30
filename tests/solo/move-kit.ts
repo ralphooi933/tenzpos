@@ -186,6 +186,15 @@ export async function fakeServer(server: PGlite): Promise<FakeServer> {
       counts.set(name, n);
       const f = self.fail?.(name, n);
       if (f) throw f;
+      // A login made by hand is for a server without the device-pair function (a self-hosted one): the hosted rule
+      // that only pairing's logins become tablets does not apply there, so the fake counts it as pairing's.
+      if (name === 'bo_provision_device') {
+        await server.query(
+          `insert into app.device_pairings (shop_id, device_id, kind, created_by, user_id, used_at)
+             select p.active_shop_id, 'TEST', 'device', u.id, u.id, now() from auth.users u, public.user_prefs p where u.email = $1 and p.user_id = $2`,
+          [(args as { p_email: string }).p_email, userId],
+        );
+      }
       let answer: unknown;
       try {
         answer = await call(server, userId, name, args);

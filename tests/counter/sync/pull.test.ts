@@ -278,7 +278,7 @@ describe('pull races and local-only fields', () => {
   });
 });
 
-describe('pulled pre-orders (Review Focus 4)', () => {
+describe('pulled pre-orders', () => {
   const preorderRow = async (id: string) =>
     (await server.query<Record<string, unknown>>('select * from preorders where id = $1', [id])).rows[0]!;
 
@@ -323,7 +323,7 @@ describe('pulled pre-orders (Review Focus 4)', () => {
     expect(conflicts[0]).toMatchObject({ kind: 'pull_preorder', recordId: p.id, local, server: { notes: 'back office', version: 3 } });
   });
 
-  it('item 12: an older or identical server row with a pending push is not a conflict', async () => {
+  it('an older or identical server row with a pending push is not a conflict', async () => {
     const p = await pushedPreorder();
     // The tablet is ahead (v3 queued); the server still has v1 and sends it again.
     const local = { ...(await deps.db.preorders.get(p.id))!, status: 'ready' as const, version: 3 };
@@ -343,7 +343,7 @@ describe('pulled pre-orders (Review Focus 4)', () => {
   });
 });
 
-describe('staged full resync (item 8)', () => {
+describe('staged full resync', () => {
   it('a failure on page 2 leaves the old catalog, staff and cursor as they were', async () => {
     await pull();
     const before = {

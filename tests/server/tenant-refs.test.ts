@@ -34,7 +34,7 @@ const NOT_TENANT_REFS = new Set([
   'source_id', 'posted_by',
   // bank and cash: an upload's own id, and the receipt photo (no photo table until bill photos are merged)
   'batch_id', 'photo_id',
-  'movement_id', // a stock record of an invoice (B4): history clean-up removes old movements
+  'movement_id', // a stock record of an invoice: history clean-up removes old movements
 ]);
 // A column's tenant parent when its name does not say so.
 const TABLES_FOR_NAME: Record<string, string[]> = {
@@ -51,6 +51,7 @@ const TABLES_FOR_NAME: Record<string, string[]> = {
   station_id: ['kitchen_stations'], ticket_id: ['kitchen_tickets'], void_id: ['open_order_voids'],
   area_id: ['floor_areas'], table_id: ['dining_tables'], order_id: ['open_orders'],
   export_id: ['einvoice_exports'], doc_id: ['einvoice_export_docs'],
+  drawer_id: ['cash_drawers'],
   transfer_id: ['stock_transfers'], stocktake_id: ['stock_takes'], from_outlet_id: ['outlets'], to_outlet_id: ['outlets'],
 };
 

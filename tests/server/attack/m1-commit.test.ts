@@ -10,7 +10,7 @@ beforeAll(async () => {
 const noDashes = (id: string) => id.replace(/-/g, '');
 
 describe('a commit that fails', () => {
-  it('leaves every row of the target shop as it was (Codex P1: held up)', async () => {
+  it('leaves every row of the target shop as it was', async () => {
     const cat = randomUUID();
     const files: Array<[string, Record<string, Row[]>]> = [
       ['totals differ', { staff: [boss()] }],
@@ -80,7 +80,7 @@ describe('a shop that normal use could never make', () => {
   });
 });
 
-describe('things that held up', () => {
+describe('what an import cannot reach', () => {
   it('writes for the shop being imported, not the one the owner is working in', async () => {
     const a = await k.newOwner('First');
     const { TERMS_VERSION } = await import('../../../src/shared/terms');

@@ -4,7 +4,7 @@
 // cash; a corrected float; and the check at every stage, not only at the end.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bill, pay, supplier } from './books-ap-kit';
-import { refundAction, saleAction } from './fixtures';
+import { refundAction, saleAction, purgeProof } from './fixtures';
 import { at, bal, dayOf, DEFAULT_SHOP, enable, postAll, push, q, randomUUID, rid, setup, unbalanced, write } from './books-drawer-kit';
 
 const k = setup();
@@ -196,7 +196,7 @@ describe.each([2, 5, 8])('seed %i', (seed) => {
     await check('start moved earlier');
     // History clean-up deletes every shift. The next one in each outlet is still compared with what its drawer was left with.
     await k.s.db.exec(`insert into device_status (device_id, reported_at, pending_actions, problems) values ('T1', now(), 0, 0), ('T2', now(), 0, 0) on conflict do nothing`);
-    await push(k.s.db, k.s.owner, 'bo_delete_history', { request_id: randomUUID(), staff_id: 'own1', before_date: dayOf(1), confirm: `DELETE HISTORY BEFORE ${dayOf(1)}` });
+    await push(k.s.db, k.s.owner, 'bo_delete_history', purgeProof({ request_id: randomUUID(), staff_id: 'own1', before_date: dayOf(1), confirm: `DELETE HISTORY BEFORE ${dayOf(1)}` }));
     expect(await q(k.s, 'select 1 from shifts')).toEqual([]);
     await check('history deleted');
     for (const dev of ['T1', 'T2'] as const) await k.shift(`after-${dev}`, dev, at(0, 0), have[dev], null, null, null);

@@ -187,7 +187,10 @@ describe('Pickups day list', () => {
     await user.type(dlg.getByLabelText('Percent'), '10');
     await user.type(dlg.getByLabelText('Reason'), 'regular customer');
     await user.click(dlg.getByRole('button', { name: 'Save' }));
-    expect(pay.getByTestId('payment-total')).toHaveTextContent('RM 61.20');
+    // The signed-in cashier may not discount: a manager (here the owner) allows it.
+    const ask = within(await screen.findByRole('dialog', { name: /Ask a manager/ }));
+    for (const k of '111111') await user.click(ask.getByRole('button', { name: k }));
+    await waitFor(() => expect(pay.getByTestId('payment-total')).toHaveTextContent('RM 61.20'));
     await user.click(pay.getByRole('button', { name: 'Card' }));
     await user.click(pay.getByRole('button', { name: 'Collect & pay' }));
     await screen.findByRole('dialog', { name: 'Receipt' });

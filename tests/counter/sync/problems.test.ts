@@ -11,7 +11,7 @@ import { addUser, sharedServer } from '../../server/harness';
 import { testDeps } from '../helpers';
 import { pgliteTransport, seedServerFromDexie } from './pgliteTransport';
 
-/* Fix wave item 11: the owner re-queues or dismisses rows the server rejected. */
+/* The owner re-queues or dismisses rows the server rejected. */
 
 const OWNER_PIN = '111111';
 type T = ReturnType<typeof testDeps>;

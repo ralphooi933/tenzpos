@@ -15,6 +15,7 @@ import { Section } from './SettingsSection';
 export function OrderTypesForm() {
   const deps = useBoDeps();
   const [form, setForm] = useState<OrderSettings | null>(null);
+  const [was, setWas] = useState<OrderSettings | undefined>(undefined);
   const [rate, setRate] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -27,6 +28,7 @@ export function OrderTypesForm() {
       .then((o) => {
         if (!live) return;
         setForm(o);
+        setWas(o);
         setRate(formatBp(o.serviceChargeBp));
       })
       .catch((e: unknown) => {
@@ -59,7 +61,8 @@ export function OrderTypesForm() {
     }
     setBusy(true);
     try {
-      await saveOrderSettings(deps, { ...form, serviceChargeBp: rateBp });
+      await saveOrderSettings(deps, { ...form, serviceChargeBp: rateBp }, was);
+      setWas(await loadOrderSettings(deps));
       setSaved(true);
     } catch (err) {
       setSaveError(reasonOf(err));
@@ -156,6 +159,7 @@ const WEEKDAYS: ReadonlyArray<{ day: number; name: string }> = [
 export function OperatingDaysForm() {
   const deps = useBoDeps();
   const [loaded, setLoaded] = useState(false);
+  const [was, setWas] = useState<ClosedDays | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [holidays, setHolidays] = useState<string[]>([]);
@@ -172,6 +176,7 @@ export function OperatingDaysForm() {
         if (!live) return;
         setWeekdays(d.closedWeekdays);
         setHolidays(d.holidays);
+        setWas(d);
         setLoaded(true);
       })
       .catch((e: unknown) => {
@@ -209,7 +214,8 @@ export function OperatingDaysForm() {
     changed();
     setBusy(true);
     try {
-      await saveClosedDays(deps, { closedWeekdays: weekdays, holidays });
+      await saveClosedDays(deps, { closedWeekdays: weekdays, holidays }, was);
+      setWas(await loadClosedDays(deps));
       setSaved(true);
     } catch (err) {
       setSaveError(reasonOf(err));

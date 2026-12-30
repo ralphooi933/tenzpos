@@ -53,7 +53,7 @@ function slips(e: string, encode?: (s: string) => string, width: 32 | 48 = 32): 
 }
 
 describe('hostile text on slips', () => {
-  it('HELD no field can put a cut, a drawer pulse or any other command in the bytes', () => {
+  it('no field can put a cut, a drawer pulse or any other command in the bytes', () => {
     for (const e of EVIL) {
       for (const width of [32, 48] as const) {
         for (const rows of slips(e, undefined, width)) expect(parse(encodeReceipt(rows, { width, cut: 'full' }))).toEqual({ cuts: 1, kicks: 0 });
@@ -61,7 +61,7 @@ describe('hostile text on slips', () => {
     }
   });
 
-  it('HELD no field can add an element, an attribute or a script to the printed page', () => {
+  it('no field can add an element, an attribute or a script to the printed page', () => {
     for (const e of EVIL) {
       const encoder = createTextEncoder(toPrinterAscii);
       for (const rows of slips(e, encoder.encode)) {

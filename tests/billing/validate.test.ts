@@ -31,7 +31,7 @@ describe('validate', () => {
   });
 });
 
-describe('stripe client errors (finding 7)', () => {
+describe('stripe client errors', () => {
   it('throws a stable code only, never Stripe message text', async () => {
     const f = (async () => new Response(JSON.stringify({ error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer: cus_secret123' } }), { status: 400 })) as typeof fetch;
     const c = createStripeClient({ secretKey: 'sk_test_x', fetch: f });

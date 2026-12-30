@@ -41,8 +41,8 @@ function rng(seed: number) {
 interface MLine { qty: number; variant: string; voided: number; paid: number }
 interface MOrder { table: string; status: string; into?: string; lines: Map<string, MLine> }
 
-describe('g3 open orders, two tablets', () => {
-  it('g3-01 two offline payments of the same units in either order keep both sales and flag the second', async () => {
+describe('open orders, two tablets', () => {
+  it('two offline payments of the same units in either order keep both sales and flag the second', async () => {
     for (const [i, first] of ['T1', 'T2'].entries()) {
       const o = `o${i}`;
       await send('T1', o, [orderLine(`l${i}`, 'v1', 2)]);
@@ -55,7 +55,7 @@ describe('g3 open orders, two tablets', () => {
     }
   });
 
-  it('g3-02 a payment listing the same line twice, and one for lines of another table\'s order, are flagged', async () => {
+  it('a payment listing the same line twice, and one for lines of another table\'s order, are flagged', async () => {
     await send('T1', 'o1', [orderLine('l1')]);
     await send('T1', 'o2', [orderLine('l2')], [], w.tables[1]);
     await dev(w, 'sync_push_sale', payment('s1', 'o1', [['l1', 1], ['l1', 1]]));
@@ -65,7 +65,7 @@ describe('g3 open orders, two tablets', () => {
     expect(await status('o2')).toBe('open');
   });
 
-  it('g3-03 void then pay and pay then void of the same unit: never both silently', async () => {
+  it('void then pay and pay then void of the same unit: never both silently', async () => {
     await send('T1', 'o1', [orderLine('l1')]);
     await send('T2', 'o1', [], [voidRow('v1x', 'l1')]);
     await dev(w, 'sync_push_sale', payment('s1', 'o1', [['l1', 1]]));
@@ -75,7 +75,7 @@ describe('g3 open orders, two tablets', () => {
     expect(await errorOf(send('T2', 'o2', [], [voidRow('v2x', 'l2')], w.tables[1]))).toMatch(/nothing left/);
   });
 
-  it('g3-04 a paid-up order that an offline tablet adds to opens again beside the table\'s new order, nothing lost', async () => {
+  it('a paid-up order that an offline tablet adds to opens again beside the table\'s new order, nothing lost', async () => {
     await send('T1', 'o1', [orderLine('l1')]);
     await dev(w, 'sync_push_sale', payment('s1', 'o1', [['l1', 1]]));
     await send('T1', 'o2', [orderLine('l2')]);
@@ -85,7 +85,7 @@ describe('g3 open orders, two tablets', () => {
     expect(await status('o1')).toBe('open');
   });
 
-  it('g3-05 rounds, voids and payments that arrive after a merge (and a second merge) land on the live order', async () => {
+  it('rounds, voids and payments that arrive after a merge (and a second merge) land on the live order', async () => {
     await send('T1', 'a', [orderLine('l1', 'v1', 2)]);
     await send('T1', 'b', [orderLine('l2')], [], w.tables[1]);
     await send('T1', 'c', [orderLine('l3')], [], w.tables[2]);
@@ -104,7 +104,7 @@ describe('g3 open orders, two tablets', () => {
   });
 
   for (let seed = 1; seed <= 24; seed++) {
-    it(`g3-06 random two-tablet run ${seed} matches the model`, async () => {
+    it(`random two-tablet run ${seed} matches the model`, async () => {
       const r = rng(seed * 7919);
       const model = new Map<string, MOrder>();
       const flagged = new Map<string, boolean>();
@@ -252,7 +252,7 @@ describe('g3 open orders, two tablets', () => {
     });
   }
 
-  it('g3-07 a shift closed over open tables offline (opened and closed before syncing) is flagged', async () => {
+  it('a shift closed over open tables offline (opened and closed before syncing) is flagged', async () => {
     await send('T1', 'o1', [orderLine('l1', 'v1', 1, { added_at: '2026-11-21T03:00:00.000Z' })]);
     const closed = shift('sh9', { closed_at: new Date().toISOString(), closed_by: 'stf1', counted_cash_sen: 0, expected_cash_sen: 0 });
     await dev(w, 'sync_push_shift', shiftAction(closed));
@@ -260,13 +260,13 @@ describe('g3 open orders, two tablets', () => {
     expect(f.map((x) => x.kind)).toContain('shift_open_orders');
   });
 
-  it('g3-08 a second shift close flag cannot be hidden by naming any id as the approver', async () => {
+  it('a second shift close flag cannot be hidden by naming any id as the approver', async () => {
     await send('T1', 'o1', [orderLine('l1')]);
     await dev(w, 'sync_push_shift', { ...shiftAction(shift('sh1', { closed_at: new Date().toISOString(), closed_by: 'stf1', counted_cash_sen: 0, expected_cash_sen: 0 }), 1), orders_override_by: 'nobody' });
     expect((await rows(w, `select kind from owner_flags where record_id = 'sh1' and kind = 'shift_open_orders'`)).length).toBe(1);
   });
 
-  it('g3-09 a move or merge with a version from before a payment is refused', async () => {
+  it('a move or merge with a version from before a payment is refused', async () => {
     await send('T1', 'o1', [orderLine('l1', 'v1', 2)]);
     await send('T1', 'o2', [orderLine('l2')], [], w.tables[1]);
     const before = (await floor()).orders;
@@ -276,7 +276,7 @@ describe('g3 open orders, two tablets', () => {
     expect(await errorOf(dev(w, 'order_merge', { source_id: 'o2', target_id: 'o1', source_version: v('o2'), target_version: v('o1'), staff_id: 'stf1' }))).toMatch(/changed/);
   });
 
-  it('g3-10 a QR order accepted on two tablets at once, onto a table with an offline tablet\'s order, gives the lines once', async () => {
+  it('a QR order accepted on two tablets at once, onto a table with an offline tablet\'s order, gives the lines once', async () => {
     await place(w, body(w));
     const id = (await rows(w, 'select id from qr_orders'))[0].id;
     await Promise.all([dev(w, 'qr_decide', { id, accept: true, staff_id: 'stf1' }), dev(w, 'qr_decide', { id, accept: true, staff_id: 'stf1' }, w.t2)]);
@@ -286,7 +286,7 @@ describe('g3 open orders, two tablets', () => {
     expect((await rows(w, `select 1 from kitchen_ticket_lines where kind = 'new'`)).length).toBe(2);
   });
 
-  it('g3-11 voiding the sale that paid a table puts its lines back to pay', async () => {
+  it('voiding the sale that paid a table puts its lines back to pay', async () => {
     await send('T1', 'o1', [orderLine('l1')]);
     await dev(w, 'sync_push_sale', payment('s1', 'o1', [['l1', 1]]));
     const void_ = refundAction('r1', 's1', [['s1-l0', 1]], { is_void: true, method: 'card' });
@@ -299,7 +299,7 @@ describe('g3 open orders, two tablets', () => {
     expect((await rows(w, 'select kind from kitchen_tickets')).map((t: any) => t.kind)).toEqual(['new']);
   });
 
-  it('g3-11b voiding one part of a split bill puts only that part back', async () => {
+  it('voiding one part of a split bill puts only that part back', async () => {
     await send('T1', 'o1', [orderLine('l1', 'v1', 3)]);
     await dev(w, 'sync_push_sale', payment('s1', 'o1', [['l1', 1]]));
     await dev(w, 'sync_push_sale', payment('s2', 'o1', [['l1', 2]]));

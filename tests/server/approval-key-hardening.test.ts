@@ -5,7 +5,7 @@ import { addShop, addUser, as, DEFAULT_SHOP, sharedServer } from './harness';
 import * as fx from './fixtures';
 
 /*
- * Stage 3 fix, item 9: who may set a staff PIN (and so the approval key made from it), and what an approval is bound to.
+ * Who may set a staff PIN (and so the approval key made from it), and what an approval is bound to.
  * Staff: own1 (owner row), stf1 (Manager role), csh1 (Cashier), sup1 (Supervisor).
  */
 
@@ -90,7 +90,13 @@ describe('who may set a staff PIN', () => {
 
 describe('an approval is bound to the shop and the counter', () => {
   const cash = (id: string): fx.Json => ({ ...fx.cashAction(id, { staff_id: 'csh1' }), approved_by: 'sup1' });
-  const reject = (p: fx.Json) => fx.push(db, t1, 'sync_push_cash', p).then(() => null, (e: Error) => e.message);
+  /** The money already moved: a proof that does not check out is kept and said, never accepted as proof. */
+  const unproven = async (p: fx.Json) => {
+    const n = () => fx.count(db, `select 1 from owner_flags where kind = 'approval_unverified'`);
+    const before = await n();
+    expect(await fx.push(db, t1, 'sync_push_cash', p)).toMatchObject({ status: 'ok' });
+    expect(await n()).toBe(before + 1);
+  };
 
   beforeEach(async () => {
     await fx.enrollKeys(db, 'csh1', 'sup1');
@@ -101,17 +107,17 @@ describe('an approval is bound to the shop and the counter', () => {
     expect(await fx.push(db, t1, 'sync_push_cash', fx.approve(cash('b1'), 'cash', 'sup1'))).toMatchObject({ status: 'ok' });
   });
 
-  it('a proof made for another counter or another shop is refused', async () => {
-    expect(await reject(fx.approve(cash('b2'), 'cash', 'sup1', Date.now(), { shopId: DEFAULT_SHOP, deviceId: 'T2' }))).toContain('approval proof invalid');
+  it('a proof made for another counter or another shop does not count', async () => {
+    await unproven(fx.approve(cash('b2'), 'cash', 'sup1', Date.now(), { shopId: DEFAULT_SHOP, deviceId: 'T2' }));
     const other = await addShop(db);
-    expect(await reject(fx.approve(cash('b3'), 'cash', 'sup1', Date.now(), { shopId: other, deviceId: 'T1' }))).toContain('approval proof invalid');
+    await unproven(fx.approve(cash('b3'), 'cash', 'sup1', Date.now(), { shopId: other, deviceId: 'T1' }));
   });
 
   it('the device and shop named inside the payload are not what counts', async () => {
     const forged = fx.approve(cash('b4'), 'cash', 'sup1', Date.now(), { shopId: DEFAULT_SHOP, deviceId: 'T2' });
     const proof = forged.approval_proof as fx.Json;
     // Claiming to be T1 in the payload changes nothing: the server signs over the authenticated device.
-    expect(await reject({ ...forged, approval_proof: { ...proof, device_id: 'T1' } })).toContain('approval proof invalid');
+    await unproven({ ...forged, approval_proof: { ...proof, device_id: 'T1' } });
   });
 
   it('the old unbound message form is no longer accepted', async () => {
@@ -120,14 +126,19 @@ describe('an approval is bound to the shop and the counter', () => {
     const key = fx.testKey('sup1');
     const old = `tz1|cash|${p.action_id as string}|${(p.movement as fx.Json).sen as number}|sup1|${ts}`;
     const mac = createHmac('sha256', key).update(old).digest('hex');
-    expect(await reject({ ...p, approval_proof: { device_id: 'T1', approver_id: 'sup1', ts, mac } })).toContain('approval proof invalid');
+    await unproven({ ...p, approval_proof: { device_id: 'T1', approver_id: 'sup1', ts, mac } });
   });
 
   it('the proof is compared as hashes: a MAC differing only in case is the same MAC, anything else is refused', async () => {
-    const good = fx.approve(cash('b6'), 'cash', 'sup1');
-    const proof = good.approval_proof as { mac: string };
-    expect(await reject({ ...good, approval_proof: { ...proof, mac: proof.mac.slice(0, -1) + (proof.mac.endsWith('0') ? '1' : '0') } })).toContain('approval proof invalid');
-    expect(await fx.push(db, t1, 'sync_push_cash', { ...good, approval_proof: { ...proof, mac: proof.mac.toUpperCase() } })).toMatchObject({ status: 'ok' });
+    const signed = () => fx.approve(cash('b6'), 'cash', 'sup1');
+    const proof = signed().approval_proof as { mac: string };
+    const good = signed();
+    await unproven({ ...good, approval_proof: { ...proof, mac: proof.mac.slice(0, -1) + (proof.mac.endsWith('0') ? '1' : '0') } });
+    const upper = fx.approve(cash('b7'), 'cash', 'sup1');
+    const flagged = () => fx.count(db, `select 1 from owner_flags where kind = 'approval_unverified'`);
+    const before = await flagged();
+    expect(await fx.push(db, t1, 'sync_push_cash', { ...upper, approval_proof: { ...(upper.approval_proof as { mac: string }), mac: (upper.approval_proof as { mac: string }).mac.toUpperCase() } })).toMatchObject({ status: 'ok' });
+    expect(await flagged()).toBe(before);
     // The check itself no longer compares the MAC text directly.
     const def = (await one<{ d: string }>(`select pg_get_functiondef('app.verify_approval(jsonb,text,text)'::regprocedure) as d`)).d;
     expect(def).toMatch(/sha256\(convert_to\(v_mac/);

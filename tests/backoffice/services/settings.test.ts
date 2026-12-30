@@ -74,6 +74,7 @@ describe('settings service', () => {
         receiptWidth: 48,
         showNameAlt: false,
         receiptLogoUrl: null,
+        was: expect.any(String),
         receiptQrText: '',
       });
     });

@@ -4,6 +4,8 @@ import type { Category, Item } from '../../counter/db/schema';
 import { toCamel, toSnake } from '../../counter/sync/mapping';
 import { GatewayError, selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { ValidationError } from '../../counter/services/errors';
+import { assertUnchanged, CHANGED_SINCE_LOAD, snapshot } from './unchanged';
 
 export interface CatalogData {
   categories: Category[];
@@ -114,13 +116,27 @@ export async function loadCatalog(deps: BoDeps): Promise<CatalogData> {
   };
 }
 
+/** One item with its variants and add-ons, as text: what the item panel saves over. */
+export function itemSnapshot(data: CatalogData, itemId: string): string {
+  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+  return snapshot({
+    item: data.items.find((i) => i.id === itemId),
+    variants: data.variants.filter((v) => v.itemId === itemId).sort(byId),
+    addons: data.addons.filter((a) => a.itemId === itemId).sort(byId),
+  });
+}
+
 export async function saveCategory(
   deps: BoDeps,
-  c: { id?: string; name: string; sortOrder: number; active: boolean },
+  c: { id?: string; name: string; sortOrder: number; active: boolean; was?: { name: string; active: boolean } },
 ): Promise<Category> {
   const name = requireName(c.name);
   requireSortOrder(c.sortOrder);
   const id = c.id ?? deps.newId();
+  if (c.id && c.was) {
+    const [now] = await deps.gw.select('categories', { filters: [{ col: 'id', op: 'eq', value: id }], limit: 1 });
+    assertUnchanged(snapshot({ name: c.was.name, active: c.was.active }), now && { name: now.name, active: now.active }, { name, active: c.active });
+  }
   if (!c.active && c.id) {
     const live = await deps.gw.select('items', {
       filters: [
@@ -151,11 +167,23 @@ export async function saveItem(
     ingredients?: string | null;
     sstApplicable?: boolean;
     photoUrl?: string | null;
+    /** The item as the screen showed it. */
+    was?: Item;
   },
 ): Promise<Item> {
   const name = requireName(i.name);
   requireSortOrder(i.sortOrder);
   const id = i.id ?? deps.newId();
+  if (i.id && i.was) {
+    const [now] = await deps.gw.select('items', { filters: [{ col: 'id', op: 'eq', value: id }], limit: 1 });
+    const saving: Item = {
+      ...i.was, name, categoryId: i.categoryId, sortOrder: i.sortOrder, active: i.active,
+      ...(i.ingredients === undefined ? {} : { ingredients: (i.ingredients ?? '').trim() || null }),
+      ...(i.sstApplicable === undefined ? {} : { sstApplicable: i.sstApplicable }),
+      ...(i.photoUrl === undefined ? {} : { photoUrl: i.photoUrl }),
+    };
+    assertUnchanged(snapshot(i.was), now && asItem(now), saving);
+  }
   const fields: Row = { id, name, category_id: i.categoryId, sort_order: i.sortOrder, active: i.active, updated_at: stamp(deps) };
   if (i.ingredients !== undefined) {
     const ing = (i.ingredients ?? '').trim();
@@ -343,6 +371,8 @@ export async function setClearance(
 }
 
 export interface ItemVariantInput {
+  /** The id to give a new row (kept while the form is open). */
+  newId?: string;
   id?: string;
   name: string;
   sku?: string;
@@ -360,6 +390,8 @@ export interface ItemVariantInput {
 }
 
 export interface ItemAddonInput {
+  /** The id to give a new row (kept while the form is open). */
+  newId?: string;
   id?: string;
   name: string;
   priceSen: Sen;
@@ -385,6 +417,10 @@ export interface ItemFormInput {
   /** Variants of this item the form dropped: they are archived, never deleted. */
   removedVariantIds: string[];
   addons: ItemAddonInput[];
+  /** `itemSnapshot` of the item as the form loaded it. */
+  was?: string;
+  /** The open form's id (ui/useFormId): a new item sent again after a lost answer is the same item. */
+  formId?: string;
 }
 
 /** Throws the first thing wrong with the form, in words for the owner. */
@@ -425,7 +461,9 @@ function checkItemForm(f: ItemFormInput): void {
 
 /** The form as bo_save_item takes it, with ids for everything new. */
 function itemFormPayload(deps: BoDeps, f: ItemFormInput) {
-  const id = f.id ?? deps.newId();
+  const id = f.id ?? f.formId ?? deps.newId();
+  // New rows keep their ids too, so sending the same form again writes the same rows.
+  const rowId = (given: string | undefined, kind: string, i: number): string => given ?? (f.formId ? `${f.formId}-${kind}${i}` : deps.newId());
   return {
     id,
     name: f.name,
@@ -439,8 +477,8 @@ function itemFormPayload(deps: BoDeps, f: ItemFormInput) {
     name_alt: f.nameAlt ?? '',
     min_qty: f.minQty ?? null,
     max_qty: f.maxQty ?? null,
-    variants: f.variants.map((v) => ({
-      id: v.id ?? deps.newId(),
+    variants: f.variants.map((v, i) => ({
+      id: rowId(v.id ?? v.newId, 'v', i),
       name: v.name,
       sku: v.sku ?? '',
       price_sen: v.priceSen,
@@ -453,8 +491,37 @@ function itemFormPayload(deps: BoDeps, f: ItemFormInput) {
       open_price_max_sen: v.openPrice ? (v.openPriceMaxSen ?? null) : null,
     })),
     removed_variant_ids: f.removedVariantIds,
-    addons: f.addons.map((a) => ({ id: a.id ?? deps.newId(), name: a.name, price_sen: a.priceSen })),
+    addons: f.addons.map((a, i) => ({ id: rowId(a.id ?? a.newId, 'a', i), name: a.name, price_sen: a.priceSen })),
   };
+}
+
+/** Whether what is stored is what this payload would write. */
+function storedAs(data: CatalogData, p: ReturnType<typeof itemFormPayload>): boolean {
+  const item = data.items.find((i) => i.id === p.id);
+  if (!item) return false;
+  const text = (s: string | null | undefined) => (s ?? '').trim();
+  const live = data.variants.filter((v) => v.itemId === p.id && v.active);
+  const bases = live.filter((v) => !v.isClearance);
+  const addons = data.addons.filter((a) => a.itemId === p.id && a.active !== false);
+  return (
+    item.name === p.name.trim() && item.categoryId === p.category_id && text(item.ingredients) === text(p.ingredients) &&
+    item.sstApplicable === p.sst_applicable && (item.photoUrl ?? null) === (p.photo_url || null) &&
+    text(item.description) === text(p.description) && text(item.internalName) === text(p.internal_name) &&
+    text(item.nameAlt) === text(p.name_alt) && (item.minQty ?? null) === p.min_qty && (item.maxQty ?? null) === p.max_qty &&
+    bases.length === p.variants.length &&
+    p.variants.every((want) => {
+      const v = bases.find((x) => x.id === want.id);
+      const clearance = live.find((x) => x.isClearance && x.clearanceOfVariantId === want.id);
+      return (
+        !!v && v.name === want.name.trim() && (want.sku.trim() === '' || v.sku === want.sku.trim()) && v.priceSen === want.price_sen &&
+        v.costSen === want.cost_sen && v.lowStockThreshold === want.low_stock_threshold && v.soldBy === want.sold_by &&
+        v.openPrice === want.open_price && (v.openPriceMinSen ?? null) === want.open_price_min_sen &&
+        (v.openPriceMaxSen ?? null) === want.open_price_max_sen && (clearance?.priceSen ?? null) === want.clearance_price_sen
+      );
+    }) &&
+    addons.length === p.addons.length &&
+    p.addons.every((want) => addons.some((a) => a.id === want.id && a.name === want.name.trim() && a.priceSen === want.price_sen))
+  );
 }
 
 /**
@@ -465,6 +532,15 @@ function itemFormPayload(deps: BoDeps, f: ItemFormInput) {
 export async function saveItemForm(deps: BoDeps, f: ItemFormInput): Promise<Item> {
   checkItemForm(f);
   const payload = itemFormPayload(deps, f);
+  if (f.id && f.was !== undefined) {
+    const now = await loadCatalog(deps);
+    if (itemSnapshot(now, f.id) !== f.was) {
+      // Already stored as the form says: the person's own save whose answer was lost.
+      const stored = now.items.find((i) => i.id === f.id);
+      if (stored && storedAs(now, payload)) return stored;
+      throw new ValidationError(CHANGED_SINCE_LOAD);
+    }
+  }
   try {
     const saved = await deps.gw.rpc<{ item: Row }>('bo_save_item', { p_item: payload });
     return asItem(saved.item);

@@ -6,6 +6,7 @@ import { Devices } from '../../../src/backoffice/ui/screens/Devices';
 import { Kitchen } from '../../../src/backoffice/ui/screens/Kitchen';
 import { NAV, ROUTES } from '../../../src/backoffice/ui/routes';
 import type { BoDeps } from '../../../src/backoffice/deps';
+import { markPaired } from '../../server/fixtures';
 import { addAuthUser, sharedServer } from '../../server/harness';
 import { bootOwner, renderBo } from '../helpers';
 
@@ -65,7 +66,7 @@ describe('the kitchen in the back office', () => {
     cleanup();
 
     await db.query(`insert into kitchen_stations (shop_id, id, outlet_id, name) select shop_id, 's1', id, 'Bar' from outlets where is_default`);
-    await addAuthUser(db, 'screen@test.local');
+    await markPaired(db, await addAuthUser(db, 'screen@test.local'));
     renderBo(<Devices />, deps);
     await user.selectOptions(await screen.findByLabelText('Used as'), 'kitchen');
     await user.type(screen.getByLabelText('Tablet login email'), 'screen@test.local');

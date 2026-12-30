@@ -140,7 +140,7 @@ describe('backoffice stock', () => {
     it('is idempotent by request_id', async () => {
       const request_id = randomUUID();
       expect(await adjust(owner, { request_id, qty: 4 })).toMatchObject({ status: 'ok' });
-      expect(await adjust(owner, { request_id, qty: 4 })).toEqual({ status: 'duplicate' });
+      expect(await adjust(owner, { request_id, qty: 4 })).toEqual({ status: 'duplicate', qty: 4, at: expect.any(String) });
       expect(await levels()).toMatchObject({ on_hand: 4 });
       expect(await count(db, `select 1 from stock_movements where type = 'adjustment'`)).toBe(1);
       expect(await logged()).toBe(1);

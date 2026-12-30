@@ -3,6 +3,7 @@ import { normalizePermissions, type Permission } from '../../domain/permissions'
 import { toCamel, toSnake } from '../../counter/sync/mapping';
 import { GatewayError, selectAll, type Row } from '../data/gateway';
 import type { BoDeps } from '../deps';
+import { assertUnchanged, snapshot } from './unchanged';
 
 export interface RoleRow {
   id: string;
@@ -75,7 +76,7 @@ function check(a: { name: string; maxDiscountPct: number }): string {
 /** Creates a role (no id) or updates one. The server checks the owner/manager rules. */
 export async function saveRole(
   deps: BoDeps,
-  a: { id?: string; name: string; permissions: Permission[]; maxDiscountPct: number },
+  a: { id?: string; name: string; permissions: Permission[]; maxDiscountPct: number; was?: RoleRow },
 ): Promise<RoleRow> {
   const name = check(a);
   const permissions = normalizePermissions(a.permissions);
@@ -84,6 +85,10 @@ export async function saveRole(
   const patch = { name, permissions, maxDiscountPct, updatedAt: deps.now().toISOString() };
   return mapRejected(async () => {
     if (a.id) {
+      if (a.was) {
+        const [now] = await deps.gw.select('shop_roles', { filters: [{ col: 'id', op: 'eq', value: a.id }], limit: 1 });
+        assertUnchanged(snapshot(a.was), now && asRole(now), { ...a.was, name, permissions, maxDiscountPct });
+      }
       const [row] = await deps.gw.update('shop_roles', toSnake(patch), [{ col: 'id', op: 'eq', value: a.id }]);
       if (!row) throw new ValidationError('That role no longer exists.');
       return asRole(row);

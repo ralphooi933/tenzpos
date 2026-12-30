@@ -17,7 +17,7 @@ export interface CounterDump {
 export const counterVersion = (db: PosDb): number => db.verno;
 
 /** Never in a backup: the backup's own state (set up again at restore), a PIN lock-out, and which tablet this one is. */
-const LEFT_OUT = new Set(['soloBackup', 'soloMove', 'soloMoved', 'soloTablet', 'pinFails', 'pinLockUntil', 'pinLockLeft']);
+const LEFT_OUT = new Set(['soloBackup', 'soloMove', 'soloMoved', 'soloTablet', 'pinFails', 'pinApprovalFails', 'pinWrongHour', 'pinLockUntil', 'pinLockLeft']);
 
 export async function dumpCounter(db: PosDb): Promise<CounterDump> {
   await db.open();

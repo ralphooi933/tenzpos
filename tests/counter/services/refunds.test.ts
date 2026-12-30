@@ -262,8 +262,9 @@ describe('refunds and voids', () => {
     const r1 = await refund(sale.id, lineId, 1);
     const r2 = await refund(sale.id, lineId, 1);
     const r3 = await refund(sale.id, lineId, 1);
-    expect([r1.totalSen, r2.totalSen]).toEqual([380, 380]);
-    expect(r3).toMatchObject({ totalBeforeRoundingSen: 382, roundingAdjustmentSen: 3, totalSen: 385 });
+    // The running total is what is rounded: 380, then 765 - 380, then what is left.
+    expect([r1.totalSen, r2.totalSen]).toEqual([380, 385]);
+    expect(r3).toMatchObject({ totalBeforeRoundingSen: 382, roundingAdjustmentSen: -2, totalSen: 380 });
   });
 
   it('a void of a partly refunded cash sale pays what is left of its cash total', async () => {

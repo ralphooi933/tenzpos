@@ -6,7 +6,7 @@ import {
 } from '../../../domain';
 import type { LocalDeposit, LocalFloorTable, LocalReservation, Staff } from '../../db/schema';
 import { ValidationError, NoOpenShiftError } from '../../services/errors';
-import { listPaymentTypes } from '../../services/paymentTypes';
+import { findPaymentType, listPaymentTypes } from '../../services/paymentTypes';
 import {
   closeReservation, depositSlip, listReservations, lookupPhone, RESERVATION_DAYS, reservationSettings, saveReservation,
   seatReservation, takeDeposit,
@@ -432,7 +432,8 @@ function SlipDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const slip = useLiveQuery(() => depositSlip(deps, row, deposit, staff.name, refunded), [deps, row, deposit, staff, refunded]);
-  const cash = legacyKindOf(deposit.method) === 'cash';
+  const type = useLiveQuery(() => findPaymentType(deps, deposit.method), [deps, deposit.method]);
+  const cash = (type?.kind ?? legacyKindOf(deposit.method)) === 'cash';
   if (!slip) return null;
   return (
     <Dialog title={refunded ? 'Deposit refunded' : 'Deposit receipt'} onClose={onDone}>

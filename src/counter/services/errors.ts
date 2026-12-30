@@ -4,10 +4,18 @@ export type PinErrorReason = 'wrong' | 'locked' | 'format';
 export class PinError extends Error {
   override name = 'PinError';
   readonly reason: PinErrorReason;
-  constructor(reason: PinErrorReason) {
+  /** For 'locked': how long until a PIN is taken again, in milliseconds. */
+  readonly waitMs?: number;
+  constructor(reason: PinErrorReason, waitMs?: number) {
     super(reason);
     this.reason = reason;
+    this.waitMs = waitMs;
   }
+}
+/** What a locked PIN pad says: how many minutes to wait, rounded up. */
+export function lockedMessage(e: PinError): string {
+  const minutes = Math.max(1, Math.ceil((e.waitMs ?? 5 * 60_000) / 60_000));
+  return `Too many tries — wait ${minutes} minute${minutes === 1 ? '' : 's'}`;
 }
 export class NoOpenShiftError extends Error {
   override name = 'NoOpenShiftError';

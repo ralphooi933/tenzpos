@@ -8,7 +8,7 @@ keywords: sell, sale, cart, item, order, discount, jual, jualan, pesanan
 3. Tap **Clear** to empty the cart.
 4. Tap the **Pay** button.
 
-To find an item quickly, tap **Search**. To give a discount or remove a line you may be asked for a manager's PIN.
+To find an item quickly, tap **Search**. To give a discount or remove a line you may be asked for a manager's PIN. The discount is checked again when the sale is paid, so you may be asked again if the bill got smaller or some minutes have passed. If another person signs in, a discount they may not give is taken off.
 
 ::: full
 ## Members and vouchers

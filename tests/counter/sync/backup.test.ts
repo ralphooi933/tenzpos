@@ -65,7 +65,7 @@ describe('exportBackup / importBackup', () => {
   it('restores 4 outbox rows in order, the sales, the refund and the stock level on a fresh DB', async () => {
     const { a } = await original(server);
     const file = await exportBackup(a);
-    expect(file).toMatchObject({ format: 'bakery-pos-backup', version: 1, deviceId: 'T1' });
+    expect(file).toMatchObject({ format: 'tenzpos-tablet-backup', version: 1, deviceId: 'T1' });
     const order = (await a.db.outbox.orderBy('seq').toArray()).map((r) => r.actionId);
     expect(order).toHaveLength(4);
     const stock = await currentStock(a);
@@ -94,7 +94,7 @@ describe('exportBackup / importBackup', () => {
     expect(await b.db.sales.count()).toBe(3);
   });
 
-  it('rejects a file that is not a bakery POS backup', async () => {
+  it('rejects a file that is not a TenzPOS backup', async () => {
     const { a } = await original(server);
     const file = await exportBackup(a);
     const b = fresh();
@@ -117,7 +117,7 @@ describe('exportBackup / importBackup', () => {
     ]) {
       const e = await importBackup(b, bad).catch((x: unknown) => x);
       expect(e, JSON.stringify(bad)?.slice(0, 60)).toBeInstanceOf(ValidationError);
-      expect((e as Error).message).toBe('Not a bakery POS backup');
+      expect((e as Error).message).toBe('Not a TenzPOS backup');
     }
     expect(await b.db.outbox.count()).toBe(0);
     expect(await b.db.sales.count()).toBe(0);
@@ -175,7 +175,7 @@ describe('exportBackup / importBackup', () => {
     expect((await server.query<{ n: number }>('select count(*)::int as n from refunds')).rows[0]!.n).toBe(1);
   });
 
-  it('item 15: actions whose records already exist are re-queued all the same, and the server dedupes them', async () => {
+  it('actions whose records already exist are re-queued all the same, and the server dedupes them', async () => {
     const { a, device } = await original(server);
     const file = await exportBackup(a);
     await pushOutbox(a, pgliteTransport(server, device), 'T1');
@@ -188,7 +188,7 @@ describe('exportBackup / importBackup', () => {
   });
 });
 
-describe('fix wave: backup import', () => {
+describe('backup import', () => {
   const preorder = (deps: T, staffId: string) =>
     createPreorder(deps, {
       requestId: 'po-1',
@@ -200,7 +200,7 @@ describe('fix wave: backup import', () => {
       cart: poCart([{ variantId: 'cake6', qty: 1 }], 'card'), payment: { tenderedSen: null },
     });
 
-  it('item 15: a queued collect for a pre-order already on the server is restored and pushed after a wipe and pull', async () => {
+  it('a queued collect for a pre-order already on the server is restored and pushed after a wipe and pull', async () => {
     const { a, aina, device } = await original(server);
     const t = pgliteTransport(server, device);
     const po = await preorder(a, aina);
@@ -220,7 +220,7 @@ describe('fix wave: backup import', () => {
     expect((await server.query('select status, version from preorders')).rows).toEqual([{ status: 'collected', version: 3 }]);
   });
 
-  it('item 15: an older snapshot never replaces a newer local pre-order', async () => {
+  it('an older snapshot never replaces a newer local pre-order', async () => {
     const { a, aina, device } = await original(server);
     const po = await preorder(a, aina);
     const file = await exportBackup(a); // the create (version 1) is queued
@@ -231,7 +231,7 @@ describe('fix wave: backup import', () => {
     expect(await a.db.preorders.get(po.id)).toMatchObject({ status: 'ready', version: 2 });
   });
 
-  it('item 16 / 21: a shift-close row for a shift already pushed is restored closed, and pushes', async () => {
+  it('a shift-close row for a shift already pushed is restored closed, and pushes', async () => {
     const { a, aina, device } = await original(server);
     const shift = (await getOpenShift(a))!;
     await closeShift(a, aina, 10_000);
@@ -247,7 +247,7 @@ describe('fix wave: backup import', () => {
     expect((await server.query('select counted_cash_sen, version from shifts')).rows).toEqual([{ counted_cash_sen: 10_000, version: 2 }]);
   });
 
-  it('item 16: the open shift comes along as a current row, without being queued', async () => {
+  it('the open shift comes along as a current row, without being queued', async () => {
     const { a } = await original(server);
     const shift = (await getOpenShift(a))!;
     const file = await exportBackup(a);
@@ -259,7 +259,7 @@ describe('fix wave: backup import', () => {
     expect((await b.db.outbox.toArray()).some((r) => r.kind === 'shift')).toBe(false);
   });
 
-  it('item 16: an open shift in the file never reopens a closed local one, or adds a second open shift', async () => {
+  it('an open shift in the file never reopens a closed local one, or adds a second open shift', async () => {
     const { a, aina } = await original(server);
     const shift = (await getOpenShift(a))!;
     const file = await exportBackup(a);
@@ -285,7 +285,7 @@ describe('fix wave: backup import', () => {
     expect((await getOpenShift(c))!.id).toBe('other-open');
   });
 
-  it('item 17 / 21: refuses while this tablet has made sales the backup does not have', async () => {
+  it('refuses while this tablet has made sales the backup does not have', async () => {
     const { a } = await original(server);
     const file = await exportBackup(a);
     const b = fresh();
@@ -304,7 +304,7 @@ describe('fix wave: backup import', () => {
     expect(await b.db.outbox.count()).toBe(0);
   });
 
-  it('item 18: sync problems are restored, deduped and validated', async () => {
+  it('sync problems are restored, deduped and validated', async () => {
     const { a } = await original(server);
     const [first] = await a.db.outbox.orderBy('seq').toArray();
     await a.db.transaction('rw', a.db.outbox, a.db.syncProblems, async () => {
@@ -331,12 +331,12 @@ describe('fix wave: backup import', () => {
     ]) {
       const c = fresh();
       await seedDemo(c);
-      await expect(importBackup(c, bad)).rejects.toThrow('Not a bakery POS backup');
+      await expect(importBackup(c, bad)).rejects.toThrow('Not a TenzPOS backup');
       expect(await c.db.syncProblems.count()).toBe(0);
     }
   });
 
-  it('item 19 / 21: a malformed nested record is rejected and nothing is written', async () => {
+  it('a malformed nested record is rejected and nothing is written', async () => {
     const { a } = await original(server);
     const file = await exportBackup(a);
     const sale = file.outbox.find((r) => r.kind === 'sale')!;
@@ -361,7 +361,7 @@ describe('fix wave: backup import', () => {
       const b = fresh();
       await seedDemo(b);
       const e = await importBackup(b, bad).catch((x: unknown) => x);
-      expect((e as Error).message, what).toBe('Not a bakery POS backup');
+      expect((e as Error).message, what).toBe('Not a TenzPOS backup');
       expect(await b.db.outbox.count()).toBe(0);
       expect(await b.db.stockMovements.count()).toBe(0);
     }

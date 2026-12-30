@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// "Make room": removed photos, a database that cannot be made smaller, and a copy with a picture missing (N7).
+// "Make room": removed photos, a database that cannot be made smaller, and a copy with a picture missing.
 import { expect, it } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';

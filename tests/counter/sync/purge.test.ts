@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+import { deriveProofKey } from '../../../src/shared/pinHash';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { seedDemo } from '../../../src/counter/db/seed';
@@ -16,7 +17,7 @@ import { testDeps, cartOf as poCart } from '../helpers';
 import { pgliteTransport, seedServerFromDexie } from './pgliteTransport';
 
 /*
- * Review Focus 3, tablet side: after the owner's purge on the server, the tablet applies the same
+ * Tablet side: after the owner's purge on the server, the tablet applies the same
  * rules and ends with the same sales, the same on-hand stock and an intact open shift and open
  * pre-order. The cutoff is 2026-11-20 00:00 MYT.
  */
@@ -105,12 +106,19 @@ async function tabletHistory() {
 
 const report = (pending: number, problems: number) =>
   transport().rpc('sync_report', { p: { pending, problems } });
-const serverPurge = (): Promise<unknown> =>
-  as(server, owner, async (tx) =>
+const serverPurge = async (): Promise<unknown> => {
+  // The owner's PIN proof, as the History screen makes it.
+  const key = (await deriveProofKey(OWNER_PIN, (await deps.db.staff.get(ownerStaff))!.pin))!;
+  await server.query(
+    `insert into staff_approval_keys (shop_id, staff_id, key) select shop_id, id, decode($2, 'hex') from staff where id = $1
+     on conflict (shop_id, staff_id) do update set key = excluded.key`, [ownerStaff, Buffer.from(key).toString('hex')]);
+  const proof = createHmac('sha256', key).update(`tzpurge|purge-1|${BEFORE}|${ownerStaff}`).digest('hex');
+  return as(server, owner, async (tx) =>
     (await tx.query<{ r: unknown }>(`select bo_delete_history($1::jsonb) as r`, [
-      JSON.stringify({ request_id: 'purge-1', before_date: BEFORE, confirm: `DELETE HISTORY BEFORE ${BEFORE}`, staff_id: ownerStaff }),
+      JSON.stringify({ request_id: 'purge-1', before_date: BEFORE, confirm: `DELETE HISTORY BEFORE ${BEFORE}`, staff_id: ownerStaff, proof }),
     ])).rows[0]!.r,
   );
+};
 const sorted = (a: string[]) => [...a].sort();
 const serverIds = async (table: string) => sorted((await server.query<{ id: string }>(`select id from ${table}`)).rows.map((r) => r.id));
 const serverOnHand = async (): Promise<Record<string, number>> =>
@@ -169,7 +177,7 @@ describe('applying a history purge on the tablet', () => {
     expect(await tabletOnHand()).toEqual(stockBefore);
   });
 
-  it('R4: an owner adjustment from before the cutoff is deleted by the server, yet on-hand stays exact while the purge is deferred', async () => {
+  it('an owner adjustment from before the cutoff is deleted by the server, yet on-hand stays exact while the purge is deferred', async () => {
     await server.query(
       `insert into stock_movements (id, device_id, variant_id, type, qty, created_at, request_id, staff_id, reason)
        values ('adj-old', 'BO', 'croissant', 'adjustment', 5, '2026-11-18T01:00:00Z', 'adj-req', $1, 'count')`,

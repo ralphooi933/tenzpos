@@ -56,10 +56,10 @@ describe('order types on the server', () => {
       .toEqual({ order_types: ['takeaway'], service_charge_bp: 0, sst_on_service_charge: false });
   });
 
-  it("stores an older tablet's sale as takeaway with no service charge, unflagged even when the shop charges one", async () => {
+  it("stores a sale that names no order type as takeaway with no service charge, and says so when the shop charges one", async () => {
     await db.query(`update settings set service_charge_bp = 1000, service_charge_order_types = '{takeaway}' where id = 'settings'`);
     expect((await push('sync_push_sale', sale('s1', null))).status).toBe('ok');
-    expect(await stored('s1')).toEqual({ order_type: 'takeaway', service_charge_sen: 0, queue_no: null, review_flags: [] });
+    expect(await stored('s1')).toEqual({ order_type: 'takeaway', service_charge_sen: 0, queue_no: null, review_flags: ['service_charge_differs'] });
   });
 
   it('stores the order fields, and flags a charge or order type that differs from the settings without refusing', async () => {

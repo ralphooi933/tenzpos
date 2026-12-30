@@ -16,7 +16,7 @@ import { ValidationError } from '../services/errors';
 import { CATEGORY_ORDER_ID, type ActionPayload } from './actions';
 
 export interface BackupFileV1 {
-  format: 'bakery-pos-backup';
+  format: 'tenzpos-tablet-backup';
   version: 1;
   exportedAt: string;
   deviceId: string;
@@ -42,7 +42,7 @@ export interface BackupFileV1 {
   };
 }
 
-const NOT_BACKUP = 'Not a bakery POS backup';
+const NOT_BACKUP = 'Not a TenzPOS backup';
 export const IMPORT_FIRST = 'Import the backup before making new sales';
 /** Larger files are refused before they are read (SyncSettings). */
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
@@ -93,7 +93,7 @@ export async function exportBackup(deps: Deps): Promise<BackupFileV1> {
       .filter((s) => wanted.has(s.id) || s.closedAt === null)
       .sort((x, y) => (x.openedAt < y.openedAt ? -1 : x.openedAt > y.openedAt ? 1 : 0));
     return {
-      format: 'bakery-pos-backup',
+      format: 'tenzpos-tablet-backup',
       version: 1,
       exportedAt: deps.now().toISOString(),
       deviceId: settings?.deviceId ?? '',
@@ -277,9 +277,9 @@ function rowOk(r: unknown): r is OutboxRow {
   return payloadRoot(r.kind as OutboxKind, r.payload) === r.recordId;
 }
 
-/** Treats the file as untrusted: returns it typed, or throws ValidationError('Not a bakery POS backup'). */
+/** Treats the file as untrusted: returns it typed, or throws ValidationError('Not a TenzPOS backup'). */
 function validate(file: unknown): BackupFileV1 {
-  if (!isObj(file) || file.format !== 'bakery-pos-backup' || file.version !== 1) throw bad();
+  if (!isObj(file) || file.format !== 'tenzpos-tablet-backup' || file.version !== 1) throw bad();
   if (typeof file.deviceId !== 'string' || typeof file.exportedAt !== 'string' || typeof file.dbVersion !== 'number') throw bad();
   if (!Array.isArray(file.outbox) || !Array.isArray(file.syncProblems) || !isObj(file.catalog)) throw bad();
   const c = file.catalog;

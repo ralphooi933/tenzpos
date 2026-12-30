@@ -236,6 +236,7 @@ function toServerBody(action: ActionPayload, deviceId: string): { rpc: SyncRpc; 
             amount_sen: t.amountSen,
             method: t.method,
             note: t.note,
+            ...(t.staffId ? { staff_id: t.staffId } : {}),
             created_at: t.createdAt,
           },
         },
