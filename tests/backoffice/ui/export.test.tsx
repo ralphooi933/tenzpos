@@ -101,44 +101,44 @@ describe('Catalog import dialog', () => {
 
   async function openDialog(user: ReturnType<typeof userEvent.setup>) {
     renderBo(<Catalog />, deps);
-    await user.click(await screen.findByRole('button', { name: 'Import' }));
-    return screen.findByRole('dialog', { name: 'Import items' });
+    await user.click(await screen.findByRole('button', { name: 'Upload a menu' }));
+    return screen.findByRole('dialog', { name: 'Upload my menu' });
   }
 
   it('previews error rows in red and keeps Apply disabled until the file has none', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
-    const apply = within(dialog).getByRole('button', { name: 'Apply import' });
+    const apply = within(dialog).getByRole('button', { name: 'Save to my menu' });
     expect(apply).toBeDisabled();
 
     await user.upload(
-      within(dialog).getByLabelText('Import file'),
+      within(dialog).getByLabelText('Choose my file'),
       csvFile('items.csv', 'BUN-1,Pastry,Bun,Plain,abc,1,0,', 'LOAF-W,Bread,Loaf,Whole,5.00,2.00,2,'),
     );
-    const bad = await within(dialog).findByRole('row', { name: /BUN-1/ });
+    const bad = await within(dialog).findByRole('row', { name: /Bun Plain/ });
     expect(bad).toHaveAttribute('data-action', 'error');
     expect(bad.className).toMatch(/danger/);
     expect(within(bad).getByText(/Price is not a valid amount/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('row', { name: /LOAF-W/ })).toHaveAttribute('data-action', 'unchanged');
-    expect(within(dialog).getByText(/1 error/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('row', { name: /Loaf Whole/ })).toHaveAttribute('data-action', 'unchanged');
+    expect(within(dialog).getByText(/1 to fix/)).toBeInTheDocument();
     expect(apply).toBeDisabled();
 
     await user.upload(
-      within(dialog).getByLabelText('Import file'),
+      within(dialog).getByLabelText('Choose my file'),
       csvFile('items.csv', 'BUN-1,Pastry,Bun,Plain,2.00,1,0,', 'LOAF-W,Bread,Loaf,Whole,6.00,2.00,2,'),
     );
-    await waitFor(() => expect(within(dialog).getByRole('row', { name: /BUN-1/ })).toHaveAttribute('data-action', 'create'));
-    expect(within(dialog).getByRole('row', { name: /LOAF-W/ })).toHaveAttribute('data-action', 'update');
-    expect(within(dialog).getByRole('button', { name: 'Apply import' })).toBeEnabled();
+    await waitFor(() => expect(within(dialog).getByRole('row', { name: /Bun Plain/ })).toHaveAttribute('data-action', 'create'));
+    expect(within(dialog).getByRole('row', { name: /Loaf Whole/ })).toHaveAttribute('data-action', 'update');
+    expect(within(dialog).getByRole('button', { name: 'Save to my menu' })).toBeEnabled();
   });
 
   it('applies a good file, shows what it did and reloads the catalog', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
-    await user.upload(within(dialog).getByLabelText('Import file'), csvFile('items.csv', 'BUN-1,Pastry,Bun,Plain,2.00,1,0,'));
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Apply import' })).toBeEnabled());
-    await user.click(within(dialog).getByRole('button', { name: 'Apply import' }));
-    expect(await within(dialog).findByText('Imported: 1 created, 0 updated')).toBeInTheDocument();
+    await user.upload(within(dialog).getByLabelText('Choose my file'), csvFile('items.csv', 'BUN-1,Pastry,Bun,Plain,2.00,1,0,'));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save to my menu' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Save to my menu' }));
+    expect(await within(dialog).findByText('Saved: 1 new, 0 changed')).toBeInTheDocument();
     const rows = await db.query('select sku, price_sen from variants order by sku');
     expect(rows.rows).toEqual([{ sku: 'BUN-1', price_sen: 200 }, { sku: 'LOAF-W', price_sen: 500 }]);
     expect(await screen.findByText('Bun')).toBeInTheDocument();
@@ -147,8 +147,8 @@ describe('Catalog import dialog', () => {
   it('says so when a file cannot be read', async () => {
     const user = userEvent.setup({ applyAccept: false });
     const dialog = await openDialog(user);
-    await user.upload(within(dialog).getByLabelText('Import file'), new File(['x'], 'notes.txt', { type: 'text/plain' }));
+    await user.upload(within(dialog).getByLabelText('Choose my file'), new File(['x'], 'notes.txt', { type: 'text/plain' }));
     expect(await within(dialog).findByText('Choose an .xlsx or .csv file')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Apply import' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save to my menu' })).toBeDisabled();
   });
 });

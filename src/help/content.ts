@@ -28,6 +28,12 @@ export interface Doc {
   body: string;
   /** Scripted answers only: the article with the full steps. */
   article?: string;
+  /** Scripted answers only: for people new to a till. */
+  topic?: string;
+  /** A "How do I…" page, and the back-office page it is done on. */
+  guide?: boolean;
+  go?: string;
+  button?: string;
 }
 
 const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -62,6 +68,8 @@ export function parseDoc(id: string, text: string): Doc {
     keywords: list(meta.keywords).map((k) => k.toLowerCase()),
     body: m[2]!.replace(/\{\{(\w+)\}\}/g, (_x, name: string) => PRICES[name] ?? `{{${name}}}`).trim(),
     ...(meta.article ? { article: meta.article } : {}),
+    ...(meta.topic ? { topic: meta.topic } : {}),
+    ...(meta.go ? { go: meta.go, button: meta.button ?? 'Take me there' } : {}),
   };
 }
 
@@ -70,7 +78,11 @@ const load = (files: Record<string, string>): Doc[] =>
     .map(([path, text]) => parseDoc(path.slice(path.lastIndexOf('/') + 1, -3), text))
     .sort((a, b) => a.title.localeCompare(b.title));
 
-export const ARTICLES = load(import.meta.glob('./articles/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>);
+const GUIDES = load(import.meta.glob('./guides/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map((d) => ({ ...d, guide: true }));
+export const ARTICLES: Doc[] = [
+  ...GUIDES,
+  ...load(import.meta.glob('./articles/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>),
+];
 export const ANSWERS = load(import.meta.glob('./answers/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>);
 
 const RANK: Record<HelpRole, number> = { cashier: 0, manager: 1, owner: 2 };

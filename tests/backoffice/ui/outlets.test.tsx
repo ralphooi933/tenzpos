@@ -121,7 +121,8 @@ describe('outlets in the back office', () => {
       renderBo(<Stock />, deps);
       const row = await screen.findByRole('row', { name: /Apple/ });
       expect(within(row).getAllByRole('cell')[1]!.textContent).toBe('12');
-      expect(await screen.findByLabelText('Loaf — Apple by outlet')).toHaveTextContent('Test shop: 5 · Mall: 7');
+      // The outlets' shares arrive after the total.
+      await waitFor(() => expect(screen.getByLabelText('Loaf — Apple by outlet')).toHaveTextContent('Test shop: 5 · Mall: 7'));
       await user.selectOptions(screen.getByRole('combobox', { name: 'Outlet' }), 'Mall');
       await waitFor(() => expect(within(screen.getByRole('row', { name: /Apple/ })).getAllByRole('cell')[1]!.textContent).toBe('7'));
       expect(screen.queryByLabelText('Loaf — Apple by outlet')).toBeNull();

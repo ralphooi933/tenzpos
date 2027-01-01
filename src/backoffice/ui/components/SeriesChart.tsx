@@ -163,7 +163,7 @@ export function SeriesChart({
               </>
             )}
           {hasPrev ? (
-            <path d={line((p) => p.prev)} fill="none" stroke="#3B5A85" strokeWidth={2} strokeDasharray="6 5" strokeLinecap="round" />
+            <path d={line((p) => p.prev)} fill="none" stroke="#7C8AA0" strokeWidth={2} strokeDasharray="6 5" strokeLinecap="round" />
           ) : null}
           {hover !== null ? <line x1={cx(hover)} x2={cx(hover)} y1={T} y2={T + PH} stroke="var(--color-line)" strokeWidth={1} /> : null}
         </svg>
@@ -190,7 +190,7 @@ export function SeriesChart({
         {hasPrev ? (
           <span className="inline-flex items-center gap-1.5">
             <svg width="18" height="8" aria-hidden="true">
-              <line x1="0" x2="18" y1="4" y2="4" stroke="#3B5A85" strokeWidth="2" strokeDasharray="4 3" />
+              <line x1="0" x2="18" y1="4" y2="4" stroke="#7C8AA0" strokeWidth="2" strokeDasharray="4 3" />
             </svg>
             {previousName ?? 'Previous period'}
           </span>

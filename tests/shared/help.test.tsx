@@ -31,6 +31,7 @@ describe('every screen has an article', () => {
         setMode({ edition, run: run === 'solo' ? 'device' : 'server' });
         for (const r of ROUTES) {
           if (r.feature && !has(r.feature)) continue;
+          if (r.device && run !== 'solo') continue;
           if (r.path.startsWith('/event') && edition !== 'event') continue;
           if (r.path === '/billing' && run !== 'hosted') continue;
           if (!articleForScreen(r.path, { run, edition, role: 'owner' })) missing.push(`${run} ${edition} ${r.path}`);
@@ -41,9 +42,9 @@ describe('every screen has an article', () => {
   });
 
   it('each counter screen', () => {
-    const everyone = ['unlock', 'open-shift', 'sell', 'payment', 'history', 'stock', 'pickups', 'cash', 'close', 'settings', 'guide'];
+    const everyone = ['unlock', 'open-shift', 'sell', 'payment', 'history', 'stock', 'pickups', 'cash', 'close', 'settings'];
     const full = ['tables', 'reservations', 'bill'];
-    for (const s of everyone) expect(articleForScreen(`counter:${s}`, { ...cashier, run: s === 'guide' ? 'solo' : 'hosted' }), s).toBeDefined();
+    for (const s of everyone) expect(articleForScreen(`counter:${s}`, cashier), s).toBeDefined();
     for (const s of [...full, 'kitchen']) expect(articleForScreen(`counter:${s}`, cashier), s).toBeDefined();
     expect(articleForScreen('counter:event', { ...cashier, edition: 'event' })).toBeDefined();
   });
@@ -118,6 +119,55 @@ describe('scripted answers and search', () => {
     expect(matchAnswers('zebra trampoline', answersFor(owner))).toEqual([]);
     expect(searchArticles('zebra trampoline', articlesFor(owner), owner)).toEqual([]);
     expect(searchArticles('stocktake', articlesFor(owner), owner)[0]).toBeDefined();
+  });
+});
+
+describe('beginner questions and how-to pages', () => {
+  it.each([
+    ['what is a shift', 'q-shift'],
+    ['how much cash do i start with', 'q-float'],
+    ['cash not match', 'q-difference'],
+    ['wrong payment', 'q-wrongpay'],
+    ['sold out', 'q-soldout'],
+    ['no internet', 'q-internet'],
+  ])('"%s"', (q, id) => {
+    expect(matchAnswers(q, answersFor(owner))[0]?.id).toBe(id);
+  });
+
+  it.each([
+    ['download report', 'how-report'],
+    ['send report email', 'how-email'],
+    ['upload menu', 'how-upload'],
+    ['close shift', 'how-close'],
+    ['change price', 'how-price'],
+  ])('finds the guide for "%s"', (q, id) => {
+    expect(searchArticles(q, articlesFor(owner), owner).slice(0, 3).map((d) => d.id)).toContain(id);
+  });
+
+  it('every guide has numbered steps, and its button opens a page its reader has', () => {
+    const guides = ARTICLES.filter((a) => a.guide);
+    expect(guides.length).toBeGreaterThanOrEqual(12);
+    for (const g of guides) {
+      expect(g.body, g.id).toMatch(/^1\. /m);
+      if (!g.go) continue;
+      const route = ROUTES.find((r) => r.path === g.go);
+      expect(route, g.id).toBeDefined();
+      if (route!.device) expect(g.show, g.id).toEqual(['solo']);
+      if (route!.permission) expect(g.permission, g.id).toContain(route!.permission);
+    }
+  });
+
+  it('takes the reader to the page, and shows no button where there is none to open', () => {
+    const went = vi.fn();
+    const { unmount } = render(<HelpBody reader={owner} onGo={went} />);
+    fireEvent.click(screen.getByRole('button', { name: 'How do I change a price?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open my menu' }));
+    expect(went).toHaveBeenCalledWith('/catalog');
+    unmount();
+    const counter = render(<HelpBody reader={owner} />);
+    fireEvent.click(screen.getByRole('button', { name: 'How do I change a price?' }));
+    expect(screen.queryByRole('button', { name: 'Open my menu' })).toBeNull();
+    counter.unmount();
   });
 });
 

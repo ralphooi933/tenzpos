@@ -63,7 +63,7 @@ describe('Promotion screen', () => {
   const row = async (name: string) => (await screen.findByText(name)).closest('tr')!;
 
   it('is registered as the Promotion route', () => {
-    expect(ROUTES.find((r) => r.path === '/promotions')?.label).toBe('Promotion');
+    expect(ROUTES.find((r) => r.path === '/promotions')?.label).toBe('Promotions');
   });
 
   it('a new campaign saved again after a lost answer is there once, with what was typed last', async () => {
@@ -82,7 +82,7 @@ describe('Promotion screen', () => {
   it('shows an empty state', async () => {
     renderBo(<Promotions />, deps);
     expect(await screen.findByText('No campaigns yet.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Promotion' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Promotions' })).toBeInTheDocument();
   });
 
   it('lists campaigns with status, type and summary', async () => {

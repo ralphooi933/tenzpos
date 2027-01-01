@@ -5,8 +5,8 @@ import type { BackupService } from '../service';
 
 export interface BackupUi {
   service: BackupService;
-  /** Asks for the owner's PIN. False when the box was closed. */
-  askOwner(): Promise<boolean>;
+  /** Asks for the owner's PIN, unless the owner's own PIN opened the back office (`always`: even then). False when the box was closed. */
+  askOwner(always?: boolean): Promise<boolean>;
   openRestore(): void;
 }
 

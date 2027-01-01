@@ -94,7 +94,7 @@ export function AuditLog({ download = downloadBlob }: { download?: Download } = 
   const total = page?.total ?? 0;
   return (
     <section>
-      <h1 className="text-[26px] font-[750] tracking-tight">Audit log</h1>
+      <h1 className="text-[26px] font-[750] tracking-tight">Activity log</h1>
       <p className="mt-1 max-w-2xl text-ink-2">
         A record of changes and sensitive actions. Entries cannot be edited or deleted; old ones are removed only after the keep period.
       </p>

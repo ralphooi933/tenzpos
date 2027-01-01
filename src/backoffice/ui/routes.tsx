@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import type { IconName } from '../../ui';
 import type { Permission } from '../../domain/permissions';
 import type { Feature } from '../../shared/mode';
+import { useBoDeps } from './BoDepsContext';
 import { Bills } from './books/Bills';
 import { BooksHub } from './books/BooksHub';
 import { PaySuppliers } from './books/PaySuppliers';
@@ -77,16 +78,22 @@ export interface BoRoute {
   outletScoped?: boolean;
   /** Shown only when the app's edition and run mode have it (src/shared/mode.ts). */
   feature?: Feature;
+  /** Only a shop kept on this device has the page (SoloHooks.page draws it). */
+  device?: boolean;
   /** EVENT: the screen exists only while this says so (not in the sidebar, not reachable by its path). */
   when?: () => boolean;
 }
 
+function DevicePage({ path }: { path: string }) {
+  return <>{useBoDeps().solo?.page(path)}</>;
+}
+
 /** Every screen; the first entry is the landing page. */
 export const ROUTES: BoRoute[] = [
-  { path: '/dashboard', label: 'Dashboard', element: Dashboard, permission: 'reports', outletScoped: true },
+  { path: '/dashboard', label: 'Home', element: Dashboard, permission: 'reports', outletScoped: true },
   { path: '/reports', label: 'Reports', element: () => <Reports />, permission: 'reports', outletScoped: true },
-  { path: '/catalog', label: 'Catalog', element: Catalog, writes: true, permission: 'catalog' },
-  { path: '/promotions', label: 'Promotion', element: Promotions, writes: true, permission: 'promotions' },
+  { path: '/catalog', label: 'Items', element: Catalog, writes: true, permission: 'catalog' },
+  { path: '/promotions', label: 'Promotions', element: Promotions, writes: true, permission: 'promotions' },
   { path: '/promotions/vouchers', feature: 'vouchers', label: 'Vouchers', element: Vouchers, writes: true, permission: 'promotions' },
   // Not flagged `writes`: a lapsed shop can still read and export its members; the screen switches its saving off.
   { path: '/members', feature: 'members', label: 'Members', element: () => <Members />, permission: 'members' },
@@ -102,7 +109,7 @@ export const ROUTES: BoRoute[] = [
   { path: '/purchasing/bills', feature: 'purchasing', label: 'Supplier bills', element: () => <Bills />, permission: 'purchasing' },
   { path: '/preorders', label: 'Pre-orders', element: Preorders, writes: true, permission: 'edit_preorders', outletScoped: true },
   { path: '/reservations', feature: 'reservations', label: 'Reservations', element: Reservations, writes: true, permission: 'reservations', outletScoped: true },
-  { path: '/sales', label: 'Sales', element: Sales, permission: 'reports', outletScoped: true },
+  { path: '/sales', label: 'Receipts', element: Sales, permission: 'reports', outletScoped: true },
   // Not flagged `writes`: a lapsed shop can still export; the screen itself switches its saving off.
   { path: '/einvoice', feature: 'einvoice', label: 'E-invoice', element: () => <Einvoice />, permission: 'einvoice', outletScoped: true },
   // Not flagged `writes`: a lapsed shop can still read its books; the screens switch their saving off.
@@ -138,7 +145,7 @@ export const ROUTES: BoRoute[] = [
   { path: '/devices', feature: 'devices', label: 'Devices', element: Devices, permission: 'settings', outletScoped: true },
   { path: '/staff/roles', feature: 'customRoles', label: 'Roles', element: Roles, writes: true, permission: 'staff' },
   { path: '/team', feature: 'team', label: 'Team', element: Team, permission: 'staff' },
-  { path: '/audit', feature: 'auditLog', label: 'Audit log', element: AuditLog },
+  { path: '/audit', feature: 'auditLog', label: 'Activity log', element: AuditLog },
   { path: '/billing', feature: 'billing', label: 'Billing', element: Billing },
   { path: '/settings', label: 'Settings', element: Settings, writes: true, permission: 'settings' },
   { path: '/settings/outlets', feature: 'outlets', label: 'Outlets', element: Outlets, writes: true, permission: 'settings' },
@@ -146,9 +153,12 @@ export const ROUTES: BoRoute[] = [
   { path: '/settings/kitchen', label: 'Kitchen', element: Kitchen, writes: true, permission: 'settings' },
   { path: '/settings/qr', feature: 'qrOrdering', label: 'QR ordering', element: QrOrdering, writes: true, permission: 'settings', outletScoped: true },
   { path: '/settings/payment-types', label: 'Payment types', element: PaymentTypes, writes: true, permission: 'settings' },
+  { path: '/settings/printer', device: true, label: 'Receipt printer', element: () => <DevicePage path="/settings/printer" /> },
+  { path: '/settings/backup', device: true, label: 'Backup', element: () => <DevicePage path="/settings/backup" /> },
   { path: '/history', label: 'Delete history', element: History, writes: true, permission: 'settings' },
   // EVENT:
   { path: '/event', label: 'My event', element: () => <EventScreen />, writes: true, permission: 'settings', when: eventFeaturesEnabled },
+  { path: '/event/counts', device: true, label: 'How many I brought', element: () => <DevicePage path="/event/counts" />, when: eventFeaturesEnabled },
   // Reading only: a lapsed shop keeps its event figures.
   { path: '/event/report', label: 'Event report', element: () => <EventReport />, permission: 'reports', when: eventFeaturesEnabled },
   { path: '/event/profit', label: 'Event profit', element: () => <EventProfitScreen />, permission: 'bookkeeping', when: eventFeaturesEnabled },
@@ -163,30 +173,21 @@ export const REDIRECTS: Record<string, string> = {
   '/shifts': '/staff/shifts',
 };
 
-/** A sidebar entry: a plain link, or a collapsible group of links. */
+/** A sidebar entry: a plain link, or a group of links that opens and closes. */
 export type NavEntry =
   | { label: string; path: string; icon: IconName }
   | { label: string; children: string[]; icon: IconName };
 
+/** Few enough to read at a glance: what a person looks for first, then where it is. */
 export const NAV: NavEntry[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: 'dashboard' },
-  { label: 'Reports', path: '/reports', icon: 'sales' },
-  { label: 'Catalog', path: '/catalog', icon: 'catalog' },
-  { label: 'Promotions', children: ['/promotions', '/promotions/vouchers'], icon: 'promotions' },
-  { label: 'Members', children: ['/members', '/members/loyalty'], icon: 'staff' },
-  { label: 'Stock', children: ['/stock', '/stock/ingredients', '/stock/recipes', '/stock/ingredient-usage', '/stock/transfers', '/stock/takes'], icon: 'stock' },
-  { label: 'Purchasing', children: ['/purchasing', '/purchasing/suppliers', '/purchasing/bills'], icon: 'catalog' },
-  { label: 'Pre-orders', path: '/preorders', icon: 'pickups' },
-  { label: 'Reservations', path: '/reservations', icon: 'calendar' },
-  { label: 'Sales', path: '/sales', icon: 'sales' },
-  { label: 'E-invoice', path: '/einvoice', icon: 'export' },
-  { label: 'Bookkeeping', children: ['/books', '/books/out', '/books/in', '/books/banking', '/books/reports'], icon: 'cash' },
-  { label: 'Staff', children: ['/staff', '/staff/roles', '/staff/shifts', '/team'], icon: 'staff' },
-  { label: 'Export', path: '/export', icon: 'export' },
-  { label: 'Devices', path: '/devices', icon: 'devices' },
-  { label: 'Audit log', path: '/audit', icon: 'history' },
-  { label: 'Billing', path: '/billing', icon: 'cash' },
+  { label: 'Home', path: '/dashboard', icon: 'home' },
+  { label: 'Sales', children: ['/sales', '/reports', '/staff/shifts', '/export'], icon: 'sales' },
+  { label: 'Menu', children: ['/catalog', '/stock/recipes'], icon: 'catalog' },
+  { label: 'Stock', children: ['/stock', '/stock/ingredients', '/stock/ingredient-usage', '/stock/takes', '/stock/transfers', '/purchasing', '/purchasing/suppliers', '/purchasing/bills'], icon: 'stock' },
+  { label: 'Customers', children: ['/members', '/members/loyalty', '/promotions', '/promotions/vouchers', '/preorders', '/reservations'], icon: 'heart' },
+  { label: 'Staff', children: ['/staff', '/staff/roles', '/team', '/audit'], icon: 'staff' },
+  { label: 'Bookkeeping', children: ['/books', '/books/out', '/books/in', '/books/banking', '/books/reports', '/einvoice'], icon: 'book' },
   // EVENT:
-  { label: 'Event', children: ['/event', '/event/report', '/event/profit'], icon: 'calendar' },
-  { label: 'Settings', children: ['/settings', '/settings/outlets', '/settings/tables', '/settings/qr', '/settings/kitchen', '/settings/payment-types', '/history', '/delete-shop'], icon: 'settings' },
+  { label: 'Event', children: ['/event', '/event/counts', '/event/report', '/event/profit'], icon: 'calendar' },
+  { label: 'Settings', children: ['/settings', '/settings/printer', '/settings/backup', '/settings/outlets', '/settings/tables', '/settings/qr', '/settings/kitchen', '/settings/payment-types', '/devices', '/billing', '/history', '/delete-shop'], icon: 'settings' },
 ];

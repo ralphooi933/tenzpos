@@ -45,34 +45,38 @@ describe('the first run of a market stall on one tablet', () => {
     await user.type(screen.getByLabelText('Type the PIN again'), '482913');
     await user.click(screen.getByRole('button', { name: 'Create my stall' }));
 
-    await screen.findByRole('heading', { name: 'Setup guide' }, slow);
+    await screen.findByRole('heading', { name: 'Step 2 of 8: Make your quick menu' }, slow);
+    const step = async (name: RegExp) => {
+      await user.click(screen.getByRole('button', { name: 'All steps' }));
+      await user.click(within(screen.getByRole('list', { name: 'Setup steps' })).getByRole('button', { name }));
+    };
+    await user.click(screen.getByRole('button', { name: 'All steps' }));
     const list = screen.getByRole('list', { name: 'Setup steps' });
     expect(within(list).getAllByRole('button').map((b) => b.textContent)).toHaveLength(8);
-    expect(within(list).queryByRole('button', { name: /Add staff/ })).toBeNull();
+    expect(within(list).queryByRole('button', { name: /Add your staff/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'All steps' }));
     expect((await db.query<{ edition: string }>('select edition from settings')).rows).toEqual([{ edition: 'event' }]);
 
     // Every step after the first can be left for later, in the order a stall is set up.
-    for (const title of ['Make your quick menu', 'Say how many you brought', 'Add your payment QR picture', 'Connect your receipt printer (optional)']) {
-      await screen.findByRole('region', { name: title });
-      await user.click(screen.getByRole('button', { name: 'Do this later' }));
+    for (const title of ['Make your quick menu', 'Say how many you brought', 'Add your payment QR picture', 'Connect your printer']) {
+      await screen.findByRole('heading', { name: new RegExp(title) }, slow);
+      await user.click(await screen.findByRole('button', { name: /^(Do this later|Skip)$/ }, slow));
     }
-    await waitFor(() => expect(within(list).getByRole('button', { name: /quick menu/ })).toHaveTextContent('Later'));
+    await screen.findByRole('heading', { name: /Set up backup/ }, slow);
 
     // Return to the menu, take the sample one, then say how many.
-    await user.click(within(list).getByRole('button', { name: /quick menu/ }));
-    await user.click(await screen.findByRole('button', { name: 'Start from a sample menu' }));
+    await step(/quick menu/);
+    await user.click(await screen.findByRole('button', { name: /Use a sample menu/ }, slow));
     await screen.findByRole('button', { name: 'Remove the sample menu' }, slow);
-    await user.click(within(list).getByRole('button', { name: /how many you brought/ }));
+    await step(/how many you brought/);
     await user.type(await screen.findByLabelText(/How many Coffee .* did you bring\?/, {}, slow), '40');
     await user.click(screen.getByRole('button', { name: 'Save the numbers' }));
     expect(await screen.findByText(/numbers go on your event/)).toBeInTheDocument();
     expect(Object.values(await loadPlannedCounts(deps))).toEqual([40]);
-    await waitFor(() => expect(within(list).getByRole('button', { name: /how many you brought/ })).toHaveTextContent('Done'));
+    await screen.findByText('This step is done. Well done!', {}, slow);
 
     // Switch to the full version from the back office's Settings, and back.
-    await user.click(within(list).getByRole('button', { name: /owner PIN/ }));
-    await user.click(await screen.findByRole('button', { name: 'Change stall details' }));
-    await screen.findByRole('button', { name: 'Back to counter' }, slow);
+    await step(/Name your stall/);
     const links = () => screen.queryAllByRole('link').map((a) => a.getAttribute('href'));
     expect(links()).not.toContain('#/members');
     const items = async () => (await db.query('select id, name from items order by id')).rows;

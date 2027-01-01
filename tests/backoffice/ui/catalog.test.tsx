@@ -49,7 +49,7 @@ describe('Catalog screen', () => {
   const panel = () => screen.getByRole('dialog', { name: /item/i });
 
   it('is registered as a route', () => {
-    expect(ROUTES.find((r) => r.path === '/catalog')?.label).toBe('Catalog');
+    expect(ROUTES.find((r) => r.path === '/catalog')?.label).toBe('Items');
   });
 
   it('adds a category from the Categories section', async () => {

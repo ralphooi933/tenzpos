@@ -54,6 +54,8 @@ export default defineConfig({
         terms: fileURLToPath(new URL('./terms.html', import.meta.url)),
         privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),
         privacyMs: fileURLToPath(new URL('./privacy-ms.html', import.meta.url)),
+        // Where Google's sign-in window comes back to (Google Drive backup on a computer).
+        google: fileURLToPath(new URL('./google.html', import.meta.url)),
         // The public help centre.
         help: fileURLToPath(new URL('./help.html', import.meta.url)),
       },

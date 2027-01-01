@@ -19,6 +19,8 @@ export function fakeDrive(pageSize = 100) {
   const faults: { on: string; fault: Fault }[] = [];
   let n = 0;
   let token = 1;
+  /** Whose Drive it is. */
+  const account = { id: 'the-owner' };
   const invalidated: string[] = [];
   const tokens = {
     get: async () => `token-${token}`,
@@ -69,6 +71,7 @@ export function fakeDrive(pageSize = 100) {
       files.push(file);
       return json(out(file), 201);
     }
+    if (url.pathname.endsWith('/about')) return json({ user: { permissionId: account.id } });
     const id = url.pathname.split('/files/')[1];
     if (id) {
       const f = files.find((x) => x.id === id)!;
@@ -91,5 +94,5 @@ export function fakeDrive(pageSize = 100) {
     return json({ files: found.slice(from, from + pageSize).map(out), nextPageToken: next });
   }) as typeof fetch;
 
-  return { fetch: fetchFake, tokens, files, log, faults, invalidated, backups: () => files.filter((f) => f.appProperties && !f.trashed) };
+  return { fetch: fetchFake, tokens, account, files, log, faults, invalidated, backups: () => files.filter((f) => f.appProperties && !f.trashed) };
 }

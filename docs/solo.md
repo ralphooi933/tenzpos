@@ -1,6 +1,6 @@
 # TenzPOS on one tablet (free)
 
-Using a laptop or desktop instead? See [Using TenzPOS on a computer](#using-tenzpos-on-a-computer).
+Using a laptop or desktop instead? See [Using TenzPOS on a computer](#using-tenzpos-on-a-computer). An iPad or iPhone? See [Using TenzPOS on an iPad or iPhone](#using-tenzpos-on-an-ipad-or-iphone).
 
 For a small shop that wants a till on one Android tablet. No account, no email, no monthly fee, and no internet needed.
 
@@ -8,7 +8,7 @@ For a small shop that wants a till on one Android tablet. No account, no email, 
 
 - An Android tablet. A receipt printer is optional.
 - Keep the tablet plugged in while you set up.
-- **Your records live on this tablet.** Set up backup (step 5) on the first day. Without a backup, a lost or broken tablet, or clearing TenzPOS's storage, loses everything.
+- **Your records live on this tablet.** Set up backup on the first day. Without a backup, a lost or broken tablet, or clearing TenzPOS's storage, loses everything.
 
 ## Start
 
@@ -19,7 +19,7 @@ For a small shop that wants a till on one Android tablet. No account, no email, 
 
 ## Setup guide
 
-You can leave the guide at any time. To come back, tap **Setup guide** in the menu on the left of the counter, or on the first screen of the back office. It opens where you left off and shows what is done and what is not. Tap **Do this later** to skip a step.
+After you name your shop, the back office opens with a bar at the top. It says what to do next and takes you to the page for it, and the button to press moves gently. You type your owner PIN once, not at every step. Tap **Do this later** to skip a step, **All steps** to see what is done, or **Close setup** to put the bar away. To come back, tap **Setup guide** in the counter's menu.
 
 ### 1. Name your shop and set your owner PIN
 
@@ -30,7 +30,7 @@ Why this matters: your name goes on every receipt, and your PIN keeps your shop'
 
 ### 2. Add your first items
 
-Tap **Add my own items**, then add each item and its price. Or tap **Start from a sample menu**; you can remove it later with **Remove the sample menu**.
+Choose one: **Upload my menu** (fill in our simple sheet in Excel or Google Sheets, then check it before it is saved), **Add items myself**, or **Use a sample menu**, which you can remove later with **Remove the sample menu**.
 Why this matters: the counter can only sell what is on your menu.
 
 ### 3. Add staff (optional)
@@ -40,12 +40,12 @@ Why this matters: you can see who made each sale.
 
 ### 4. Connect your receipt printer (optional)
 
-Turn the printer on, then tap **Set up my printer** and enter your PIN. It takes you through connecting it and a test print.
+Turn the printer on and follow the page. It takes you through connecting it and a test print.
 Why this matters: customers who want a receipt can have one straight away.
 
 ### 5. Set up backup
 
-1. Choose where backups go: **Google Drive** (your own Google account) or **A file**. Google Drive is the safer one, because the copy is not on the tablet.
+1. Choose a place: **Google Drive** (your own Google account), **A folder** (on a computer, in Chrome or Edge) or **A file**. Google Drive is the safest, because the copy is not on the device. It shows only when your copy of TenzPOS was made with it.
 2. Choose a **backup password** (8 or more letters or numbers) and, if you like, a hint. Write the password down somewhere that is not the tablet. TenzPOS refuses the ones guessed first, such as `password`, `12345678`, a date or your shop's name. A few words only you would put together work well.
 3. Tap **Make my first backup**.
 
@@ -66,7 +66,7 @@ Why this matters: the first real customer is easy.
 
 - Enter your PIN, open your shift, sell, and close your shift at the end of the day.
 - **Back office** (in the menu) has your menu, staff, stock and reports. It asks for the owner's or a manager's PIN. Tap **Back to counter** to return.
-- Today's sales are on the back office **Dashboard**.
+- Today's sales are on the back office **Home** page.
 - **Space on this tablet** is under Settings in the back office.
 
 ## Backup
@@ -83,7 +83,7 @@ Why this matters: the first real customer is easy.
 
 **Sending a copy**, and showing your password hint, ask for the owner PIN.
 
-**Your password** is asked for when you restore. You can see your hint and change the password in the setup guide, at **Set up backup**. Older backups still open with the old password.
+**Your password** is asked for when you restore. You can see your hint and change the password in the back office under **Settings**, **Backup**. Older backups still open with the old password.
 
 ## Restore
 
@@ -95,9 +95,9 @@ Why this matters: the first real customer is easy.
 
 The tablet restarts with your shop as it was when the backup was made: menu, staff and their PINs, sales, stock and settings. Sign in with your usual PIN. Connect the printer again if it does not print. Sales made after that backup are not in it, so their receipt numbers will be used again.
 
-**Over a shop that is already on the tablet:** open the setup guide at **Set up backup**, and tap **Restore my shop from a backup**. You also need the owner PIN and must type **RESTORE**. Everything on the tablet is replaced. Where the tablet can, it first makes one more backup of what is there.
+**Over a shop that is already on the tablet:** open **Settings**, **Backup** in the back office, and tap **Restore my shop from a backup**. You also need the owner PIN and must type **RESTORE**. Everything on the tablet is replaced. Where the tablet can, it first makes one more backup of what is there.
 
-**Choosing the right one.** If TenzPOS can see a newer backup of the same shop, it says so before you restore an older one. **Backups made before a restore are never removed for you**, so picking the wrong one costs nothing: restore again with the right one. When you are sure, the setup guide's backup step has **Tidy the older backups too**.
+**Choosing the right one.** If TenzPOS can see a newer backup of the same shop, it says so before you restore an older one. **Backups made before a restore are never removed for you**, so picking the wrong one costs nothing: restore again with the right one. When you are sure, the Backup page has **Tidy the older backups too**.
 
 Use one tablet at a time for one shop. If you restore onto a second tablet and sell on both, the two will not join up again, and both will write backups under the same shop.
 
@@ -132,7 +132,7 @@ For a bazaar, fair or pop-up. It is the same app and the same data with fewer, b
 
 ### Set up (8 steps)
 
-Only step 1 has to be done now. Tap **Do this later** on any other step; **Setup guide** on the left of the counter brings you back.
+Only step 1 has to be done now. Tap **Do this later** on any other step; **Setup guide** in the counter's menu brings you back.
 
 1. **Name your stall and set your owner PIN.**
 2. **Make your quick menu.** Add your items, or start from a sample menu. After an earlier event your menu is still there.
@@ -196,11 +196,11 @@ The same free shop, on a Windows PC, a Mac or a Chromebook, for shops with no ta
 
 Installed, TenzPOS has its own icon and window and opens with no internet.
 
-- **Chrome or Edge:** tap **Install TenzPOS** in the setup guide, or the install icon at the right of the address bar.
+- **Chrome or Edge:** tap **Install TenzPOS** on the Backup page, or the install icon at the right of the address bar.
 - **Safari on a Mac:** open **File**, then **Add to Dock**.
 - **Chromebook:** same as Chrome.
 
-The first time you open it you need the internet. After the setup guide says "Saved on this computer", you do not.
+The first time you open it you need the internet. After the Backup page says "Saved on this computer", you do not.
 
 **Updates.** When a new version is ready, a message says so. Nothing changes until you tap **Update now**. Finish or clear the sale first.
 
@@ -212,13 +212,13 @@ Your shop is stored **inside the browser on this computer**. There is no other c
 - Do not remove the browser, or the computer account you use.
 - If you see "Your browser may delete your shop's data", install TenzPOS, then tap **Ask the browser again**.
 - On a Mac, Safari may remove a website's data after some days without use. Add TenzPOS to the Dock, or use Chrome.
-- **A computer never backs up by itself.** At the end of every day you sell, save a copy: in the setup guide at **Set up backup**, tap **Send a copy**, then move the downloaded file to a USB stick or your email and tap **Yes, it is saved**. TenzPOS reminds you on the counter. After the browser is closed it asks for your backup password before the next copy.
-- Backup to your own Google Drive is coming in a later update.
+- **Backup to a folder** (Chrome or Edge). Choose a folder once, best on a USB stick or inside your OneDrive or iCloud Drive folder. Every backup is then saved there. Keep these files safe: do not delete, rename or move them. After the browser is closed it may ask for one tap on **Keep saving**.
+- **Backup to a file** (other browsers). Nothing is saved by itself: at the end of every day you sell, tap **Save a copy** on the Backup page, move the file to a USB stick or your email, then tap **Yes, it is saved**. TenzPOS reminds you on the counter.
 - **Space on this computer** is under Settings in the back office.
 
 ## Print
 
-In the setup guide tap **Set up my printer**.
+Open **Settings**, **Receipt printer** in the back office.
 
 **Print through this computer** (works with every printer and browser):
 
@@ -241,3 +241,28 @@ In the setup guide tap **Set up my printer**.
 ## One window at a time
 
 If you open TenzPOS twice, the second one says **"TenzPOS is already open in another tab"**. Use the first one.
+
+# Using TenzPOS on an iPad or iPhone
+
+The same free shop. On a phone, the cart opens from the bar at the bottom of the selling screen.
+
+## Start
+
+1. Open your TenzPOS web address in **Safari**.
+2. Tap **Share** (the square with an arrow pointing up), then **Add to Home Screen**, then **Add**. If you see "Open as Web App", leave it on.
+3. Open TenzPOS **from its new icon**, every time. Safari and the icon do not share your shop.
+4. Tap **A shop or restaurant**, then **On this iPad (free)**, and follow the setup.
+
+## Keep your data safe
+
+- **Never remove the TenzPOS icon, or clear Safari's website data. That deletes your shop.**
+- **It never backs up by itself.** At the end of every day you sell, open **Settings**, **Backup**, tap **Send a copy**, and send the file to your email, iCloud Drive or another phone.
+
+## What is different
+
+- **Printing** needs a printer with AirPrint on the same Wi-Fi. Small Bluetooth and USB receipt printers do not work, and the cash drawer does not open by itself.
+- **Google Drive backup** is not offered yet.
+
+# Updates (every device)
+
+On a computer, iPad or iPhone, a message says when a new version is ready: tap **Update now**. The Android app asks GitHub once a day whether there is a newer version, and shows a message when there is. It sends nothing about your shop. Make a backup, then install the new version over the old one. Never remove the old one first: that deletes your shop.

@@ -69,16 +69,31 @@ describe('the setup guide and the back office on the device', () => {
     await user.type(screen.getByLabelText('Type the PIN again'), '482913');
     await user.click(screen.getByRole('button', { name: 'Create my shop' }));
 
-    // The guide opens at the items step; "Do this later" moves on and marks it.
-    await screen.findByRole('heading', { name: 'Setup guide' }, slow);
-    expect(await screen.findByRole('region', { name: 'Add your first items' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Do this later' }));
-    await screen.findByRole('region', { name: 'Add staff (optional)' });
+    // The setup is a bar over the real pages, and no PIN is asked: it starts on the menu.
+    await screen.findByRole('heading', { name: 'Step 2 of 7: Add your menu' }, slow);
+    await screen.findByRole('heading', { name: 'Items' }, slow);
+    expect(document.documentElement.dataset.setup).toBe('items');
+    // A sample menu does the step, and the way on is offered.
+    await user.click(await screen.findByRole('button', { name: /Use a sample menu/ }));
+    await screen.findByText('This step is done. Well done!', {}, slow);
+    expect(document.documentElement.dataset.setup).toBeUndefined();
+    await user.click(await screen.findByRole('button', { name: 'Remove the sample menu' }, slow));
+    await screen.findByRole('button', { name: /Upload my menu/ }, slow);
+    await user.click(await screen.findByRole('button', { name: 'Do this later' }, slow));
+
+    // Adding staff leaves the person where they are.
+    await screen.findByRole('heading', { name: 'Step 3 of 7: Add your staff (optional)' }, slow);
+    await user.type(await screen.findByLabelText('Name', {}, slow), 'Siti');
+    await user.type(screen.getByLabelText('PIN'), '735184');
+    await user.click(screen.getByRole('button', { name: 'Add staff' }));
+    await screen.findByText('This step is done. Well done!', {}, slow);
+    await user.click(screen.getByRole('button', { name: 'Next step' }));
+    await screen.findByRole('heading', { name: 'Step 4 of 7: Connect your printer (optional)' }, slow);
+    await screen.findByRole('heading', { name: 'Set up your printer' }, slow);
+    await user.click(screen.getByRole('button', { name: 'All steps' }));
     const list = screen.getByRole('list', { name: 'Setup steps' });
-    await waitFor(() => expect(within(list).getByRole('button', { name: /Add your first items/ })).toHaveTextContent('Later'));
-    expect(within(list).getByRole('button', { name: /set your owner PIN/ })).toHaveTextContent('Done');
-    await user.click(within(list).getByRole('button', { name: /receipt printer/ }));
-    await screen.findByRole('region', { name: 'Connect your receipt printer (optional)' });
+    expect(within(list).getByRole('button', { name: /Add your menu/ })).toHaveTextContent('Later');
+    expect(within(list).getByRole('button', { name: /Name your shop/ })).toHaveTextContent('Done');
     first.unmount();
 
     // The app is closed and opened again: straight to the counter, and the guide is where it was.
@@ -90,23 +105,21 @@ describe('the setup guide and the back office on the device', () => {
     expect(screen.queryByRole('button', { name: 'Setup guide' })).not.toBeInTheDocument();
     await enterPin(user, pinScreen, '482913');
     await user.click(await screen.findByRole('button', { name: 'Setup guide' }, slow));
-    await screen.findByRole('region', { name: 'Connect your receipt printer (optional)' });
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getByRole('button', { name: /Add your first items/ })).toHaveTextContent('Later');
-
-    // The guided printer setup opens behind a PIN and comes back to the printer step.
-    await user.click(screen.getByRole('button', { name: 'Set up my printer' }));
+    // One PIN, and the setup is where it was left.
     await enterPin(user, await screen.findByRole('dialog', { name: 'Owner or manager PIN' }), '482913');
+    await screen.findByRole('heading', { name: 'Step 4 of 7: Connect your printer (optional)' }, slow);
     await screen.findByRole('heading', { name: 'Set up your printer' }, slow);
     await user.click(screen.getByRole('button', { name: 'Finish later' }));
-    await screen.findByRole('region', { name: 'Connect your receipt printer (optional)' });
+    await screen.findByRole('heading', { name: 'Step 5 of 7: Set up backup' }, slow);
+    await screen.findByRole('heading', { name: 'Backup' }, slow);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // The back office asks for a PIN, then shows only what a single device has.
-    await user.click(within(screen.getByRole('list', { name: 'Setup steps' })).getByRole('button', { name: /Add your first items/ }));
-    await user.click(await screen.findByRole('button', { name: 'Add my own items' }));
-    await enterPin(user, await screen.findByRole('dialog', { name: 'Owner or manager PIN' }), '482913');
-    await screen.findByRole('button', { name: 'Back to counter' }, slow);
-    const links = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    // Closing the setup leaves the person in the back office, which shows only what a single device has.
+    await user.click(screen.getByRole('button', { name: 'Close setup' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Setup' })).not.toBeInTheDocument());
+    const links = screen.getAllByRole('link', { hidden: true }).map((a) => a.getAttribute('href'));
     expect(links).toContain('#/catalog');
+    expect(links).toContain('#/settings/backup');
     for (const hidden of ['#/devices', '#/team', '#/billing', '#/settings/qr', '#/settings/outlets', '#/stock/transfers']) {
       expect(links).not.toContain(hidden);
     }
@@ -114,7 +127,7 @@ describe('the setup guide and the back office on the device', () => {
     // Typing a hidden screen's address shows the first screen, which carries the checklist and the reminder.
     window.location.hash = '#/billing';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await screen.findByRole('heading', { name: 'Dashboard' }, slow);
+    await screen.findByRole('heading', { name: 'Home' }, slow);
     expect(await screen.findByText('Still to do', {}, slow)).toBeInTheDocument();
     // The back-office home shows the backup line too.
     expect(await screen.findByRole('status', { name: 'Backup' }, slow)).toHaveTextContent('No backup yet');
@@ -130,7 +143,9 @@ describe('the setup guide and the back office on the device', () => {
     expect(screen.queryByText('Report email and send time')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Back to counter' }));
-    await screen.findByRole('button', { name: 'Setup guide' }, slow);
+    // Going back to the counter ends it: the next time asks again.
+    await user.click(await screen.findByRole('button', { name: 'Back office' }, slow));
+    await screen.findByRole('dialog', { name: 'Owner or manager PIN' });
     await db.close();
   });
 });

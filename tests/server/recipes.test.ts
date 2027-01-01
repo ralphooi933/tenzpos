@@ -565,7 +565,11 @@ describe('usage report', () => {
     await push(t1, 'sync_push_sale', sale('s1', 'vbun', 10));
     await push(t1, 'sync_push_sale', sale('s2', 'vbun', 5));
     await push(t1, 'sync_push_refund', refundOf('r2', 's2', 'vbun', 5, true));
-    const day = '2026-11-21'; // the sales' own time (T0); the manual entries were made today
+    const day = '2026-11-21'; // the sales' own time (T0)
+    // The manual entries were made today, whatever year that is: put them in the report's year.
+    await db.exec(`alter table ingredient_movements disable trigger ac_ingredient_movement_immutable;
+      update ingredient_movements set created_at = '2026-12-01T04:00:00Z' where request_id is not null;
+      alter table ingredient_movements enable trigger ac_ingredient_movement_immutable;`);
     const rep = await as(db, owner, async (tx) => (await tx.query<{ r: { rows: Json[]; totalCostSen: number } }>(`select bo_ingredient_usage($1::date, '2026-12-31'::date, null) as r`, [day])).rows[0]!.r);
     const f = rep.rows.find((r) => r.name === 'Flour')!;
     expect(f).toMatchObject({ used: 600, returned: 200, net_used: 400, received: 26000, disposed: 100, unit: 'g' });

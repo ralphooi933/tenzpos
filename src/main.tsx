@@ -6,6 +6,7 @@ import './index.css';
 import { PosDb } from './counter/db/schema';
 import { bootstrapLocal } from './counter/db/seed';
 import { realDeps, type Deps } from './counter/services/deps';
+import { appleDevice, type AppleDevice } from './shared/apple';
 import { browserProblem, isDesktopBrowser } from './solo/capability';
 import { FirstChoice } from './solo/FirstChoice';
 import { forgetMode, saveMode, storedMode } from './solo/modeStore';
@@ -20,7 +21,7 @@ import { makeNativeTransport } from './counter/native/printers';
 import { installNativePrint, printSystemPage } from './counter/native/systemPrint';
 import { createPrintService } from './counter/printing/service';
 import { PrintProvider } from './counter/ui/PrintContext';
-import { watchInstall } from './pwa/install';
+import { isInstalled, watchInstall } from './pwa/install';
 import { leaveServiceWorker } from './pwa/updates';
 import { UpdateProvider } from './counter/ui/UpdateContext';
 
@@ -64,8 +65,9 @@ async function start() {
   const deps = realDeps(new PosDb('tenzpos'));
   const native = Capacitor.isNativePlatform();
   const desktop = !native && isDesktopBrowser();
-  const saved = await storedMode(deps, deviceModeOffered(native, desktop));
-  const { mode, restore } = saved ? { mode: saved, restore: false } : await askMode(deps, desktop);
+  const apple = native ? null : appleDevice();
+  const saved = await storedMode(deps, deviceModeOffered(native, desktop || apple !== null));
+  const { mode, restore } = saved ? { mode: saved, restore: false } : await askMode(deps, desktop, apple);
   setMode(mode);
   if (mode.run === 'device') {
     // The on-device server is a large download: only a device-mode tablet loads it.
@@ -76,8 +78,11 @@ async function start() {
   }
 }
 
-async function askMode(deps: Deps, computer: boolean): Promise<{ mode: AppMode; restore: boolean }> {
-  const problem = computer ? await browserProblem() : null;
+async function askMode(deps: Deps, computer: boolean, apple: AppleDevice | null): Promise<{ mode: AppMode; restore: boolean }> {
+  // Safari throws away a website's data after a week without a visit, and the Home Screen icon keeps its own: a shop is
+  // made only there.
+  const addFirst = apple !== null && !isInstalled();
+  const problem = computer || (apple && !addFirst) ? await browserProblem() : null;
   return new Promise((resolve) => {
     const choose = async (mode: AppMode, restore: boolean) => {
       // This question may have waited in a forgotten tab while the shop was set up in another: what is there stays.
@@ -89,10 +94,12 @@ async function askMode(deps: Deps, computer: boolean): Promise<{ mode: AppMode; 
     root.render(
       <FirstChoice
         computer={computer}
+        apple={apple}
+        addFirst={addFirst}
         problem={problem}
         onChoose={(m) => void choose(m, false)}
         // A browser that cannot hold a shop cannot take one back from a backup either.
-        onRestore={problem ? undefined : () => void choose({ edition: 'full', run: 'device' }, true)}
+        onRestore={problem || addFirst ? undefined : () => void choose({ edition: 'full', run: 'device' }, true)}
       />,
     );
   });

@@ -5,10 +5,10 @@ type Size = 'md' | 'lg' | 'xl' | 'xl-compact' | 'icon' | 'lg-fluid';
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    'bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-press font-bold disabled:bg-surface disabled:text-ink-3 disabled:border disabled:border-line disabled:opacity-100',
+    'bg-primary text-on-primary border border-primary-line hover:bg-primary-hover active:bg-primary-press font-bold disabled:bg-raised disabled:text-ink-3 disabled:border-line disabled:opacity-100',
   secondary: 'bg-surface border border-line text-ink hover:bg-raised disabled:opacity-40',
   ghost: 'text-ink-2 hover:bg-surface disabled:opacity-40',
-  danger: 'bg-danger-strong text-ink hover:brightness-110 disabled:opacity-40',
+  danger: 'bg-danger-strong text-on-strong hover:brightness-110 disabled:opacity-40',
 };
 const SIZE: Record<Size, string> = {
   md: 'min-h-12 px-4',

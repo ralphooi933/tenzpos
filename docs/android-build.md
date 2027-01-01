@@ -65,6 +65,14 @@ Then, in that environment, choose **Add environment secret** and add all four (n
 
 The run stops with a message naming any missing secret. It also stops if the keystore is a debug key. It never signs with a debug or throwaway key. Keep the files of every release you hand out.
 
+### 5. Tell free users about it
+
+The free one-device app looks once a day at the newest release of the public repository (`src/solo/apkUpdate.ts`). To make its "new version" message appear:
+
+1. On GitHub, open the public repository, then **Releases**, **Draft a new release**.
+2. Make the tag `v` and the version from `package.json`, for example `v1.2.0`.
+3. Attach the signed `.apk`, write in plain words what is new, and publish it (not as a draft or pre-release).
+
 ### Version code
 
 A release has version code `(major*10000 + minor*100 + patch) * 10000 + workflow run number`, for example 0.1.0 on run 3 is `1000003`. It rises with every run, so two releases never share a code. The run summary shows it. Do not rename or delete and re-create `android-release.yml`: GitHub would restart the run number.

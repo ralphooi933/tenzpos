@@ -9,7 +9,7 @@ import { saveFile } from './shop';
 const SAVE_FAILED = 'That did not save on this tablet. Tap the button again. If it keeps happening, close the app and open it again.';
 
 /** A database fault is said in plain words; refusals the screens already explain are passed on. */
-function plain(gw: Gateway): Gateway {
+function plain(gw: Gateway, saved?: () => void): Gateway {
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
       return await run();
@@ -21,21 +21,27 @@ function plain(gw: Gateway): Gateway {
       throw e;
     }
   };
+  const write = async <T>(run: () => Promise<T>): Promise<T> => {
+    const answer = await guard(run);
+    saved?.();
+    return answer;
+  };
   return {
     select: (t, o) => guard(() => gw.select(t, o)),
-    insert: (t, r) => guard(() => gw.insert(t, r)),
-    upsert: (t, r, c) => guard(() => gw.upsert(t, r, c)),
-    update: (t, p, f) => guard(() => gw.update(t, p, f)),
-    remove: (t, f) => guard(() => gw.remove(t, f)),
-    rpc: <T>(n: string, a?: Record<string, unknown>) => guard(() => gw.rpc<T>(n, a)),
+    insert: (t, r) => write(() => gw.insert(t, r)),
+    upsert: (t, r, c) => write(() => gw.upsert(t, r, c)),
+    update: (t, p, f) => write(() => gw.update(t, p, f)),
+    remove: (t, f) => write(() => gw.remove(t, f)),
+    rpc: <T>(n: string, a?: Record<string, unknown>) => write(() => gw.rpc<T>(n, a)),
     invoke: gw.invoke,
     auth: gw.auth,
   };
 }
 
-export function officeDeps(db: PGlite, userId: string, logos: Map<string, string>, solo?: SoloHooks): BoDeps {
+/** `saved` is told after everything that may have changed something. */
+export function officeDeps(db: PGlite, userId: string, logos: Map<string, string>, solo?: SoloHooks, saved?: () => void): BoDeps {
   return {
-    ...realBoDeps(plain(localGateway(db, { userId }))),
+    ...realBoDeps(plain(localGateway(db, { userId }), saved)),
     billingMode: 'selfhost',
     uploadPhoto: (file) => blobToDataUrl(file),
     async uploadLogo(png, shopId) {

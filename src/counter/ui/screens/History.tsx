@@ -153,7 +153,7 @@ export function History({ staff }: { staff: Staff }) {
   const selected = (data?.rows ?? []).find((r) => r.sale.id === selectedId) ?? null;
 
   return (
-    <section className="mx-auto max-w-4xl p-6">
+    <section className="mx-auto max-w-4xl p-6 max-sm:p-3">
       <h1 className="mb-4 text-3xl font-bold text-ink">History</h1>
       <input
         type="search"
@@ -164,7 +164,7 @@ export function History({ staff }: { staff: Staff }) {
         className={`${inputClass} mb-4 w-full rounded-2xl px-4 text-lg`}
       />
       {query === '' ? (
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex items-center gap-2 max-sm:flex-wrap">
           <Button size="icon" aria-label="Previous day" onClick={() => setDay(addDays(chosen, -1))} className={nav}>
             ‹
           </Button>
@@ -181,7 +181,7 @@ export function History({ staff }: { staff: Staff }) {
           <Button disabled={chosen === todayNow} onClick={() => setDay(null)} className={nav}>
             Today
           </Button>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex gap-2 max-sm:ml-0">
             {(['all', 'sales', 'preorders'] as const).map((f) => (
               <Chip key={f} selected={filter === f} onClick={() => setFilter(f)} className="text-lg font-semibold">
                 {f === 'all' ? 'All' : f === 'sales' ? 'Sales' : 'Pre-orders'}
@@ -202,14 +202,14 @@ export function History({ staff }: { staff: Staff }) {
               <button
                 type="button"
                 onClick={() => setSelectedId(it.sale!.sale.id)}
-                className="flex min-h-14 w-full items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-2 text-left text-lg text-ink hover:bg-raised"
+                className="flex min-h-14 w-full items-center gap-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-0 max-sm:px-3 rounded-2xl border border-line bg-surface px-5 py-2 text-left text-lg text-ink hover:bg-raised"
               >
-                <span className="w-32 font-semibold">{it.sale.sale.receiptNo}</span>
-                <span className="w-44 text-ink-2">
+                <span className="w-32 font-semibold max-sm:w-auto">{it.sale.sale.receiptNo}</span>
+                <span className="w-44 text-ink-2 max-sm:w-auto">
                   {pickupDate(it.sale.sale.createdAt) !== data?.today ? whenText(it.sale.sale.createdAt) : timeText(it.sale.sale.createdAt)}
                 </span>
-                <span className="w-28 font-semibold tabular-nums">{formatRM(it.sale.sale.summary.totalSen)}</span>
-                <span className="w-28 text-ink-2">{methodName(paymentTypes, it.sale.sale.paymentMethod)}</span>
+                <span className="w-28 font-semibold tabular-nums max-sm:w-auto">{formatRM(it.sale.sale.summary.totalSen)}</span>
+                <span className="w-28 text-ink-2 max-sm:w-auto">{methodName(paymentTypes, it.sale.sale.paymentMethod)}</span>
                 <span className="flex-1 text-right font-medium">
                   {it.sale.sale.source === 'preorder' && (
                     <span className="mr-2 rounded-full bg-preorder/15 px-2 py-0.5 text-sm font-semibold text-preorder-ink">Pre-order</span>
@@ -224,11 +224,11 @@ export function History({ staff }: { staff: Staff }) {
                 type="button"
                 aria-label={`Pre-order for ${it.po!.preorder.customerName}, ${it.po!.event.toLowerCase()}`}
                 onClick={() => setOpenPreorder(it.po!)}
-                className="flex min-h-14 w-full items-center gap-4 rounded-2xl border border-preorder/40 bg-preorder/10 px-5 py-2 text-left text-lg text-ink hover:bg-preorder/15"
+                className="flex min-h-14 w-full items-center gap-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-0 max-sm:px-3 rounded-2xl border border-preorder/40 bg-preorder/10 px-5 py-2 text-left text-lg text-ink hover:bg-preorder/15"
               >
-                <span className="w-32 font-semibold">{it.po!.receiptNo ?? 'Pre-order'}</span>
-                <span className="w-44 text-ink-2">{`${it.po!.event} ${timeText(it.po!.at)}`}</span>
-                <span className="w-28 font-semibold tabular-nums">{formatRM(it.po!.totalSen)}</span>
+                <span className="w-32 font-semibold max-sm:w-auto">{it.po!.receiptNo ?? 'Pre-order'}</span>
+                <span className="w-44 text-ink-2 max-sm:w-auto">{`${it.po!.event} ${timeText(it.po!.at)}`}</span>
+                <span className="w-28 font-semibold tabular-nums max-sm:w-auto">{formatRM(it.po!.totalSen)}</span>
                 <span className="flex-1 truncate text-ink-2">
                   {`${it.po!.preorder.customerName} · pickup ${whenText(it.po!.preorder.pickupAt)}`}
                 </span>
@@ -365,7 +365,7 @@ function SaleDetail({
   return (
     <>
       <Dialog title={`Sale ${sale.receiptNo}`} size="lg" onClose={busy || refunding || voiding ? undefined : onClose}>
-        <div className="flex gap-6">
+        <div className="flex gap-6 max-sm:flex-col">
           <pre
             data-testid="receipt"
             className="w-fit max-w-full overflow-x-auto rounded-xl bg-sunk p-4 font-mono text-sm leading-snug text-ink ring-1 ring-line"
@@ -411,7 +411,7 @@ function SaleDetail({
             )}
           </div>
         </div>
-        <div className="mt-4 flex gap-3">
+        <div className="mt-4 flex gap-3 max-sm:flex-wrap">
           <Button size="lg" onClick={() => reprintGate(() => setReprint(true))} className={action}>
             Reprint
           </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { CartInput } from '../../../domain';
+import { formatRM, type CartInput } from '../../../domain';
 import type { Staff } from '../../db/schema';
 import { listSellable } from '../../services/catalog';
 import { Button, errorBoxClass } from '../../../ui';
@@ -8,6 +8,7 @@ import { useApproval } from '../components/Approval';
 import type { CollectDetails } from '../components/CollectDialog';
 import { useDeps } from '../DepsContext';
 import { useCart } from '../useCart';
+import { usePhone } from '../usePhone';
 import { keepRoundNotes, readRoundNotes } from '../roundDraft';
 import { refreshFloor } from '../../services/tableOrders';
 import { useSync } from '../SyncContext';
@@ -106,6 +107,15 @@ export function Sell({
     return () => setSelling(false);
   }, [busySelling]);
 
+  // On a phone the cart is a page of its own over the menu, opened from the bar at the bottom.
+  const phone = usePhone();
+  const [cartOpen, setCartOpen] = useState(false);
+  const count = cart.lines.reduce((n, l) => n + (l.weightG !== undefined ? 1 : l.qty), 0);
+  const empty = count === 0;
+  useEffect(() => {
+    if (empty) setCartOpen(false);
+  }, [empty]);
+
   const payable = priced !== undefined && priced.lines.length > 0 && priced.errors.length === 0 && !!settings;
 
   return (
@@ -113,7 +123,7 @@ export function Sell({
       <section className="flex min-w-0 flex-1 flex-col">
         <h1 className="sr-only">Sell</h1>
         {round ? (
-          <div role="status" className="flex items-center justify-between gap-3 px-6 pb-2 pt-1">
+          <div role="status" className="flex items-center justify-between gap-3 px-6 pb-2 pt-1 max-sm:px-3">
             <span className="font-semibold">Adding to table {round.tableName}</span>
             <Button onClick={round.cancel}>Back to tables</Button>
           </div>
@@ -155,9 +165,19 @@ export function Sell({
           onRename={catalog.askRename}
           onAddItem={catalog.askAdd}
         />
+        {phone && (
+          <div className="border-t border-line-soft bg-sunk p-2">
+            <Button variant={empty ? 'secondary' : 'primary'} size="xl" onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between font-extrabold tabular-nums">
+              <span>{empty ? 'Cart' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
+              <span>{empty ? 'Empty' : `View cart · ${formatRM(priced?.totalSen ?? 0)}`}</span>
+            </Button>
+          </div>
+        )}
       </section>
 
       <CartPanel
+        open={cartOpen}
+        onBack={phone ? () => setCartOpen(false) : null}
         cartApi={cartApi}
         collect={collect}
         collecting={checkout.collecting}

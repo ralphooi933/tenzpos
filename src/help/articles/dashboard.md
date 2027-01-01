@@ -1,13 +1,13 @@
 ---
-title: The Dashboard
+title: The Home page
 screens: /dashboard
 role: manager
 permission: reports
 keywords: dashboard, today, sales, summary, jualan hari ini
 ---
-The Dashboard shows sales, profit, top items, payment methods, low stock and the latest shift.
+Home shows sales, profit, top items, payment methods, low stock and the latest shift.
 
-1. Open **Dashboard**.
+1. Open **Home**.
 2. Choose the dates or outlet at the top.
 3. Look at **Needs attention** and tap **Resolve** on anything listed.
 

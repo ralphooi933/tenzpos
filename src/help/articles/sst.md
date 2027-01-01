@@ -13,7 +13,7 @@ TenzPOS adds SST at the rate you type and shows it on receipts. It cannot tell w
 3. Tap **Save business settings**.
 
 ## Items with no SST
-In **Catalog**, edit the item, untick **SST applicable** and tap **Save item**.
+In **Menu**, **Items**, edit the item, untick **SST applicable** and tap **Save item**.
 
 ## Figures for your return
 If you use bookkeeping, open **SST summary**. Nothing is sent to the government from there.

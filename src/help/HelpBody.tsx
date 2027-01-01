@@ -1,7 +1,7 @@
 // Help itself: this screen's article, search, the common questions and every article. Used by the in-app panel and by the
 // public help page.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { inputClass } from '../ui';
+import { Button, Icon, inputClass } from '../ui';
 import { answersFor, articleForScreen, articlesFor, bodyFor, type Doc, type Reader } from './content';
 import { Markdown } from './Markdown';
 import { flushQuestions, recordQuestion, type SendQuestion } from './questions';
@@ -25,6 +25,22 @@ function Contact({ links }: { links: SupportLink[] }) {
   );
 }
 
+function Questions({ title, docs, open }: { title: string; docs: Doc[]; open: (d: Doc) => void }) {
+  if (docs.length === 0) return null;
+  return (
+    <>
+      <h2 className="mt-5 text-base font-bold text-ink">{title}</h2>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {docs.map((a) => (
+          <button key={a.id} type="button" onClick={() => open(a)} className={chip}>
+            {a.title}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 type View = { kind: 'home' } | { kind: 'doc'; doc: Doc };
 
 export interface HelpBodyProps {
@@ -34,9 +50,11 @@ export interface HelpBodyProps {
   /** Unset or null: unanswered questions are not kept. */
   send?: SendQuestion | null;
   links?: SupportLink[];
+  /** Opens a back-office page. Unset where there is none to open (the counter, the public help page). */
+  onGo?: (path: string) => void;
 }
 
-export function HelpBody({ reader, screen, send = null, links = supportLinks() }: HelpBodyProps) {
+export function HelpBody({ reader, screen, send = null, links = supportLinks(), onGo }: HelpBodyProps) {
   const [query, setQuery] = useState('');
   const own = screen ? articleForScreen(screen, reader) : undefined;
   const [view, setView] = useState<View>(own ? { kind: 'doc', doc: own } : { kind: 'home' });
@@ -54,6 +72,7 @@ export function HelpBody({ reader, screen, send = null, links = supportLinks() }
 
   const articles = articlesFor(reader);
   const answers = answersFor(reader);
+  const guides = articles.filter((d) => d.guide);
   const asked = query.trim();
   const scripted = asked ? matchAnswers(asked, answers).slice(0, 1) : [];
   const found = asked ? searchArticles(asked, articles, reader).slice(0, 8) : [];
@@ -85,7 +104,7 @@ export function HelpBody({ reader, screen, send = null, links = supportLinks() }
         <input
           type="search"
           aria-label="Search help"
-          placeholder="Type your question"
+          placeholder="Type your question, such as: refund"
           value={query}
           maxLength={200}
           onChange={(e) => {
@@ -106,9 +125,14 @@ export function HelpBody({ reader, screen, send = null, links = supportLinks() }
           </button>
           <h2 className="mt-1 text-xl font-bold text-ink">{doc.title}</h2>
           <Markdown text={bodyFor(doc.body, reader)} />
+          {doc.go && onGo ? (
+            <Button variant="primary" onClick={() => onGo(doc.go!)} className="mt-3 w-full">
+              {doc.button}
+            </Button>
+          ) : null}
           {full && full.id !== doc.id ? (
             <button type="button" onClick={() => open(full)} className={`${row} mt-3`}>
-              Full steps: {full.title}
+              Read more: {full.title}
             </button>
           ) : null}
         </article>
@@ -154,24 +178,31 @@ export function HelpBody({ reader, screen, send = null, links = supportLinks() }
               Help for this page: {own.title}
             </button>
           ) : null}
-          <h2 className="text-base font-bold text-ink">Common questions</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {answers.map((a) => (
-              <button key={a.id} type="button" onClick={() => open(a)} className={chip}>
-                {a.title}
-              </button>
-            ))}
-          </div>
-          <h2 className="mt-5 text-base font-bold text-ink">All help</h2>
+          <h2 className="text-base font-bold text-ink">How do I…</h2>
           <ul className="mt-2 space-y-2">
-            {articles.map((d) => (
+            {guides.map((d) => (
               <li key={d.id}>
-                <button type="button" onClick={() => open(d)} className={row}>
+                <button type="button" onClick={() => open(d)} className={`${row} justify-between gap-3`}>
                   {d.title}
+                  <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-live" />
                 </button>
               </li>
             ))}
           </ul>
+          <Questions title="New to this? Start here" docs={answers.filter((a) => a.topic === 'start')} open={open} />
+          <Questions title="Common questions" docs={answers.filter((a) => a.topic !== 'start')} open={open} />
+          <details className="mt-5">
+            <summary className="min-h-11 cursor-pointer text-base font-bold text-ink">Every help page</summary>
+            <ul className="mt-2 space-y-2">
+              {articles.filter((d) => !d.guide).map((d) => (
+                <li key={d.id}>
+                  <button type="button" onClick={() => open(d)} className={row}>
+                    {d.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
           <Contact links={links} />
         </div>
       )}

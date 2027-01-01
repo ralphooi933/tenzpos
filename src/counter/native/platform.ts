@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { appleDevice, type AppleDevice } from '../../shared/apple';
 import { onDevice } from '../../shared/mode';
 
 /** True inside the Capacitor Android shell, false in a browser and under test. */
@@ -6,14 +7,15 @@ export function isNative(): boolean {
   return Capacitor.isNativePlatform();
 }
 
-/** Solo in a computer's browser: the shop lives in this browser, and printing goes through the browser. */
+/** Solo in a browser (a computer, or an iPad or iPhone from its Home Screen icon): the shop lives in this browser, and printing goes through the browser. */
 export function onComputer(): boolean {
   return onDevice() && !isNative();
 }
 
 /** What to call the thing in front of the person. */
-export function deviceWord(): 'computer' | 'tablet' {
-  return onComputer() ? 'computer' : 'tablet';
+export type DeviceWord = 'computer' | 'tablet' | AppleDevice;
+export function deviceWord(): DeviceWord {
+  return onComputer() ? (appleDevice() ?? 'computer') : 'tablet';
 }
 
 /**

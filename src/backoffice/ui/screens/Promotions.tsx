@@ -154,7 +154,7 @@ export function Promotions() {
   return (
     <section className="flex max-w-6xl flex-col gap-4">
       <div className="relative flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-[750] tracking-tight">Promotion</h1>
+        <h1 className="text-[26px] font-[750] tracking-tight">Promotions</h1>
         <div className="flex items-center gap-2">
           <Button
             aria-expanded={syncOpen}
@@ -273,9 +273,9 @@ export function Promotions() {
                           disabled={campaign.isDraft}
                           title={campaign.isDraft ? 'Finish and save the campaign to switch it on' : undefined}
                           onClick={() => void run(() => setCampaignActive(deps, campaign.id, !campaign.active))}
-                          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-40 ${campaign.active && !campaign.isDraft ? 'bg-live' : 'bg-raised ring-1 ring-line'}`}
+                          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-40 ${campaign.active && !campaign.isDraft ? 'bg-live' : 'bg-ink-3'}`}
                         >
-                          <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-ink transition-all ${campaign.active && !campaign.isDraft ? 'left-7' : 'left-1'}`} />
+                          <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-surface shadow transition-all ${campaign.active && !campaign.isDraft ? 'left-7' : 'left-1'}`} />
                           <span className="sr-only">{campaign.active && !campaign.isDraft ? 'On' : 'Off'}</span>
                         </button>
                         <Button aria-label={`Analytics for ${campaign.name}`} onClick={() => openEdit(r, true)} className="text-sm">

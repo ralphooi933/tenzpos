@@ -15,6 +15,7 @@ import { BackupStep, WARNING } from '../../src/solo/BackupStep';
 import { BackupProvider } from '../../src/solo/backup/ui/context';
 import { CLEARING_DELETES_SHOP } from '../../src/solo/persist';
 import { openSoloDb, pendingRestore } from '../../src/solo/database';
+import { createSoloShop } from '../../src/solo/shop';
 import { FirstChoice } from '../../src/solo/FirstChoice';
 import { SoloRoot } from '../../src/solo/SoloRoot';
 import { setMode } from '../../src/shared/mode';
@@ -74,30 +75,32 @@ describe('backup in the setup guide, then restore', () => {
     await user.type(screen.getByLabelText('Type the PIN again'), '482913');
     await user.click(screen.getByRole('button', { name: 'Create my shop' }));
 
-    await screen.findByRole('heading', { name: 'Setup guide' }, slow);
-    const list = screen.getByRole('list', { name: 'Setup steps' });
-    await user.click(within(list).getByRole('button', { name: /Set up backup/ }));
-    await screen.findByText(WARNING);
-    expect(screen.getByText('Not available in this build.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Google Drive/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Make my first backup' })).toBeDisabled();
+    await screen.findByRole('region', { name: 'Setup' }, slow);
+    await user.click(screen.getByRole('button', { name: 'All steps' }));
+    await user.click(within(screen.getByRole('list', { name: 'Setup steps' })).getByRole('button', { name: /Set up backup/ }));
+    await screen.findByRole('region', { name: 'Choose a place' }, slow);
+    // What this build cannot do is not shown, and a later step waits for the one before.
+    expect(screen.queryByRole('button', { name: /Google Drive/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make my first backup' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /A file/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /A file ✓/ })).toBeInTheDocument());
+    await screen.findByText(WARNING, {}, slow);
     await user.type(screen.getByLabelText(/^Backup password \(8/), PASSWORD);
     await user.type(screen.getByLabelText('Type the password again'), PASSWORD);
     await user.type(screen.getByLabelText('Hint to remind you (optional)'), 'the shop');
     await user.click(screen.getByRole('button', { name: 'Save password' }));
     await screen.findByText('Password set ✓', {}, slow);
+    // The hint asks for the PIN even now.
     await user.click(screen.getByRole('button', { name: 'Show my backup password hint' }));
-    expect(screen.getByText('Your hint: the shop')).toBeInTheDocument();
+    await enterPin(user, await screen.findByRole('dialog', { name: 'Owner PIN' }), '482913');
+    expect(await screen.findByText('Your hint: the shop', {}, slow)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Make my first backup' }));
     await screen.findByRole('button', { name: 'Back up now' }, slow);
     expect(saved).toHaveLength(1);
-    await waitFor(() => expect(within(list).getByRole('button', { name: /Set up backup/ })).toHaveTextContent('Done'));
+    await screen.findByText('This step is done. Well done!', {}, slow);
 
-    await user.click(screen.getByRole('button', { name: 'Go to the counter' }));
+    await user.click(screen.getByRole('button', { name: 'Back to counter' }));
     await enterPin(user, await screen.findByRole('main', {}, slow), '482913');
     await waitFor(() => expect(screen.getByRole('status', { name: 'Backup' })).toHaveTextContent(/Last backup: today \d\d:\d\d ✓/), slow);
     expect(JSON.stringify(await deps.db.meta.toArray())).not.toContain(PASSWORD);
@@ -108,7 +111,7 @@ describe('backup in the setup guide, then restore', () => {
     const onDone = vi.fn();
     const onBegin = vi.fn(() => () => undefined);
     render(<RestoreScreen deps={deps} platform={platform} existing onCancel={() => undefined} onDone={onDone} onBegin={onBegin} options={{ db: { name: 'bui' } }} />);
-    expect(screen.getByRole('button', { name: 'From Google Drive' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'From Google Drive' })).not.toBeInTheDocument();
 
     await user.upload(screen.getByLabelText(/From a file/), new File(['not a backup'], 'x.tenzpos'));
     await screen.findByText(/not a TenzPOS backup/);
@@ -182,7 +185,7 @@ describe('backup in the setup guide, then restore', () => {
 });
 
 describe('on a computer', () => {
-  it('offers a file, says Google Drive is not there yet, and warns about clearing browsing data', async () => {
+  it('offers a file, hides what cannot work, and warns about clearing browsing data', async () => {
     on.computer = true;
     const service = new BackupService(realDeps('bui-computer'), undefined as never, webPlatform());
     render(
@@ -191,9 +194,72 @@ describe('on a computer', () => {
       </BackupProvider>,
     );
     expect(await screen.findByText(CLEARING_DELETES_SHOP)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Google Drive.*Not available on a computer yet/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Google Drive/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /A file.*USB stick/ })).toBeEnabled();
     expect(document.body.textContent).not.toContain('tablet');
+  });
+
+  it('saves in a folder chosen once, keeps the key, and asks for one tap after the browser was closed', async () => {
+    on.computer = true;
+    const files = new Map<string, Uint8Array>();
+    let permission: PermissionState = 'granted';
+    class Dir {
+      kind = 'directory';
+      name = 'TenzPOS backup';
+      async queryPermission() { return permission; }
+      async requestPermission() { return (permission = 'granted'); }
+      async removeEntry(n: string) { files.delete(n); }
+      async getFileHandle(n: string) {
+        if (permission !== 'granted') throw new DOMException('no', 'NotAllowedError');
+        return {
+          createWritable: async () => ({ write: async (b: Uint8Array) => void files.set(n, b), close: async () => undefined, abort: async () => undefined }),
+          getFile: async () => ({ size: files.get(n)!.byteLength }),
+        };
+      }
+      async *values() {
+        for (const [name, b] of files) yield { kind: 'file', name, getFile: async () => ({ size: b.byteLength, lastModified: Date.now() }) };
+      }
+    }
+    vi.stubGlobal('showDirectoryPicker', async () => new Dir());
+    try {
+      const user = userEvent.setup();
+      const folderDeps = realDeps('bui-folder');
+      const server = await openSoloDb({ name: 'bui-folder' });
+      await createSoloShop(server, { shopName: 'Kedai Aina', ownerName: 'Aina', pin: '482913', pinIterations: 1000 });
+      const service = new BackupService(folderDeps, server, webPlatform(), { iterations: 1000 });
+      render(
+        <BackupProvider value={{ service, askOwner: async () => true, openRestore: () => undefined }}>
+          <BackupStep />
+        </BackupProvider>,
+      );
+      await user.click(await screen.findByRole('button', { name: /A folder/ }));
+      await screen.findByText('The folder “TenzPOS backup”');
+      await user.type(await screen.findByLabelText(/^Backup password \(8/), PASSWORD);
+      await user.type(screen.getByLabelText('Type the password again'), PASSWORD);
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+      await user.click(await screen.findByRole('button', { name: 'Make my first backup' }, slow));
+      await screen.findByText(/Last backup: today/, {}, slow);
+      expect([...files.keys()]).toHaveLength(1);
+      expect(screen.getByText(/Don’t delete, rename or move them/)).toBeInTheDocument();
+
+      // The browser takes its leave back: said in plain words, and one tap carries on.
+      permission = 'denied';
+      await service.backupNow();
+      expect((await service.state()).lastError).toMatch(/backup folder cannot be opened/);
+      await user.click(await screen.findByRole('button', { name: 'Keep saving in “TenzPOS backup”' }));
+      await waitFor(() => expect(service.platform.files.canAutoSave).toBe(true));
+
+      // The key is there after a restart, and cannot be read out.
+      const next = new BackupService(folderDeps, server, { ...webPlatform(), files: service.platform.files }, { iterations: 1000 });
+      service.platform.files.folder!.load = async () => undefined;
+      await next.load();
+      expect(next.unlocked).toBe(true);
+      const kept = await next.platform.vault.key!();
+      expect(kept!.key.extractable).toBe(false);
+      await server.close();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

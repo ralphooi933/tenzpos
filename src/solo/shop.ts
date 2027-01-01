@@ -1,6 +1,6 @@
 // The shop on this tablet: who is who, and the few things a server's storage would otherwise do.
 // Everything here runs as the database's own superuser and is called only by the app, after a PIN where one is needed.
-import { deviceWord } from '../counter/native/platform';
+import { deviceWord, type DeviceWord } from '../counter/native/platform';
 import { isKept } from './persist';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import { BACKOFFICE_PERMISSIONS } from '../domain/permissions';
@@ -146,10 +146,10 @@ export const LARGE_DATA_BYTES = 300 * MB;
 export const LOW_FREE_BYTES = 300 * MB;
 
 export function storageWarning(
-  dataBytes: number, freeBytes: number | null, device: 'tablet' | 'computer' = 'tablet', photos: PhotoUsage | null = null,
+  dataBytes: number, freeBytes: number | null, device: DeviceWord = 'tablet', photos: PhotoUsage | null = null,
 ): string | null {
   if (freeBytes !== null && freeBytes < LOW_FREE_BYTES) {
-    const what = device === 'tablet' ? 'Delete photos, videos or apps you do not need' : 'Delete files you do not need';
+    const what = device !== 'computer' ? 'Delete photos, videos or apps you do not need' : 'Delete files you do not need';
     return `This ${device} is nearly full. ${what}, so your sales can keep being saved.`;
   }
   const full = photos ? usageWarning({ ...photos, limit: null }) : null;

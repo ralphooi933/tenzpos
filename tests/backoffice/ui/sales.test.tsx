@@ -31,7 +31,7 @@ describe('Sales screen', () => {
   const rowFor = (receipt: string) => screen.getByRole('row', { name: new RegExp(receipt) });
 
   it('is registered as a route', () => {
-    expect(ROUTES.find((r) => r.path === '/sales')?.label).toBe('Sales');
+    expect(ROUTES.find((r) => r.path === '/sales')?.label).toBe('Receipts');
   });
 
   it('lists sales and filters as the owner types', async () => {

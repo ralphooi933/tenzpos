@@ -74,7 +74,7 @@ export function MetricCard({
 }) {
   const cur = def.value(totals);
   return (
-    <article aria-label={def.label} className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-[#2A4670]">
+    <article aria-label={def.label} className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-ink-3">
       <header className="flex items-start justify-between gap-2">
         <h3 className="text-xs font-medium text-ink-3">{def.label}</h3>
         <KebabMenu

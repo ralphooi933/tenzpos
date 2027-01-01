@@ -61,7 +61,7 @@ export function CategoryBar({
 
   return (
     <>
-    <div ref={barRef} className="flex items-center gap-2 px-6 pb-3.5 pt-1">
+    <div ref={barRef} className="flex items-center gap-2 px-6 pb-3.5 pt-1 max-sm:px-3 max-sm:pb-2">
       {search === null ? (
         <button
           type="button"

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { CutMode } from '../../../domain';
 import { Button, Panel, inputClass, errorBoxClass } from '../../../ui';
 import type { Staff } from '../../db/schema';
-import { isNative, onComputer } from '../../native/platform';
+import { isNative, deviceWord, onComputer } from '../../native/platform';
 import { listPairedPrinters, listUsbPrinters, requestBluetoothAccess, requestUsbAccess, type UsbDeviceInfo } from '../../native/printers';
 import { parsePrinterConfig, savePrinterConfig } from '../../printing/config';
 import { SHEET_SIZES, type PrinterConfig, type PrinterConnection, type SheetSize } from '../../printing/types';
@@ -42,7 +42,7 @@ function Choice({ chosen, onPick, picture, title, note, disabled }: {
       aria-pressed={chosen}
       disabled={disabled}
       onClick={onPick}
-      className={`flex min-h-16 flex-1 basis-56 flex-col items-center gap-2 rounded-2xl p-4 text-center ring-2 disabled:opacity-50 ${chosen ? 'bg-surface ring-ink' : 'ring-ink/15'}`}
+      className={`flex min-h-16 flex-1 basis-56 flex-col items-center gap-2 card-pick rounded-2xl p-4 text-center ring-2 disabled:opacity-50 ${chosen ? 'card-chosen bg-surface ring-live' : 'ring-ink/15 hover:ring-live'}`}
     >
       {picture}
       <span className="text-lg font-bold">{title}</span>
@@ -63,7 +63,7 @@ function printerTitle(d: SetupDraft): string {
   if (d.kind === 'lan') return `Network printer at ${d.host.trim()}`;
   if (d.kind === 'usb') return `USB printer ${d.name}`;
   if (d.kind === 'system') {
-    return onComputer() ? `Print through this computer, ${SHEET_SIZES[d.sheet ?? defaultSheet()]}` : `Office or home printer, ${SHEET_SIZES[d.sheet ?? 'a4']} paper`;
+    return onComputer() ? `Print through this ${deviceWord()}, ${SHEET_SIZES[d.sheet ?? defaultSheet()]}` : `Office or home printer, ${SHEET_SIZES[d.sheet ?? 'a4']} paper`;
   }
   if (d.kind === 'serial') return `Receipt printer on a ${d.name || 'serial port'}`;
   return `Bluetooth printer ${d.name || d.address}`;
@@ -114,6 +114,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
   const at = STEPS.indexOf(d.step);
   const system = d.kind === 'system';
   const computer = onComputer();
+  const apple = computer && deviceWord() !== 'computer';
 
   function update(change: Partial<SetupDraft>) {
     const next = { ...d, ...change };
@@ -126,6 +127,9 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
     setMessage('');
     update({ step });
   }
+
+  // What to press next moves gently: one thing at a time, and only when it is the way on.
+  const answered = !!{ connect: d.kind, find: config, test: message, check: system || (d.paper && d.cut && d.kick !== undefined), save: false }[d.step];
 
   /** Runs a printer action with the buttons held, showing what to try when it fails. */
   async function attempt(fn: () => Promise<void>, done: string) {
@@ -191,7 +195,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
         <h3 className="text-xl font-bold">How is your printer connected?</h3>
         {computer ? (
         <div className="flex flex-wrap gap-3">
-          <Choice chosen={system} onPick={() => chooseKind('system')} title="Print through this computer" note="Any printer this computer can print to: receipt, inkjet or laser. The print window opens each time. No cash drawer." />
+          <Choice chosen={system} onPick={() => chooseKind('system')} title={`Print through this ${deviceWord()}`} note={apple ? `Any printer your ${deviceWord()} can print to (AirPrint), on the same Wi-Fi. The print window opens each time. No cash drawer.` : 'Any printer this computer can print to: receipt, inkjet or laser. The print window opens each time. No cash drawer.'} />
           {webUsbAvailable() && (
             <Choice chosen={d.kind === 'usb'} onPick={() => chooseKind('usb')} title="Connect a receipt printer (USB cable)" note="Prints straight away and can open the cash drawer." />
           )}
@@ -222,7 +226,9 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
         <>
           <h3 className="text-xl font-bold">Choose the paper</h3>
           <p className="text-lg text-ink-2">
-            {computer
+            {apple
+              ? `The print window opens every time something is printed: choose your printer there and tap Print. The printer must have AirPrint and be on the same Wi-Fi as your ${deviceWord()}. Small Bluetooth receipt printers do not work with ${deviceWord()} yet.`
+              : computer
               ? 'The print window opens every time something is printed: choose your printer there and click Print. Pick the paper your printer takes.'
               : "Android's print screen opens every time something is printed: choose your printer there and tap the print button. Switch the printer on and put it on the same Wi-Fi as the tablet."}
           </p>
@@ -325,7 +331,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
             : 'It has two rulers, a few names in your language, and a square QR code.'}
         </p>
         {config ? (
-          <Button variant="primary" disabled={busy} onClick={() => void attempt(() => print.printSetupTest(config), 'Sent. Take a look at the paper.')} className={btn}>
+          <Button variant="primary" disabled={busy} onClick={() => void attempt(() => print.printSetupTest(config), 'Sent. Take a look at the paper.')} className={`${btn} ${answered || busy ? '' : 'guide-here'}`}>
             Print test page
           </Button>
         ) : (
@@ -389,7 +395,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
       <>
         <h3 className="text-xl font-bold">Save this printer</h3>
         {saved ? (
-          <Button variant="primary" onClick={onClose} className={btn}>
+          <Button variant="primary" onClick={onClose} data-guide="printer" className={btn}>
             Done
           </Button>
         ) : config ? (
@@ -406,7 +412,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
                 </>
               )}
             </ul>
-            <Button variant="primary" disabled={busy} onClick={() => void save(config)} className={btn}>
+            <Button variant="primary" disabled={busy} onClick={() => void save(config)} className={`${btn} ${busy ? '' : 'guide-here'}`}>
               Save printer
             </Button>
           </>
@@ -465,8 +471,8 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
           Back
         </Button>
         {at < STEPS.length - 1 && (
-          <Button onClick={() => go(STEPS[at + 1]!)} className={btn}>
-            {({ connect: d.kind, find: config, test: message, check: system || (d.paper && d.cut && d.kick !== undefined), save: true })[d.step] ? 'Next' : 'Skip this step'}
+          <Button variant={answered ? 'primary' : 'secondary'} onClick={() => go(STEPS[at + 1]!)} className={`${btn} ${answered && !busy ? 'guide-here' : ''}`}>
+            {answered ? 'Next' : 'Skip this step'}
           </Button>
         )}
       </div>

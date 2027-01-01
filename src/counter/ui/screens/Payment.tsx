@@ -370,8 +370,8 @@ export function Payment({
           </Button>
         </div>
       ) : (
-        <div className="flex gap-8">
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className="flex gap-8 max-sm:flex-col max-sm:gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-4 max-sm:contents">
             <div className="rounded-2xl bg-sunk p-5">
               <p className="text-lg text-ink-2">Total{isCash ? ' (cash, rounded)' : ''}</p>
               <p data-testid="payment-total" className="text-5xl font-bold tabular-nums text-ink">
@@ -423,10 +423,11 @@ export function Payment({
             )}
 
             {!eventQr && priceNotice(false)}
-            <p role="alert" className={`min-h-6 text-lg font-medium ${error ? errorBoxClass : ''}`}>
+            {/* On a phone the cash pad comes before these two. */}
+            <p role="alert" className={`min-h-6 text-lg font-medium max-sm:order-last ${error ? errorBoxClass : ''}`}>
               {error}
             </p>
-            <Button variant="primary" size="xl" disabled={!canComplete} onClick={() => void complete()} className="mt-auto">
+            <Button variant="primary" size="xl" disabled={!canComplete} onClick={() => void complete()} className="mt-auto max-sm:sticky max-sm:bottom-0 max-sm:order-last max-sm:mt-0 max-sm:disabled:static">
               {collect ? 'Collect & pay' : 'Complete sale'}
             </Button>
           </div>

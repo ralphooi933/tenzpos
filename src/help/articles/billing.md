@@ -16,7 +16,7 @@ Only the shop owner can subscribe or change the plan.
 
 ::: owner
 ## Pay or change plan
-1. Open **Billing**.
+1. Open **Settings**, **Billing**.
 2. Choose the plan and pay by card or bank (FPX). A card renews itself. For bank payments, a link to pay is made before the year ends.
 
 There is one way to pay at a time. Choosing a card withdraws a waiting bank invoice, and time already paid by bank moves the card's first charge to when it ends. If a card payment fails, or your paid time is over and the card has not paid for more, you can pay by bank or with another card on Billing: the old card subscription is stopped first. If your card is set to end, you can pay the next year by bank in the last 60 days, or switch the card back on under **Manage billing**. A payment that still arrives through an older page or invoice is never lost: it adds time. Money given back never makes a card be charged: with paid time left, a card not yet charged is first charged when that time ends; with none left, the card is stopped and you choose whether to pay again.

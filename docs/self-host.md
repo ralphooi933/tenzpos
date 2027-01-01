@@ -310,7 +310,7 @@ Keep the app's signing key safe: without it, the installed app cannot be updated
 ## 15. Test everything
 
 - [ ] Open a shift, make a sale, print the receipt
-- [ ] Refund it with the owner PIN; both show in **Sales**
+- [ ] Refund it with the owner PIN; both show in **Sales**, **Receipts**
 - [ ] Turn the internet off, sell, turn it on: the sale arrives
 - [ ] Close the shift and check the cash totals
 - [ ] If you use bookkeeping: add a photo to a supplier bill, open it again, and see the file under **Storage, bill-photos** (a bucket that must say private)

@@ -198,7 +198,7 @@ describe('billing screens', () => {
       </ShopProvider>,
       { ...deps, billingMode: 'selfhost' },
     );
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Billing' })).toBeNull();
+    expect(document.querySelector('nav a[href="#/billing"]')).toBeNull();
     expect(screen.queryByTestId('paywall-banner')).toBeNull();
     expect(screen.queryByText(/trial/i)).toBeNull();
   });
@@ -211,7 +211,7 @@ describe('billing screens', () => {
       </ShopProvider>,
       deps,
     );
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Billing' })).toBeInTheDocument();
+    expect(document.querySelector('nav a[href="#/billing"]')).not.toBeNull();
   });
 
   describe('banners', () => {
@@ -262,7 +262,8 @@ describe('billing screens', () => {
       );
       expect(screen.getByTestId('paywall-banner')).toBeInTheDocument();
       expect(await screen.findByRole('button', { name: 'Add staff' })).toBeDisabled();
-      expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Billing' })).toBeEnabled();
+      expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' })).toBeEnabled(); // Billing is in it
+      expect(document.querySelector('nav a[href="#/billing"]')).not.toBeNull();
       expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
     });
 

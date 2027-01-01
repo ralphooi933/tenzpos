@@ -92,7 +92,7 @@ describe('back office fixes', () => {
     renderBo(<App />, mDeps);
     const nav = within(await screen.findByRole('navigation', { name: 'Main' }));
     expect(nav.getByText('Manager')).toBeInTheDocument();
-    expect(nav.queryByRole('link', { name: 'Billing' })).toBeNull();
+    expect(document.querySelector('nav a[href="#/billing"]')).toBeNull();
     cleanup();
     const sDeps = testBoDeps(db, { userId: staff });
     expect((await whoami(sDeps)).role).toBe('staff');

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { handToApp } from '../solo/backup/platform';
+import { appleDevice, shareFile } from './apple';
 
 /**
  * Gets a file out of the app. In a browser: a download. In the Android app a download link does nothing, so the file is saved
@@ -8,20 +9,27 @@ import { handToApp } from '../solo/backup/platform';
  * a failure is told to the person here, so that no screen can stay silent about it.
  */
 export async function downloadBlob(name: string, blob: Blob): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) {
-    linkDownload(name, blob);
-    return true;
-  }
+  if (!Capacitor.isNativePlatform()) return fromBrowser(name, blob);
   return inApp(name, blob, 'save');
 }
 
 /** The share sheet in the app; a download in a browser. */
 export async function shareBlob(name: string, blob: Blob): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) {
-    linkDownload(name, blob);
-    return true;
-  }
+  if (!Capacitor.isNativePlatform()) return fromBrowser(name, blob);
   return inApp(name, blob, 'share');
+}
+
+async function fromBrowser(name: string, blob: Blob): Promise<boolean> {
+  if (appleDevice()) {
+    try {
+      const sent = await shareFile(fileNameFor(name), blob);
+      if (sent !== null) return sent;
+    } catch {
+      // The share window did not open: a download is the next best.
+    }
+  }
+  linkDownload(name, blob);
+  return true;
 }
 
 async function inApp(name: string, blob: Blob, how: 'save' | 'share'): Promise<boolean> {

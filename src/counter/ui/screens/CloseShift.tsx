@@ -108,7 +108,7 @@ export function CloseShift({ staff, onClosed }: { staff: Staff; onClosed: (summa
     : [];
 
   return (
-    <section className="p-6">
+    <section className="p-6 max-sm:p-3">
       <h1 className="mb-4 text-3xl font-bold text-ink">Close shift</h1>
       <div className="flex flex-wrap gap-8">
         <Panel className="min-w-80 flex-1 p-5">

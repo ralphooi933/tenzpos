@@ -173,7 +173,7 @@ export function Sales() {
 
   return (
     <section>
-      <h1 className="text-[26px] font-[750] tracking-tight">Sales</h1>
+      <h1 className="text-[26px] font-[750] tracking-tight">Receipts</h1>
       <form aria-label="Sales filters" onSubmit={(e) => e.preventDefault()} className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-6">
         <div className="col-span-2">
           <Field label="Search sales">

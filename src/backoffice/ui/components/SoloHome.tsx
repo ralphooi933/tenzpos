@@ -42,8 +42,9 @@ export function SoloHome() {
           </Button>
         </Panel>
       )}
+      {state.steps.some((s) => !s.done) && (
       <Panel className="space-y-1 p-4">
-        <h2 className="text-lg font-bold">Setup guide</h2>
+        <h2 className="text-lg font-bold">Setup</h2>
         <p className="text-base text-ink-2">{`${state.steps.filter((s) => s.done).length} of ${state.steps.length} done. Tap a step to open it.`}</p>
         <ul>
           {state.steps.map((s) => (
@@ -63,6 +64,7 @@ export function SoloHome() {
           ))}
         </ul>
       </Panel>
+      )}
     </div>
   );
 }

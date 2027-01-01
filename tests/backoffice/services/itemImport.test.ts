@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import {
   applyItemImport,
   buildImportTemplate,
+  buildSimpleTemplate,
   IMPORT_COLUMNS,
   parseImportFile,
   planItemImport,
@@ -341,5 +342,38 @@ describe('item import', () => {
       await expect(applyItemImport(deps, p)).rejects.toThrow(/changed/i);
       expect(await count('variants')).toBe(variants);
     });
+  });
+});
+
+describe('the simple sheet', () => {
+  const file = (text: string) => parseImportFile({ name: 'menu.csv', bytes: new TextEncoder().encode(text) });
+  const none = { categories: [], items: [], variants: [] } as unknown as Parameters<typeof planItemImport>[1];
+
+  it('is read by its own words, with the size and cost left out, and says nothing about codes', async () => {
+    const rows = await file('Category,Item,Size (optional),Price (RM),"Cost (RM, optional)"\nDrinks,Coffee,Small,RM 4.00,1.20\nDrinks,Coffee,Large,"1,005.50",\nFood,Nasi lemak,,6.5,\n');
+    const plan = planItemImport(rows, none);
+    expect(plan.ok).toBe(true);
+    expect(plan.rows.map((r) => [r.action, r.item, r.variant, r.priceSen, r.costSen, r.messages])).toEqual([
+      ['create', 'Coffee', 'Small', 400, 120, []],
+      ['create', 'Coffee', 'Large', 100550, null, []],
+      ['create', 'Nasi lemak', 'Nasi lemak', 650, null, []],
+    ]);
+    expect(plan.newItems).toHaveLength(2);
+  });
+
+  it('matches what is there by name, so a corrected sheet can be uploaded again', async () => {
+    const there = {
+      categories: [{ id: 'c', name: 'Food', active: true, sortOrder: 0 }],
+      items: [{ id: 'i', name: 'Nasi lemak', categoryId: 'c', active: true, sortOrder: 0 }],
+      variants: [{ id: 'v', itemId: 'i', categoryId: 'c', name: 'Nasi lemak', sku: 'NASI', priceSen: 650, costSen: 0, lowStockThreshold: 0, active: true, isClearance: false }],
+    } as unknown as Parameters<typeof planItemImport>[1];
+    const plan = planItemImport(await file('Category,Item,Price\nfood,nasi lemak,7\nFood,Nasi lemak,8\n'), there);
+    expect(plan.rows[0]).toMatchObject({ action: 'update', variantId: 'v', sku: 'NASI' });
+    expect(plan.rows[1]).toMatchObject({ action: 'error', messages: ['The same item appears twice in the file'] });
+  });
+
+  it('gives an empty first sheet and an example beside it', async () => {
+    const bytes = await buildSimpleTemplate();
+    expect(await parseImportFile({ name: 'my-menu.xlsx', bytes })).toEqual([]);
   });
 });

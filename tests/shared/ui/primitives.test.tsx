@@ -17,7 +17,7 @@ describe('ui primitives', () => {
 
   it('disabled primary Button turns neutral instead of dimming lime', () => {
     render(<Button variant="primary" disabled>Pay later</Button>);
-    expect(screen.getByRole("button", { name: "Pay later" })).toHaveClass('disabled:bg-surface', 'disabled:text-ink-3', 'disabled:opacity-100');
+    expect(screen.getByRole("button", { name: "Pay later" })).toHaveClass('disabled:bg-raised', 'disabled:text-ink-3', 'disabled:opacity-100');
   });
 
   it('selected Chip is pressed and inverted', () => {

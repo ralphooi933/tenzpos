@@ -230,7 +230,7 @@ export function Settings() {
               </p>
             ) : null}
             <div className="flex items-center gap-3">
-              <Button variant="primary" type="submit" disabled={busy} className="text-sm">
+              <Button variant="primary" type="submit" disabled={busy} data-guide="shop" className="text-sm">
                 Save business settings
               </Button>
               {saved ? (

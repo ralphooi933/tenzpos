@@ -8,6 +8,7 @@ import { isSelling } from '../../shared/selling';
 import { DriveClient, DriveError, type DriveOptions } from './drive';
 import { BackupError, fromB64, importKey, newKey, openKey, PBKDF2_ITERATIONS, toB64, writeBackup, type BackupKey, type KeyInfo } from './format';
 import type { BackupPlatform } from './platform';
+import { SaidError } from './webStore';
 import { ahead, dueReason, prune, type Stored } from './rules';
 import { pack, shopInfo, takeSnapshot, type ShopInfo } from './snapshot';
 
@@ -35,13 +36,15 @@ export interface BackupState {
   released: string[];
   /** A backup is dated later than this device's clock says it is now. */
   dateWrong: boolean;
+  /** The Google account the owner chose. Backups go to no other until the owner chooses again. */
+  account: string | null;
 }
 
 export const STATE_KEY = 'soloBackup';
 
 export const emptyState = (since: string): BackupState => ({
   since, method: null, key: null, hint: '', lastGoodAt: null, lastSnapshotAt: null, lastAttemptAt: null, lastError: null,
-  line: '', keptOlder: false, released: [], dateWrong: false,
+  line: '', keptOlder: false, released: [], dateWrong: false, account: null,
 });
 
 export async function loadState(deps: Deps): Promise<BackupState> {
@@ -76,6 +79,8 @@ export class BackupService {
   private lastTouch: number;
   private stopTimers: (() => void) | null = null;
   activity: Activity = null;
+  /** A backup is due, but Google Drive must be opened with a tap first. */
+  tapNeeded = false;
   scheduler: SyncScheduler | null = null;
 
   constructor(
@@ -121,9 +126,12 @@ export class BackupService {
 
   /** Reads what is set up and, when the tablet kept it, the key. */
   async load(): Promise<void> {
+    await this.platform.files.folder?.load().catch((e: unknown) => console.warn(e));
     const state = await this.save({});
     if (!state.key) return;
     try {
+      const kept = await this.platform.vault.key?.();
+      if (kept?.salt === state.key.salt) this.key = { info: state.key, key: kept.key };
       const entry = JSON.parse((await this.platform.vault.get()) ?? 'null') as { salt: string; key: string } | null;
       if (entry && entry.salt === state.key.salt) this.key = { info: state.key, key: await importKey(fromB64(entry.key)) };
     } catch {
@@ -137,8 +145,35 @@ export class BackupService {
     if (method === 'drive') {
       if (!this.platform.google) throw new DriveError('other');
       await this.platform.google.get(true);
+      return void (await this.save({ method, lastError: null, account: await this.drive!.account() }));
     }
     await this.save({ method, lastError: null });
+  }
+
+  /** A folder on this computer: chosen now, and backups go there from then on. False when the window was closed. */
+  async chooseFolder(): Promise<boolean> {
+    if (!(await this.platform.files.folder?.choose())) return false;
+    await this.save({ method: 'file', lastError: null });
+    return true;
+  }
+
+  /** The browser was closed since: a tap lets it write to the same folder again, and what is due is saved at once. */
+  async allowFolder(): Promise<boolean> {
+    const ok = (await this.platform.files.folder?.allow()) === true;
+    this.changed();
+    if (ok) void this.tick().catch((e: unknown) => console.warn(e));
+    return ok;
+  }
+
+  /** The tap: Google's window when it is needed, then the backup. */
+  async openDrive(): Promise<boolean> {
+    try {
+      await this.platform.google?.get(true);
+    } catch (e) {
+      await this.save({ lastError: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
+    return this.backupNow();
   }
 
   private async keep(k: BackupKey & { raw: Uint8Array }): Promise<void> {
@@ -217,10 +252,11 @@ export class BackupService {
       const foundAhead = state.method === 'drive' ? await this.toDrive(file, tidy) : await this.toDownloads(file, tidy);
       const dateWrong = foundAhead || lastWasAhead;
       await this.save({ lastGoodAt: file.createdAt, lastSnapshotAt: file.snapshotAt, lastError: null, dateWrong });
+      this.tapNeeded = false;
       return true;
     } catch (e) {
       console.error(e);
-      const said = e instanceof DriveError || (e instanceof Error && e.message.startsWith('Type your')) || e instanceof NoAutoSave;
+      const said = e instanceof DriveError || (e instanceof Error && e.message.startsWith('Type your')) || e instanceof NoAutoSave || e instanceof SaidError;
       await this.save({ lastError: said ? (e as Error).message : 'The backup did not work. Tap Back up now to try again. If the tablet is full, delete some photos or apps first.' });
       return false;
     }
@@ -257,9 +293,19 @@ export class BackupService {
     return false;
   }
 
+  /** Signing in to Google needs no owner PIN, so whose Drive it is gets checked every time. */
+  private async sameAccount(drive: DriveClient): Promise<void> {
+    const [{ account }, now] = [await this.state(), await drive.account()];
+    if (account === null) return void (await this.save({ account: now }));
+    if (now === account) return;
+    await drive.tokens.invalidate(await drive.tokens.get(false));
+    throw new SaidError('That is another Google account, so nothing was saved there. Tap Back up now and sign in with the account you chose. To change it, open Settings, Backup and choose Google Drive again.');
+  }
+
   private async toDrive(file: Awaited<ReturnType<BackupService['make']>>, tidy: boolean): Promise<boolean> {
     const drive = this.drive;
     if (!drive) throw new DriveError('other', 'not in this build');
+    await this.sameAccount(drive);
     const meta = { name: file.name, shopId: file.info.shopId, shopName: file.info.shopName, createdAt: file.createdAt, line: file.line };
     const made = await drive.upload(file.bytes, meta, () => this.free());
     return tidy ? this.tidy('drive', file.info.shopId, (f) => f.id === made.id, (id) => drive.trash(id)) : false;
@@ -316,7 +362,16 @@ export class BackupService {
       idleMs: this.deps.now().getTime() - this.lastTouch,
       selling: isSelling(),
     });
-    if (due) await this.backupNow();
+    if (!due) return;
+    if (state.method === 'drive' && this.platform.google?.ready === false) {
+      // Only a tap may open Google's window, so the screens ask for one.
+      if (!this.tapNeeded) {
+        this.tapNeeded = true;
+        this.changed();
+      }
+      return;
+    }
+    await this.backupNow();
   }
 
   /** Watches the tablet: looks for due work every half minute. No background job: only while the app is open. */

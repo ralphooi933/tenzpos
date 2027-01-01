@@ -41,7 +41,7 @@ describe('back office sign-in and first run', () => {
     renderBo(<App />, deps);
     await signIn(user, owner.email);
     expect(await screen.findByRole('navigation')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(await deps.gw.auth.userId()).toBeNull();

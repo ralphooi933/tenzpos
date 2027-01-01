@@ -3,9 +3,10 @@ import type { Variant } from '../../../domain/types';
 import type { Item } from '../../../counter/db/schema';
 import { loadCatalog, saveItem, type CatalogData } from '../../services/catalog';
 import { useBoDeps } from '../BoDepsContext';
-import { Button, errorBoxClass } from '../../../ui';
+import { Button, errorBoxClass, Icon } from '../../../ui';
 import { inputClass } from '../components/Field';
 import { ItemImportDialog } from '../components/ItemImportDialog';
+import { MenuStart } from '../components/MenuStart';
 import { ItemPanel } from '../components/ItemPanel';
 import { setRecipeTarget } from '../recipeTarget';
 import { useRoute } from '../router';
@@ -96,7 +97,7 @@ export function Catalog() {
   if (!data) {
     return (
       <section>
-        <h1 className="text-[26px] font-[750] tracking-tight">Catalog</h1>
+        <h1 className="text-[26px] font-[750] tracking-tight">Items</h1>
         {error ? (
           <p role="alert" className={`mt-2 ${errorBoxClass}`}>
             {error}
@@ -122,7 +123,7 @@ export function Catalog() {
     <section className="flex max-w-6xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-[26px] font-[750] tracking-tight">Catalog</h1>
+          <h1 className="text-[26px] font-[750] tracking-tight">Items</h1>
           <span
             data-testid="item-count"
             aria-label={`${items.length} items`}
@@ -135,6 +136,8 @@ export function Catalog() {
           + Add item
         </Button>
       </div>
+
+      <MenuStart empty={!data.items.some((i) => i.active)} onUpload={() => setImporting(true)} onAdd={() => setPanel({ item: null })} reload={reload} />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm font-medium text-ink-2">
@@ -174,7 +177,8 @@ export function Catalog() {
           Categories
         </Button>
         <Button className="text-sm" onClick={() => setImporting(true)}>
-          Import
+          <Icon name="upload" className="mr-2 inline-block h-5 w-5 align-middle" />
+          Upload a menu
         </Button>
       </div>
 

@@ -46,7 +46,7 @@ export function OpenShift({
   }
 
   return (
-    <main className="flex h-screen flex-col items-center justify-center overflow-y-auto bg-canvas p-3">
+    <main className="flex h-dvh flex-col items-center justify-center overflow-y-auto bg-canvas p-3">
       <BrandLogo className="mb-2" />
       <h1 className="text-[clamp(1.5rem,4.5vh,2.25rem)] leading-tight font-bold text-ink">{title}</h1>
       <p className="text-lg text-ink-2">Signed in as {staff.name}</p>

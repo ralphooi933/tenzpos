@@ -53,7 +53,7 @@ describe('backup screens', () => {
     const share = vi.spyOn(service, 'shareCopy').mockResolvedValue({ createdAt: new Date().toISOString() });
     const askOwner = vi.fn(async () => false); // nobody here knows the owner PIN
     render(<BackupProvider value={{ service, askOwner, openRestore: () => undefined }}><BackupStep /></BackupProvider>);
-    await userEvent.click(await screen.findByRole('button', { name: 'Send a copy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save a copy' }));
     await waitFor(() => expect(share.mock.calls.length + askOwner.mock.calls.length).toBeGreaterThan(0));
     expect(share).not.toHaveBeenCalled();
   });
@@ -62,7 +62,7 @@ describe('backup screens', () => {
     const { service } = await computerShop('m2-confirm');
     vi.spyOn(service, 'shareCopy').mockResolvedValue({ createdAt: new Date().toISOString() });
     render(<BackupProvider value={{ service, askOwner: async () => false, openRestore: () => undefined }}><BackupStep /></BackupProvider>);
-    await userEvent.click(await screen.findByRole('button', { name: 'Send a copy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save a copy' }));
     const yes = await screen.findByRole('button', { name: 'Yes, it is saved' }).catch(() => null);
     if (yes) await userEvent.click(yes);
     await new Promise((r) => setTimeout(r, 200));

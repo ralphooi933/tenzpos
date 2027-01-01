@@ -167,7 +167,7 @@ function QrPictures() {
           <div key={t.id} className="flex flex-wrap items-center gap-4 border-t border-line-soft pt-3">
             <span className="min-w-28 flex-1 font-semibold text-ink">{t.name}</span>
             {t.qrImageUrl && <img src={t.qrImageUrl} alt={`${t.name} QR`} className="h-28 w-28 rounded-lg object-contain p-1" style={{ background: '#fff' }} />}
-            <label className="flex min-h-12 cursor-pointer items-center rounded-full border border-line px-4 font-semibold text-ink">
+            <label data-guide={t === types[0] ? 'qr' : undefined} className="flex min-h-12 cursor-pointer items-center rounded-full border border-line px-4 font-semibold text-ink">
               {t.qrImageUrl ? 'Change picture' : 'Add picture'}
               <input
                 type="file"

@@ -378,7 +378,7 @@ function DepositDialog({
   const cash = method !== null && (type?.kind ?? legacyKindOf(method)) === 'cash';
   return (
     <Dialog title={`Deposit from ${row.name}`} size="lg" onClose={busy ? undefined : onClose}>
-      <div className="flex gap-6">
+      <div className="flex gap-6 max-sm:flex-col">
         <div className="flex flex-1 flex-col gap-3">
           <p data-testid="deposit-amount" className="text-5xl font-bold tabular-nums">{formatRM(sen)}</p>
           <div role="group" aria-label="Payment method" className="grid grid-cols-2 gap-2">
@@ -409,7 +409,7 @@ function DepositDialog({
             Take deposit
           </Button>
         </div>
-        <div className="w-80 [&>[data-testid=number-pad]]:w-full">
+        <div className="w-80 max-sm:w-full [&>[data-testid=number-pad]]:w-full">
           <NumberPad value={sen} onChange={setSen} disabled={busy} />
         </div>
       </div>

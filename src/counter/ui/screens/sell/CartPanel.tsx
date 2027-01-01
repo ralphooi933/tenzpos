@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { formatRM, type PaymentMethod } from '../../../../domain';
-import { Button } from '../../../../ui';
+import { Button, Icon } from '../../../../ui';
 import type { CollectDetails } from '../../components/CollectDialog';
 import { useEnterKey } from '../../useKeys';
 import type { UseCart } from '../../useCart';
@@ -15,6 +15,8 @@ export function CartPanel({
   collecting,
   round,
   payable,
+  open,
+  onBack,
   onClear,
   onNow,
   onLater,
@@ -32,6 +34,10 @@ export function CartPanel({
   round: { tableName: string; notes: Record<string, string>; sending: boolean; send: () => void } | null;
   /** The cart can be paid for as it is. */
   payable: boolean;
+  /** On a phone: the cart is showing, over the menu. */
+  open: boolean;
+  /** Back to the menu; null where the cart is always beside it. */
+  onBack: (() => void) | null;
   onClear: () => void;
   onNow: () => void;
   onLater: () => void;
@@ -48,8 +54,14 @@ export function CartPanel({
   const laterShown = collect !== null || collecting;
 
   return (
-    <aside ref={ref} data-testid="cart" aria-label="Cart" className="flex w-[392px] shrink-0 flex-col border-l border-line-soft bg-sunk text-ink">
-      <div className="flex items-center justify-between px-5 pt-5">
+    <aside ref={ref} data-testid="cart" aria-label="Cart" className={`flex w-[392px] shrink-0 flex-col border-l border-line-soft bg-sunk text-ink max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:w-full max-sm:border-l-0 ${open ? '' : 'max-sm:hidden'}`}>
+      <div className="flex items-center justify-between px-5 pt-5 max-sm:min-h-16 max-sm:pt-2">
+        {onBack && (
+          <button type="button" onClick={onBack} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-xl px-2 text-base font-semibold text-ink-2 hover:bg-surface">
+            <Icon name="chevron-down" className="h-4 w-4 rotate-90" />
+            Menu
+          </button>
+        )}
         <h2 className="text-[17px] font-bold text-ink">Cart</h2>
         {cart.lines.length > 0 && (
           <button type="button" onClick={onClear} className="min-h-12 rounded-xl px-4 text-[13px] font-semibold text-ink-3 hover:bg-surface">

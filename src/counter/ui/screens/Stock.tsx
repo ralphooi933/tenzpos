@@ -192,13 +192,13 @@ export function Stock({ staff }: { staff: Staff }) {
 
   const btn = 'whitespace-nowrap text-base font-semibold';
   const th = 'sticky top-0 z-10 border-b border-line bg-raised px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-3';
-  const num = (n: number) => `px-3 py-1 text-right tabular-nums ${n < 0 ? 'text-danger' : ''}`;
+  const num = (n: number) => `px-3 py-1 text-right tabular-nums max-sm:flex max-sm:justify-between max-sm:before:text-ink-3 max-sm:before:content-[attr(data-label)] ${n < 0 ? 'text-danger' : ''}`;
   return (
-    <section className="p-6">
+    <section className="p-6 max-sm:p-3">
       <h1 className="mb-4 text-3xl font-bold text-ink">Stock</h1>
       <div className="rounded-2xl border border-line bg-surface text-ink">
-        <table aria-label="Stock" className="w-full table-fixed border-collapse text-left text-base">
-          <colgroup>
+        <table aria-label="Stock" className="w-full table-fixed border-collapse text-left text-base max-sm:block">
+          <colgroup className="max-sm:hidden">
             <col style={{ width: 56 }} />
             <col />
             <col style={{ width: 110 }} />
@@ -206,7 +206,7 @@ export function Stock({ staff }: { staff: Staff }) {
             <col style={{ width: 110 }} />
             <col style={{ width: 340 }} />
           </colgroup>
-          <thead>
+          <thead className="max-sm:sr-only">
             <tr>
               <th scope="col" className={`${th} rounded-tl-2xl`}>
                 <span className="sr-only">Photo</span>
@@ -219,20 +219,20 @@ export function Stock({ staff }: { staff: Staff }) {
             </tr>
           </thead>
           {groups.map((g) => (
-            <tbody key={g.category.id} aria-label={g.category.name} className="divide-y divide-line-soft">
-              <tr>
-                <th scope="colgroup" colSpan={6} className="border-b border-line-soft bg-sunk/60 px-3 pb-1 pt-4 text-left text-xl font-bold text-ink-2">
+            <tbody key={g.category.id} aria-label={g.category.name} className="divide-y divide-line-soft max-sm:block">
+              <tr className="max-sm:block">
+                <th scope="colgroup" colSpan={6} className="border-b border-line-soft bg-sunk/60 px-3 pb-1 pt-4 max-sm:block text-left text-xl font-bold text-ink-2">
                   {g.category.name}
                 </th>
               </tr>
               {g.variants.map((v) => {
                 const s: StockInfo = stock[v.id] ?? { onHand: 0, reserved: 0, available: 0, low: false };
                 return (
-                  <tr key={v.id} aria-label={`Stock ${v.name}`} className="h-14 hover:bg-raised">
-                    <td className="px-3 py-1">
+                  <tr key={v.id} aria-label={`Stock ${v.name}`} className="h-14 hover:bg-raised max-sm:block max-sm:h-auto max-sm:py-2">
+                    <td className="px-3 py-1 max-sm:hidden">
                       <Thumb item={itemsById.get(v.itemId)} name={v.name} />
                     </td>
-                    <td className="px-3 py-1 font-semibold">
+                    <td className="px-3 py-1 font-semibold max-sm:block">
                       <div className="flex min-w-0 items-center">
                         <span className="min-w-0 truncate" title={v.name}>{v.name}</span>
                         {s.available < 0 && s.madeToOrder !== true && (
@@ -243,11 +243,11 @@ export function Stock({ staff }: { staff: Staff }) {
                         )}
                       </div>
                     </td>
-                    <td data-testid="on-hand" className={num(s.onHand)}>{s.onHand}</td>
-                    <td data-testid="reserved" className={num(s.reserved)}>{s.reserved}</td>
-                    <td data-testid="available" className={`${num(s.available)} font-bold`}>{s.available}</td>
-                    <td className="px-3 py-1">
-                      <div className="flex justify-end gap-2">
+                    <td data-testid="on-hand" data-label="On hand" className={num(s.onHand)}>{s.onHand}</td>
+                    <td data-testid="reserved" data-label="Reserved" className={num(s.reserved)}>{s.reserved}</td>
+                    <td data-testid="available" data-label="Available" className={`${num(s.available)} font-bold`}>{s.available}</td>
+                    <td className="px-3 py-1 max-sm:block">
+                      <div className="flex justify-end gap-2 max-sm:flex-wrap max-sm:justify-start">
                         <Button aria-label={`Stock in ${v.name}`} className={btn} onClick={() => open('in', v)}>
                           Stock in
                         </Button>

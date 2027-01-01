@@ -303,6 +303,8 @@ function Counter() {
 
   const attention = useSyncAttention();
   const solo = useSoloMenu();
+  const signedIn = solo?.signedIn;
+  useEffect(() => signedIn?.(staff?.id ?? null), [signedIn, staff]);
 
   // Kick a sync after each completed action, i.e. whenever the outbox grows.
   const { scheduler } = useSync();
@@ -397,18 +399,18 @@ function Counter() {
           setRound(null);
           setScreen(t.id);
         }}
-        className={`relative flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-[11px] font-semibold leading-tight ${
+        className={`relative flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-[11px] font-semibold leading-tight max-sm:w-[63px] ${
           selected ? 'bg-raised text-ink' : 'text-ink-3 hover:bg-surface hover:text-ink-2'
         }`}
       >
-        {selected && <span aria-hidden="true" className="absolute -left-2 bottom-3.5 top-3.5 w-[3px] rounded-r-[3px] bg-primary" />}
+        {selected && <span aria-hidden="true" className="absolute -left-2 bottom-3.5 top-3.5 w-[3px] rounded-r-[3px] bg-live max-sm:inset-x-3.5 max-sm:bottom-auto max-sm:top-0 max-sm:h-[3px] max-sm:w-auto" />}
         <Icon name={t.icon} className="h-[22px] w-[22px]" />
         <span>{t.label}</span>
         {t.id === 'settings' && attention && (
           <span
             aria-hidden="true"
             data-testid="settings-warning-dot"
-            className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-sunk bg-warn"
+            className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-sunk bg-warn-strong"
           />
         )}
       </button>
@@ -416,14 +418,15 @@ function Counter() {
   };
 
   return withAlerts(
-    <div className="flex h-screen bg-canvas text-ink">
-      <aside className="flex w-[84px] shrink-0 flex-col items-center gap-1 border-r border-line-soft bg-sunk pb-3.5 pt-[18px]">
-        <BrandMark className="mb-3 h-[34px] w-10 shrink-0" />
+    <div className="flex h-dvh bg-canvas text-ink max-sm:relative max-sm:flex-col-reverse max-sm:overflow-hidden print:static">
+      {/* On a phone the rail lies along the bottom and slides sideways. */}
+      <aside className="flex w-[84px] shrink-0 flex-col items-center gap-1 border-r border-line-soft bg-sunk pb-3.5 pt-[18px] max-sm:w-full max-sm:flex-row max-sm:border-r-0 max-sm:border-t max-sm:px-1.5 max-sm:py-1">
+        <BrandMark className="mb-3 h-[34px] w-10 shrink-0 max-sm:hidden" />
         <nav
           role="tablist"
           aria-label="Screens"
           aria-orientation="vertical"
-          className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+          className="flex min-h-0 w-full min-w-0 flex-1 flex-col items-center gap-1 overflow-y-auto max-sm:flex-row max-sm:overflow-x-auto max-sm:overflow-y-hidden"
         >
           {TABS.filter((t) => t.id !== 'settings' && available(t.id) && (t.id !== 'tables' || dineIn || owed.tables) && (t.id !== 'reservations' || dineIn || bookings || owed.reservations)).map((t) => tabButton(t))}
           <div aria-hidden="true" className="min-h-0 flex-1" />
@@ -433,7 +436,7 @@ function Counter() {
                 key={label}
                 type="button"
                 onClick={go}
-                className="flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-center text-[11px] font-semibold leading-tight text-ink-3 hover:bg-surface hover:text-ink-2"
+                className="flex h-[62px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-center text-[11px] font-semibold leading-tight text-ink-3 hover:bg-surface hover:text-ink-2 max-sm:order-last max-sm:w-[63px]"
               >
                 <Icon name={icon} className="h-[22px] w-[22px]" />
                 <span>{label}</span>
@@ -442,10 +445,11 @@ function Counter() {
           {TABS.filter((t) => t.id === 'settings').map((t) => tabButton(t))}
         </nav>
         {/* In the rail, so it never lies over the selling screen. */}
-        <CounterHelp screen={`counter:${shownScreen}`} staff={staff} className="mt-1" />
+        <CounterHelp screen={`counter:${shownScreen}`} staff={staff} className="mt-1 gap-1.5! px-2! text-sm! max-sm:mt-0 max-sm:w-11 max-sm:justify-start max-sm:gap-4! max-sm:overflow-hidden max-sm:px-2.5!" />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <SuspendedBanner />
+        {solo?.testSale}
         {solo?.banner}
         {solo?.status}
         <main className="min-h-0 flex-1 overflow-y-auto">

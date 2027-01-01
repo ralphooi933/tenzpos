@@ -175,9 +175,9 @@ export function CampaignWizard({
             aria-checked={active}
             aria-label="Campaign on or off"
             onClick={() => setActive((a) => !a)}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${active ? 'bg-live' : 'bg-raised ring-1 ring-line'}`}
+            className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${active ? 'bg-live' : 'bg-ink-3'}`}
           >
-            <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-ink transition-all ${active ? 'left-7' : 'left-1'}`} />
+            <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-surface shadow transition-all ${active ? 'left-7' : 'left-1'}`} />
           </button>
           <span data-testid="active-state" className="w-8 text-sm font-semibold text-ink-2">
             {active ? 'On' : 'Off'}

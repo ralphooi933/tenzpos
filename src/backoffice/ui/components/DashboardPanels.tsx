@@ -56,7 +56,7 @@ export function TopItemsPanel({ cur }: { cur: DashboardMetrics }) {
   );
 }
 
-const METHOD_COLORS = ['#00E5FF', '#5BA4FF', '#8FA3BF', '#3B5A85'];
+const METHOD_COLORS = ['#006B7A', '#3B82D6', '#7C8AA0', '#B3BFCF'];
 
 export function MethodsPanel({ cur }: { cur: DashboardMetrics }) {
   const total = cur.byMethod.reduce((a, m) => a + m.billNettSen, 0);

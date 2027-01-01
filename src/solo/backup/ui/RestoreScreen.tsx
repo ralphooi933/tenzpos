@@ -5,7 +5,7 @@ import type { Deps } from '../../../counter/services/deps';
 import { deviceWord } from '../../../counter/native/platform';
 import { verifyOwnerPin } from '../../../counter/services/pin';
 import { lockedMessage, PinError } from '../../../counter/services/errors';
-import { BrandLogo, Button, errorBoxClass, inputClass } from '../../../ui';
+import { BrandLogo, Button, errorBoxClass, Icon, inputClass } from '../../../ui';
 import type { OpenOptions } from '../../database';
 import { DriveClient, DriveError, type DriveFile, type DriveOptions } from '../drive';
 import { BackupError, keyInfoOf, type ParsedBackup } from '../format';
@@ -153,11 +153,17 @@ export function RestoreScreen({ deps, platform, existing, onCancel, onBegin, onD
 
         {stage.at === 'source' && (
           <>
-            <Button variant="primary" className={big} disabled={!drive || busy !== null} onClick={fromDrive}>
-              From Google Drive
-            </Button>
-            {!drive && <p className="text-center text-base text-ink-2">Google Drive is not available in this build. Use a file.</p>}
+            <p className="text-center text-ink-2">
+              Find your newest backup: the file with the latest date in its name. It is in your backup folder, on your USB stick or in your email.
+            </p>
+            {drive && (
+              <Button variant="primary" className={big} disabled={busy !== null} onClick={fromDrive}>
+                <Icon name="cloud" className="mr-2 inline-block h-6 w-6 align-middle" />
+                From Google Drive
+              </Button>
+            )}
             <label className="block rounded-2xl border-2 border-line bg-surface p-4 text-xl font-semibold">
+              <Icon name="folder" className="mr-2 inline-block h-6 w-6 align-middle text-live" />
               From a file (its name ends in .tenzpos)
               <input type="file" className="mt-2 block w-full text-base font-normal" disabled={busy !== null} onChange={(e) => fromFile(e.target.files?.[0])} />
             </label>

@@ -12,4 +12,4 @@ keywords: restore, new tablet, lost, broken, recover, pulih, tablet rosak
 Sales made after that backup are not in it.
 
 ## Over a shop already on the device
-Open **Set up backup** in the setup guide and tap **Restore my shop from a backup**. You need the owner PIN. Everything on the device is replaced.
+In the back office open **Settings**, **Backup** and tap **Restore my shop from a backup**. You need the owner PIN. Everything on the device is replaced.

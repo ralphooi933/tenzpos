@@ -137,14 +137,28 @@ describe('the backup', () => {
 describe('the set-up grant', () => {
   it('ends after five minutes without a touch, on whatever screen, and a later touch does not bring it back', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'performance'] });
-    const { result } = renderHook(() => useSetupGrant('o'));
+    const { result } = renderHook(() => useSetupGrant({ staffId: 'o', owner: true }));
     vi.advanceTimersByTime(IDLE_MS - 1000);
     window.dispatchEvent(new Event('pointerdown'));
     vi.advanceTimersByTime(IDLE_MS - 1000);
-    expect(result.current.current()).toBe('o');
+    expect(result.current.current('owner')).toBe('o');
     vi.advanceTimersByTime(2000);
     window.dispatchEvent(new Event('pointerdown'));
-    expect(result.current.current()).toBeNull();
+    expect(result.current.current('office')).toBeNull();
+  });
+
+  it('is not the owner’s when a manager typed the PIN, and a test sale does not make it last', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    const { result } = renderHook(() => useSetupGrant());
+    expect(result.current.current('office')).toBeNull();
+    result.current.start({ staffId: 'm', owner: false });
+    expect(result.current.current('office')).toBe('m');
+    expect(result.current.current('owner')).toBeNull();
+    result.current.hold();
+    vi.advanceTimersByTime(IDLE_MS - 1000);
+    window.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(2000);
+    expect(result.current.current('office')).toBeNull();
   });
 });
 

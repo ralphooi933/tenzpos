@@ -54,7 +54,7 @@ function AddForm({ manager, onAdd }: { manager: boolean; onAdd(a: { name: string
         </select>
       </Field>
       <div className="col-span-3 flex items-center gap-2">
-        <Button variant="primary" type="submit" disabled={busy} className="text-sm">
+        <Button variant="primary" type="submit" disabled={busy} data-guide="staff" className="text-sm">
           Add staff
         </Button>
         <span className="text-sm text-ink-2">The PIN is six digits and is never shown again.</span>

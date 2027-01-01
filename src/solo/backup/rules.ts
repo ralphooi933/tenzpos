@@ -63,6 +63,18 @@ export function when(iso: string, now: Date): string {
   return `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${clock}`;
 }
 
+/**
+ * When a backup was made, from its file name (the device's own clock). The file's own date is that of the last copying, and
+ * a folder moved to a new stick would make all of them look like today's. Null: not one of our names.
+ */
+export function madeAt(name: string): string | null {
+  const m = /-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(?:-L[0-9a-f]{8})?(?: \(\d+\))?\.tenzpos$/.exec(name);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const at = new Date(y, mo - 1, d, h, mi);
+  return at.getMonth() === mo - 1 && at.getDate() === d ? at.toISOString() : null;
+}
+
 export interface Stored {
   id: string;
   createdAt: string;

@@ -1,8 +1,7 @@
-// Solo mode's frame: the counter, with the setup guide and the back office opened over it.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+// Solo mode's frame: the counter, with the back office opened over it. The setup is a bar over the back-office pages.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SoloHooks } from '../backoffice/deps';
-import type { Staff } from '../counter/db/schema';
 import { onComputer } from '../counter/native/platform';
 import { KeepDataWarning } from './KeepData';
 import { App } from '../counter/ui/App';
@@ -10,16 +9,18 @@ import { Dialog } from '../counter/ui/components/Dialog';
 import { useDeps } from '../counter/ui/DepsContext';
 import { SoloMenuProvider } from '../counter/ui/SoloContext';
 import { useSync } from '../counter/ui/SyncContext';
-import { GuideScreen, type GuideActions } from './GuideScreen';
-import { guideSteps, loadProgress, saveProgress, type StepId } from './guide';
+import { guideSteps, loadProgress, nextStep, officeCounts, saveProgress, stepsFor, type StepId } from './guide';
 import { officeDeps } from './officeDeps';
 import { saveMode } from './modeStore';
-import { setEdition } from '../shared/mode';
-import { PrinterStep } from './PrinterStep';
+import { appMode, setEdition } from '../shared/mode';
+import { BackupPage, CountsPage, PrinterPage } from './pages';
+import { SetupBar, type SetupActions } from './SetupBar';
+import { TestSale } from './TestSale';
 import { addSampleMenu, removeSampleMenu } from './sample';
 import { backOfficeUser, storageInfo, type SoloShop } from './shop';
 import { setCounterShown } from '../shared/selling';
 import type { BackupService } from './backup/service';
+import { ApkNotice } from './ApkNotice';
 import { BackupHealth } from './backup/ui/BackupHealth';
 import { BackupProvider, type BackupUi } from './backup/ui/context';
 import { RestoreScreen } from './backup/ui/RestoreScreen';
@@ -31,13 +32,13 @@ const opening = <p className="fixed inset-0 z-40 bg-canvas p-6 text-2xl">Opening
 const Office = lazyOr(() => import('./Office'), 'The back office', opening);
 const MoveScreen = lazyOr(() => import('./move/MoveScreen').then((m) => ({ default: m.MoveScreen })), 'Moving your shop', opening);
 
-type View = { kind: 'counter' } | { kind: 'guide'; step: StepId } | { kind: 'office'; userId: string } | { kind: 'printer'; staff: Staff } | { kind: 'restore' } | { kind: 'move' };
+type View = { kind: 'counter' } | { kind: 'office'; userId: string; staffId: string } | { kind: 'restore' } | { kind: 'move' };
 
 export interface SoloShellProps {
   db: PGlite;
   shop: SoloShop;
   logos: Map<string, string>;
-  /** Just after the shop was made: start on the guide, and the owner who has just chosen the PIN is not asked for it again. */
+  /** Just after the shop was made: start on the setup, and the owner who has just chosen the PIN is not asked for it again. */
   fresh?: { ownerStaffId: string };
   backup: BackupService;
 }
@@ -45,10 +46,16 @@ export interface SoloShellProps {
 export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
   const deps = useDeps();
   const { scheduler } = useSync();
-  const [view, setView] = useState<View>(fresh ? { kind: 'guide', step: 'items' } : { kind: 'counter' });
+  const [view, setView] = useState<View>(() => {
+    if (!fresh) return { kind: 'counter' };
+    window.location.hash = '#/catalog';
+    return { kind: 'office', userId: shop.ownerUserId, staffId: fresh.ownerStaffId };
+  });
+  useEffect(() => {
+    if (fresh) void saveProgress(deps, { open: true, step: 'items' });
+  }, [fresh, deps]);
   const [notice, setNotice] = useState<string | null>(null);
-  /** The owner staff id while the first set-up lasts. */
-  const grant = useSetupGrant(fresh?.ownerStaffId);
+  const grant = useSetupGrant(fresh && { staffId: fresh.ownerStaffId, owner: true });
   const { ask, whoIs, dropAsk } = usePinAsk(grant);
 
   const [switched, setSwitched] = useState(false);
@@ -60,15 +67,14 @@ export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
     scheduler?.syncNow(); // bring what changed in the back office to the counter
   }, [scheduler, grant, dropAsk]);
 
-  const openGuide = useCallback(
-    async (step?: string) => {
-      const next = (step ?? (await loadProgress(deps)).step) as StepId;
-      await saveProgress(deps, { step: next });
-      window.location.hash = '';
-      setView({ kind: 'guide', step: next });
-    },
-    [deps],
-  );
+  /** To the counter for the setup's test sale: the way back to the setup asks for no PIN for a few minutes. */
+  const toTestSale = useCallback(() => {
+    grant.hold();
+    dropAsk();
+    window.location.hash = '';
+    setView({ kind: 'counter' });
+    scheduler?.syncNow();
+  }, [scheduler, grant, dropAsk]);
 
   /** Always asks, even during the first set-up: moving the shop is the owner's decision. */
   const openMove = useCallback(async () => {
@@ -117,26 +123,9 @@ export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
         return;
       }
       window.location.hash = `#${path}`;
-      setView({ kind: 'office', userId });
+      setView({ kind: 'office', userId, staffId });
     },
     [db, shop, whoIs, flush],
-  );
-
-  const hooks = useMemo<SoloHooks>(
-    () => ({
-      exit: toCounter,
-      openGuide: (step) => void openGuide(step),
-      guide: async () => ({ steps: await guideSteps(deps), reminderDismissed: (await loadProgress(deps)).reminderDismissed }),
-      dismissReminder: async () => void (await saveProgress(deps, { reminderDismissed: true })),
-      storage: () => storageInfo(db),
-      compact: async () => void (await db.exec('vacuum full')),
-      backup: () => <BackupHealth service={backup} onSetup={() => void openGuide('backup')} className="mb-3 rounded-xl" />,
-      async setEdition(edition) {
-        await saveMode(deps, { edition, run: 'device' });
-        setEdition(edition);
-      },
-    }),
-    [db, deps, openGuide, toCounter, backup],
   );
 
   const openOfficeSafely = useCallback(
@@ -148,53 +137,144 @@ export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
     [openOffice],
   );
 
+  // Read where it is used, so the back office is not built again (and its forms emptied) when the view changes.
+  const inOffice = useRef(false);
+  inOffice.current = view.kind === 'office';
+
+  /** Opens the setup at a step, on the step's own page. */
+  const openGuide = useCallback(
+    async (id?: string) => {
+      const steps = stepsFor(appMode().edition);
+      const step = steps.find((s) => s.id === id) ?? steps.find((s) => s.id === 'items')!;
+      await saveProgress(deps, { step: step.id, open: true });
+      if (!inOffice.current) openOfficeSafely(step.path ?? '/dashboard');
+      else if (step.path === null) toTestSale();
+      else window.location.hash = `#${step.path}`;
+    },
+    [deps, openOfficeSafely, toTestSale],
+  );
+
+  /** Where the person was, or the next thing to do. */
+  const resumeGuide = useCallback(async () => {
+    const [steps, progress] = [await guideSteps(deps, await officeCounts(db)), await loadProgress(deps)];
+    const at = steps.find((s) => s.id === progress.step);
+    await openGuide(at && !at.done ? at.id : (nextStep(steps, at?.id ?? 'shop') ?? at)?.id);
+  }, [deps, db, openGuide]);
+
+  const listeners = useRef(new Set<() => void>());
+  const changed = useCallback(() => listeners.current.forEach((f) => f()), []);
+  const setup = useMemo<SetupActions>(
+    () => ({
+      open: (id) => void openGuide(id),
+      async next(id) {
+        const before = await guideSteps(deps, await officeCounts(db));
+        if (!before.find((s) => s.id === id)?.done) {
+          await saveProgress(deps, { skipped: [...new Set([...(await loadProgress(deps)).skipped, id])] });
+        }
+        const next = nextStep(await guideSteps(deps, await officeCounts(db)), id);
+        if (next) return openGuide(next.id);
+        await saveProgress(deps, { open: false });
+        window.location.hash = '#/dashboard';
+      },
+      close: () => void saveProgress(deps, { open: false }),
+      onSaved(f) {
+        listeners.current.add(f);
+        return () => void listeners.current.delete(f);
+      },
+    }),
+    [deps, db, openGuide],
+  );
+
+  const staffId = view.kind === 'office' ? view.staffId : null;
+  const hooks = useMemo<SoloHooks>(
+    () => ({
+      exit: toCounter,
+      openGuide: (step) => void openGuide(step),
+      setup: (path) => <SetupBar db={db} path={path} actions={setup} />,
+      page: (path) =>
+        path === '/settings/printer' ? (
+          <PrinterPage
+            staffId={staffId ?? ''}
+            onClose={() =>
+              void loadProgress(deps).then((p) => {
+                if (p.open && p.step === 'printer') return setup.next('printer');
+                window.location.hash = '#/settings';
+              })
+            }
+          />
+        ) : path === '/settings/backup' ? (
+          <BackupPage />
+        ) : (
+          <CountsPage onCounter={toCounter} />
+        ),
+      sample: {
+        added: async () => (await loadProgress(deps)).sample !== null,
+        async add(office) {
+          await saveProgress(deps, { sample: await addSampleMenu(office) });
+          changed();
+        },
+        async remove(office) {
+          const { sample } = await loadProgress(deps);
+          if (sample) await removeSampleMenu(office, sample);
+          await saveProgress(deps, { sample: null });
+          changed();
+        },
+      },
+      guide: async () => ({ steps: await guideSteps(deps, await officeCounts(db)), reminderDismissed: (await loadProgress(deps)).reminderDismissed }),
+      dismissReminder: async () => void (await saveProgress(deps, { reminderDismissed: true })),
+      storage: () => storageInfo(db),
+      compact: async () => void (await db.exec('vacuum full')),
+      backup: () => (
+        <>
+          <ApkNotice onBackup={() => void (window.location.hash = '#/settings/backup')} />
+          <BackupHealth service={backup} onSetup={() => void (window.location.hash = '#/settings/backup')} className="mb-3 rounded-xl" />
+        </>
+      ),
+      async setEdition(edition) {
+        await saveMode(deps, { edition, run: 'device' });
+        setEdition(edition);
+      },
+    }),
+    [db, deps, openGuide, setup, staffId, changed, toCounter, backup],
+  );
+
   const userId = view.kind === 'office' ? view.userId : null;
-  const office = useMemo(() => (userId ? officeDeps(db, userId, logos, hooks) : null), [db, userId, logos, hooks]);
+  const office = useMemo(() => (userId ? officeDeps(db, userId, logos, hooks, changed) : null), [db, userId, logos, hooks, changed]);
 
-  const openPrinter = async () => {
-    const staffId = await whoIs('office');
-    const staff = staffId ? await deps.db.staff.get(staffId) : undefined;
-    if (staff) setView({ kind: 'printer', staff });
-  };
-
-  const actions: GuideActions = {
-    openOffice: openOfficeSafely,
-    openPrinter: () => void openPrinter(),
-    async addSample() {
-      if (!(await whoIs('owner'))) return;
-      const owner = officeDeps(db, shop.ownerUserId, logos);
-      await saveProgress(deps, { sample: await addSampleMenu(owner) });
-      await flush();
-    },
-    async removeSample() {
-      const { sample } = await loadProgress(deps);
-      if (!sample || !(await whoIs('owner'))) return;
-      await removeSampleMenu(officeDeps(db, shop.ownerUserId, logos), sample);
-      await saveProgress(deps, { sample: null });
-      await flush();
-    },
-    close: toCounter,
-  };
-
-  // The guide and the back office lock themselves like the counter does. A restore or a move can take longer than the lock
+  // The back office locks itself like the counter does. A restore or a move can take longer than the lock
   // allows, and shows nothing private.
   useIdleLock(view.kind !== 'counter' && view.kind !== 'restore' && view.kind !== 'move', view.kind, toCounter);
 
   const menu = useMemo(
     () => ({
-      openGuide: () => void openGuide(),
+      openGuide: () => void resumeGuide(),
       openBackOffice: () => openOfficeSafely('/dashboard'),
+      signedIn: grant.atCounter,
       openMove: () => void openMove(),
-      status: <BackupHealth service={backup} onSetup={() => void openGuide('backup')} />,
-      ...(onComputer() ? { banner: <KeepDataWarning onBackup={() => void openGuide('backup')} /> } : {}),
+      status: (
+        <>
+          <ApkNotice onBackup={() => openOfficeSafely('/settings/backup')} />
+          <BackupHealth service={backup} onSetup={() => openOfficeSafely('/settings/backup')} />
+        </>
+      ),
+      testSale: (
+        <TestSale
+          onBack={() => openOfficeSafely('/dashboard')}
+          onFinish={() => {
+            grant.end();
+            void saveProgress(deps, { open: false });
+          }}
+        />
+      ),
+      ...(onComputer() ? { banner: <KeepDataWarning onBackup={() => openOfficeSafely('/settings/backup')} /> } : {}),
     }),
-    [openGuide, openOfficeSafely, openMove, backup],
+    [resumeGuide, openOfficeSafely, openMove, backup, grant, deps],
   );
 
   const backupUi = useMemo<BackupUi>(
     () => ({
       service: backup,
-      askOwner: async () => (await whoIs('owner')) !== null,
+      askOwner: async (always) => (await whoIs('owner', always)) !== null,
       openRestore: () => setView({ kind: 'restore' }),
     }),
     [backup, whoIs],
@@ -221,15 +301,11 @@ export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
           </SoloMenuProvider>
         )}
       </div>
-      {view.kind === 'guide' && (
-        <GuideScreen step={view.step} onStep={(step) => void openGuide(step)} actions={actions} />
-      )}
       {view.kind === 'restore' && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
-          <RestoreScreen deps={deps} platform={backup.platform} existing onBegin={holdForRestore} saveCurrent={async () => backup.unlocked && (await backup.backupNow({ tidy: false }))} onCancel={() => void openGuide('backup')} />
+          <RestoreScreen deps={deps} platform={backup.platform} existing onBegin={holdForRestore} saveCurrent={async () => backup.unlocked && (await backup.backupNow({ tidy: false }))} onCancel={() => openOfficeSafely('/settings/backup')} />
         </div>
       )}
-      {view.kind === 'printer' && <PrinterStep staff={view.staff} onClose={() => void openGuide('printer')} />}
       {view.kind === 'move' && (
         <MoveScreen
           deps={deps}

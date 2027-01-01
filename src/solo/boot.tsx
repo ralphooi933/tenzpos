@@ -24,12 +24,16 @@ import { finishPendingRestore } from './backup/restore';
 import { SoloRoot, startCounter } from './SoloRoot';
 
 /** What happened and what to tap, in plain words. */
-export function startProblem(e: unknown, computer = onComputer()): string {
+export function startProblem(e: unknown, computer = onComputer(), device = deviceWord()): string {
+  const apple = device === 'iPad' || device === 'iPhone';
   if (e instanceof UpdateFailedError && computer) {
     return 'The update could not finish. Your shop’s data is safe and has not changed. Tap Try again. If it still fails, tell us, and tap Update now when a new version appears.';
   }
   if (e instanceof UpdateFailedError) {
     return 'The update could not finish. Your shop’s data is safe and has not changed. Tap Try again. If it still fails, install the version of TenzPOS you had before, and tell us.';
+  }
+  if (e instanceof MissingDataError && computer && apple) {
+    return `Your shop’s data could not be found on this ${device}. Nothing new has been written. Close TenzPOS and open it again from the same icon you used before.`;
   }
   if (e instanceof MissingDataError && computer) {
     return 'Your shop’s data could not be found in this browser. It may have been removed when browsing data was cleared. Nothing new has been written. Close the browser and open TenzPOS again, in the same browser you used before.';
@@ -40,6 +44,7 @@ export function startProblem(e: unknown, computer = onComputer()): string {
   if (e instanceof MissingDataError) {
     return 'Your shop’s data could not be found on this tablet. It may have been cleared in the tablet’s settings. Nothing new has been written. Close the app, restart the tablet and open TenzPOS again.';
   }
+  if (computer && apple) return `TenzPOS could not open your shop. Close TenzPOS and Safari, then open it again from its icon. If the ${device} is full, delete some photos or apps first.`;
   if (computer) return 'TenzPOS could not open your shop. Close every TenzPOS window, then open it again. If the computer’s disk is full, delete some files first.';
   return 'TenzPOS could not open your shop. Restart the tablet, then open TenzPOS again. If the tablet is full, delete some photos or apps first.';
 }

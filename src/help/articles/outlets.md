@@ -7,7 +7,7 @@ role: manager
 permission: settings
 keywords: outlet, branch, shop, cawangan
 ---
-1. Open **Outlets** and tap **Add outlet**.
+1. Open **Settings**, **Outlets** and tap **Add outlet**.
 2. Give the name, short code and address, then tap **Save outlet**.
 3. Move a tablet to it on the **Devices** screen (close its shift first).
 

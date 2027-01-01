@@ -45,19 +45,19 @@ describe('the event back office', () => {
     setMode({ edition: 'event', run: 'server' });
     window.location.hash = '#/dashboard';
     renderBo(<Shell onSignOut={() => {}} />, deps);
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Home' });
     for (const path of HIDDEN) {
       expect(ROUTES.some((r) => r.path === path), path).toBe(true);
       await go(path);
-      expect(await screen.findByRole('heading', { name: 'Dashboard' }), path).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Home' }), path).toBeInTheDocument();
       expect(document.querySelector(`a[href="#${path}"]`), path).toBeNull();
     }
     // The old address of a hidden screen ends on the dashboard too.
     await go('/vouchers');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     for (const kept of ['/catalog', '/stock', '/event', '/promotions', '/settings/kitchen', '/history']) {
       await go(kept);
-      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Dashboard' }), kept).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Home' }), kept).toBeNull());
     }
   });
 
@@ -112,7 +112,7 @@ describe('switching editions in Settings', () => {
     expect(await screen.findByText(/You are now using Event/)).toBeInTheDocument();
     expect(await loadShopEdition(deps)).toBe('event');
     expect(appMode().edition).toBe('event');
-    expect(screen.queryByRole('button', { name: 'Members' })).toBeNull();
+    expect(document.querySelector('a[href="#/members"]')).toBeNull();
     expect(await snapshot()).toBe(before);
 
     await startEvent(deps, { name: 'Bazaar', startsOn: '2026-11-25', endsOn: '2026-11-26', floatSen: 0 });
@@ -126,7 +126,7 @@ describe('switching editions in Settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Yes, switch' }));
     expect(await screen.findByText(/You are now using the full version/)).toBeInTheDocument();
     expect(await loadShopEdition(deps)).toBe('full');
-    expect(await screen.findByRole('button', { name: 'Members' })).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('a[href="#/members"]')).not.toBeNull());
     expect(await snapshot()).toBe(ended);
   });
 
@@ -140,7 +140,7 @@ describe('switching editions in Settings', () => {
       </BoDepsProvider>,
     );
     expect(userId).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     expect(appMode().edition).toBe('event');
   });
 

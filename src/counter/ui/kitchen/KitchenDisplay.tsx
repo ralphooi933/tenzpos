@@ -62,7 +62,7 @@ function Ticket({ t, station, now, fresh, onMark }: {
   const minutes = Math.max(0, Math.floor((now - Date.parse(t.sentAt)) / 60_000));
   const done = t.doneAt !== null;
   const late = !done && station && minutes >= station.redMin ? 'red' : !done && station && minutes >= station.amberMin ? 'amber' : 'none';
-  const head = late === 'red' ? 'bg-danger-strong text-ink' : late === 'amber' ? 'bg-warn text-on-primary' : 'bg-raised text-ink';
+  const head = late === 'red' ? 'bg-danger-strong text-on-strong' : late === 'amber' ? 'bg-warn-strong text-on-primary' : 'bg-raised text-ink';
   return (
     <article
       aria-label={`${station?.name ?? 'Kitchen'} ticket ${t.number}, ${kitchenWhere(t)}`}
@@ -226,7 +226,7 @@ export function KitchenDisplay() {
       <SoundPrompt sound={sound} />
       {soundOpen && <SoundSettingsPanel sound={sound} />}
       {offline !== 'no' && (
-        <div role="alert" className="mb-3 rounded-2xl bg-danger-strong p-4 text-2xl font-extrabold text-ink">
+        <div role="alert" className="mb-3 rounded-2xl bg-danger-strong p-4 text-2xl font-extrabold text-on-strong">
           {offline === 'connection' && 'Not connected. New orders are not showing. Ask the counter.'}
           {offline === 'revoked' && 'This display was switched off in the back office.'}
           {offline === 'signed_out' && 'Signed out. Sign out here and sign in again.'}

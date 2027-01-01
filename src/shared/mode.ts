@@ -94,11 +94,11 @@ export function isAppMode(v: unknown): v is AppMode {
 }
 
 /**
- * Whether the first-run screen offers running on this device: the installed Android app, or a desktop browser (the computer
- * version). Phone and tablet browsers are not offered it. (VITE_SOLO_WEB=1 offers it everywhere, for testing.)
+ * Whether the first-run screen offers running on this device: the installed Android app, a desktop browser (the computer
+ * version), or an iPad or iPhone. Android browsers are not offered it: they have the app. (VITE_SOLO_WEB=1 offers it everywhere, for testing.)
  */
-export const deviceModeOffered = (native: boolean, desktop = false): boolean =>
-  native || desktop || import.meta.env.VITE_SOLO_WEB === '1';
+export const deviceModeOffered = (native: boolean, browser = false): boolean =>
+  native || browser || import.meta.env.VITE_SOLO_WEB === '1';
 
 /** Where a receipt logo stored on the device is read from (set in device mode). */
 let logoResolver: ((path: string) => Promise<string | null>) | null = null;

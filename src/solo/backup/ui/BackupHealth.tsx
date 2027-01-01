@@ -18,12 +18,18 @@ export function BackupHealth({ service, onSetup, className = '' }: { service: Ba
   /** Nothing here backs up by itself: every copy is the owner's to save. */
   const byHand = !service.platform.files.canAutoSave && state.method === 'file';
   const needsPassword = state.method !== null && state.key !== null && !unlocked && !byHand;
-  const remind = byHand && (state.lastGoodAt === null || dayKey(new Date(state.lastGoodAt)) !== dayKey(now));
+  /** The browser was closed since the folder was chosen: one tap lets it write there again. */
+  const folder = service.platform.files.folder;
+  const paused = byHand && folder?.name ? folder.name : null;
+  const drive = state.method === 'drive' && service.platform.google?.ready === false;
+  const remind = byHand && !paused && (state.lastGoodAt === null || dayKey(new Date(state.lastGoodAt)) !== dayKey(now));
   const dateWrong = state.dateWrong || ahead(state.lastGoodAt, now)
     ? `Check the date and time on this ${deviceWord()}: a backup is dated later than today.`
     : null;
 
   const now_ = async () => {
+    if (paused) return void (await service.allowFolder());
+    if (drive && unlocked) return void (await service.openDrive());
     if (!ready) return onSetup();
     setBusy(true);
     try {
@@ -40,6 +46,16 @@ export function BackupHealth({ service, onSetup, className = '' }: { service: Ba
         {needsPassword && (
           <button type="button" onClick={onSetup} className="min-h-10 font-semibold text-warn underline">
             Type your backup password to turn automatic backup back on
+          </button>
+        )}
+        {paused && (
+          <button type="button" onClick={() => void service.allowFolder()} className="min-h-10 font-semibold text-warn underline">
+            {`Tap here to keep saving backups in “${paused}”`}
+          </button>
+        )}
+        {drive && service.tapNeeded && !working && (
+          <button type="button" onClick={() => void service.openDrive()} className="min-h-10 font-semibold text-warn underline">
+            Tap here to back up to Google Drive
           </button>
         )}
         {remind && (
@@ -61,12 +77,12 @@ export function BackupHealth({ service, onSetup, className = '' }: { service: Ba
         {level === 'urgent'
           ? `No good backup for more than 7 days. If this ${deviceWord()} is lost or broken, your records are lost.`
           : ahead(state.lastGoodAt, now) ? 'The date of the last backup looks wrong.' : 'No good backup for more than 2 days.'}{' '}
-        {byHand && `This ${deviceWord()} does not back up by itself: save a copy. `}
+        {byHand && !paused && `This ${deviceWord()} does not back up by itself: save a copy. `}
         {dateWrong && `${dateWrong} `}
         <span className="font-normal">{working ?? (state.lastError && ready ? state.lastError : last)}</span>
       </p>
       <Button variant="primary" disabled={working !== null} onClick={() => void now_()} className="text-base font-bold">
-        {byHand ? 'Save a copy' : 'Back up now'}
+        {paused ? `Keep saving in “${paused}”` : byHand ? 'Save a copy' : 'Back up now'}
       </Button>
     </div>
   );

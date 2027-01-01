@@ -1,10 +1,13 @@
 // What the tablet itself does for backup: Google sign-in, secure storage for the key, and saving files. In the Android app
 // these are the small local plugin TenzBackup (android/.../TenzBackupPlugin.java); in a browser there is only a download.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { appleDevice, shareFile } from '../../shared/apple';
 import type { TokenSource } from './drive';
 import { DriveError } from './drive';
 import { toB64 } from './format';
 import type { Stored } from './rules';
+import { webGoogle } from './googleWeb';
+import { webFolder, webVault } from './webStore';
 
 export interface Vault {
   /** False: the key is kept only while the app runs, and the password must be typed again after a restart. */
@@ -12,6 +15,22 @@ export interface Vault {
   get(): Promise<string | null>;
   set(value: string): Promise<void>;
   remove(): Promise<void>;
+  /** A browser gives back the key itself, ready to use, never its bytes. */
+  key?(): Promise<{ salt: string; key: CryptoKey } | null>;
+}
+
+/** A folder on the computer that the owner chose once. */
+export interface Folder {
+  /** Null: none chosen yet. */
+  readonly name: string | null;
+  /** The browser lets us write there now. After the browser was closed it may want a tap first. */
+  readonly allowed: boolean;
+  /** Finds the folder chosen earlier. */
+  load(): Promise<void>;
+  /** Opens the browser's folder window (needs a tap). False: closed without choosing. */
+  choose(): Promise<boolean>;
+  /** Asks the browser again for the folder chosen earlier (needs a tap). */
+  allow(): Promise<boolean>;
 }
 
 export interface Files {
@@ -23,6 +42,8 @@ export interface Files {
   /** The copies this app saved earlier, for throwing old ones away. */
   list(): Promise<(Stored & { name: string })[]>;
   remove(id: string): Promise<void>;
+  /** Only in a computer's browser that can write to a folder. */
+  folder?: Folder;
 }
 
 export interface BackupPlatform {
@@ -59,6 +80,9 @@ interface NativePlugin {
 
 /** The build-time Google setting (see docs/google-drive-setup.md). */
 export const googleClientId = (): string => (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? '';
+
+/** The same project's setting for a browser: another kind of client, tied to the web address. */
+export const googleWebClientId = (): string => (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined)?.trim() ?? '';
 
 const PIECE = 768 * 1024;
 
@@ -132,10 +156,34 @@ export function webPlatform(): BackupPlatform {
     // Freed later: some browsers read the file only after the click returns.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
+  if (appleDevice()) {
+    const send = async (name: string, bytes: Uint8Array): Promise<void> => {
+      const sent = await shareFile(name, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }));
+      if (sent === null) await download(name, bytes);
+    };
+    return {
+      vault: webVault(),
+      files: { canAutoSave: false, save: send, share: send, list: async () => [], remove: async () => undefined },
+      // Google's sign-in window has not been tried from a Home Screen icon on a real iPad or iPhone.
+      google: null,
+    };
+  }
+  const folder = webFolder();
   return {
-    vault: memoryVault(),
-    files: { canAutoSave: false, save: download, share: download, list: async () => [], remove: async () => undefined },
-    google: null,
+    vault: webVault(),
+    files: folder
+      ? {
+          get canAutoSave() {
+            return folder.allowed;
+          },
+          save: folder.save,
+          share: download,
+          list: folder.list,
+          remove: folder.remove,
+          folder,
+        }
+      : { canAutoSave: false, save: download, share: download, list: async () => [], remove: async () => undefined },
+    google: googleWebClientId() === '' ? null : webGoogle(googleWebClientId()),
   };
 }
 

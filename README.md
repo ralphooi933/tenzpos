@@ -1,6 +1,6 @@
 # TenzPOS
 
-A point-of-sale for small Malaysian shops: bakeries, cafes, kopitiams, stalls, small restaurants and retail. It runs on an Android tablet or a computer, keeps selling without internet, prints receipts, and has a back office with stock, reports and bookkeeping.
+A point-of-sale for small Malaysian shops: bakeries, cafes, kopitiams, stalls, small restaurants and retail. It runs on an Android tablet, an iPad or iPhone, or a computer, keeps selling without internet, prints receipts, and has a back office with stock, reports and bookkeeping.
 
 **It is new. No shop has relied on it for long yet, so try it beside your present till first.**
 

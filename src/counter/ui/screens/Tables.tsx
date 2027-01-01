@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useRef, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   evenShares, formatRM, linesTotalSen, openLines, priceCart, splitByItem, type LineQty, type PricingContext,
@@ -13,6 +13,7 @@ import { Badge, Button, errorBoxClass, inputClass } from '../../../ui';
 import { useApproval } from '../components/Approval';
 import { Dialog } from '../components/Dialog';
 import { useDeps } from '../DepsContext';
+import { usePhone } from '../usePhone';
 import { printErrorMessage, usePrint } from '../PrintContext';
 import { useSync } from '../SyncContext';
 import { Payment } from './Payment';
@@ -62,6 +63,8 @@ export function Tables({ staff, onRound }: { staff: Staff; onRound: (round: Tabl
     return () => clearInterval(id);
   }, [refresh]);
 
+  const phone = usePhone();
+  const orderPanel = useRef<HTMLElement>(null);
   const table = tables?.find((t) => t.id === tableId) ?? null;
   const onTable = (id: string): LocalOrder[] => (orders ?? []).filter((o) => o.tableId === id);
   const here = table ? onTable(table.id) : [];
@@ -105,8 +108,8 @@ export function Tables({ staff, onRound }: { staff: Staff; onRound: (round: Tabl
   if (!areas || !tables || !orders || !settings) return null;
 
   return (
-    <div className="flex h-full">
-      <section className="min-w-0 flex-1 overflow-y-auto px-6 py-4">
+    <div className="flex h-full max-sm:block">
+      <section className="min-w-0 flex-1 overflow-y-auto px-6 py-4 max-sm:px-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">Tables</h1>
           {online === false ? <Badge tone="warn">Not connected: showing what this tablet has</Badge> : null}
@@ -137,10 +140,12 @@ export function Tables({ staff, onRound }: { staff: Staff; onRound: (round: Tabl
                           setTableId(t.id);
                           setOrderId(null);
                           setError(null);
+                          // On a phone the order is below the tables.
+                          if (phone) orderPanel.current?.scrollIntoView({ behavior: 'smooth' });
                         }}
                         style={{ gridColumnStart: t.posX + 1, gridRowStart: t.posY + 1 }}
                         className={`rounded-2xl border p-2 text-left ${busy.length ? 'border-live bg-live/15' : 'border-line bg-surface'} ${
-                          t.id === tableId ? 'ring-2 ring-primary' : ''
+                          t.id === tableId ? 'ring-2 ring-live' : ''
                         }`}
                       >
                         <span className="block text-lg font-bold">{t.name}</span>
@@ -153,7 +158,7 @@ export function Tables({ staff, onRound }: { staff: Staff; onRound: (round: Tabl
           ))}
       </section>
 
-      <aside aria-label="Table order" className="flex w-[380px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line-soft bg-sunk p-4">
+      <aside ref={orderPanel} aria-label="Table order" className="flex w-[380px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line-soft bg-sunk p-4 max-sm:w-full max-sm:border-l-0 max-sm:border-t">
         {error ? (
           <p role="alert" className={errorBoxClass}>
             {error}

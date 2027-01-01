@@ -3,6 +3,8 @@ import type { PGlite } from '@electric-sql/pglite';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Shell } from '../../../src/backoffice/ui/Shell';
+import { NAV, ROUTES } from '../../../src/backoffice/ui/routes';
+import { areaOf } from '../../../src/backoffice/ui/books/areas';
 import type { BoDeps } from '../../../src/backoffice/deps';
 import { sharedServer } from '../../server/harness';
 import { ShopProvider, type ShopValue } from '../../../src/backoffice/ui/ShopContext';
@@ -29,10 +31,10 @@ describe('back office sidebar', () => {
   it('opens the group that holds the current page and hides the others', async () => {
     window.location.hash = '#/promotions/vouchers';
     renderBo(<Shell onSignOut={() => {}} />, deps);
-    await nav().findByRole('button', { name: 'Promotions' });
-    expect(nav().getByRole('button', { name: 'Promotions' })).toHaveAttribute('aria-expanded', 'true');
+    await nav().findByRole('button', { name: 'Customers' });
+    expect(nav().getByRole('button', { name: 'Customers' })).toHaveAttribute('aria-expanded', 'true');
     expect(nav().getByRole('link', { name: 'Vouchers' })).toHaveAttribute('aria-current', 'page');
-    expect(nav().getByRole('link', { name: 'Promotion' })).toBeInTheDocument();
+    expect(nav().getByRole('link', { name: 'Promotions' })).toBeInTheDocument();
     expect(nav().getByRole('button', { name: 'Staff' })).toHaveAttribute('aria-expanded', 'false');
     expect(nav().queryByRole('link', { name: 'Shifts' })).toBeNull();
   });
@@ -41,13 +43,28 @@ describe('back office sidebar', () => {
     window.location.hash = '#/dashboard';
     const user = userEvent.setup();
     renderBo(<Shell onSignOut={() => {}} />, deps);
-    const staff = await nav().findByRole('button', { name: 'Staff' });
-    expect(staff).toHaveAttribute('aria-expanded', 'false');
-    await user.click(staff);
-    expect(staff).toHaveAttribute('aria-expanded', 'true');
+    const sales = await nav().findByRole('button', { name: 'Sales' });
+    expect(sales).toHaveAttribute('aria-expanded', 'false');
+    await user.click(sales);
+    expect(sales).toHaveAttribute('aria-expanded', 'true');
     expect(nav().getByRole('link', { name: 'Shifts' })).toBeInTheDocument();
-    await user.click(staff);
+    await user.click(sales);
     expect(nav().queryByRole('link', { name: 'Shifts' })).toBeNull();
+  });
+
+  it('has at most nine entries, each screen once, and opening a group closes the other', async () => {
+    window.location.hash = '#/dashboard';
+    const user = userEvent.setup();
+    renderBo(<Shell onSignOut={() => {}} />, deps);
+    await user.click(await nav().findByRole('button', { name: 'Sales' }));
+    await user.click(nav().getByRole('button', { name: 'Settings' }));
+    expect(nav().getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'false');
+    expect(NAV.length).toBeLessThanOrEqual(9);
+    const listed = NAV.flatMap((e) => ('path' in e ? [e.path] : e.children));
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const p of listed) expect(ROUTES.some((r) => r.path === p), p).toBe(true);
+    // Every screen can be reached: from the sidebar, or as a tab of a bookkeeping area.
+    for (const r of ROUTES) expect(listed.includes(r.path) || areaOf(r.path) !== undefined, r.path).toBe(true);
   });
 
   it('keeps the old /vouchers and /shifts paths working', async () => {
@@ -79,10 +96,10 @@ describe('back office sidebar by permission', () => {
     window.location.hash = '#/dashboard';
     renderBo(<Shell onSignOut={() => {}} />, await limited(['reports']));
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    await waitFor(() => expect(nav.queryByRole('button', { name: 'Promotions' })).toBeNull());
-    expect(nav.queryByRole('button', { name: 'Staff' })).not.toBeNull(); // Shifts is under reports
+    await waitFor(() => expect(nav.queryByRole('button', { name: 'Customers' })).toBeNull());
+    expect(nav.queryByRole('button', { name: 'Sales' })).not.toBeNull(); // Shifts is under reports
     expect(nav.queryByRole('link', { name: 'Stock' })).toBeNull();
-    expect(nav.queryByRole('link', { name: 'Catalog' })).toBeNull();
+    expect(nav.queryByRole('link', { name: 'Items' })).toBeNull();
   });
 
   it('shows a no-permission panel on a direct visit', async () => {
@@ -135,7 +152,7 @@ describe('back office fails closed', () => {
     renderAs('owner', await broken('bo_my_permissions', new Error('network down')));
     expect(await screen.findByRole('heading', { name: /stock/i })).toBeInTheDocument();
     expect(screen.queryByText(/could not load your permissions/i)).toBeNull();
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Catalog' })).toBeInTheDocument();
+    expect(document.querySelector('nav a[href="#/catalog"]')).not.toBeNull();
   });
 
   it('an outlet-scoped screen shows the outlet load failure instead of acting like a single outlet', async () => {
@@ -149,7 +166,7 @@ describe('back office fails closed', () => {
     renderAs('owner', { ...deps, gw });
     expect(await screen.findByText(/could not load this shop's outlets/i)).toBeInTheDocument();
     expect(screen.getByText(/outlets unreachable/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Sales' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Receipts' })).toBeNull();
     // A screen that does not depend on outlets is untouched.
     act(() => {
       window.location.hash = '#/catalog';

@@ -49,6 +49,12 @@ export interface SoloHooks {
   /** Back to the counter. */
   exit(): void;
   openGuide(step?: string): void;
+  /** The setup steps, drawn over every page while the setup is open. */
+  setup(path: string): ReactNode;
+  /** The pages only a shop kept on this device has: its printer, its backup and a stall's counts. */
+  page(path: string): ReactNode;
+  /** The made-up menu a new shop can start from. */
+  sample: { added(): Promise<boolean>; add(deps: BoDeps): Promise<void>; remove(deps: BoDeps): Promise<void> };
   guide(): Promise<{ steps: SoloGuideItem[]; reminderDismissed: boolean }>;
   dismissReminder(): Promise<void>;
   storage(): Promise<{

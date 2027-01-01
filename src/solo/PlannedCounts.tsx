@@ -29,7 +29,7 @@ export function PlannedCounts({ onCounter }: { onCounter: () => void }) {
     return (
       <>
         <p className="text-lg">
-          Your event has started. Tap <strong>Go to the counter</strong>, then <strong>Event</strong> on the left to type or change the numbers.
+          Your event has started. Tap <strong>Go to the counter</strong>, then <strong>Event</strong> to type or change the numbers.
         </p>
         <Button variant="primary" className={big} onClick={onCounter}>Go to the counter</Button>
       </>
@@ -81,7 +81,7 @@ export function PlannedCounts({ onCounter }: { onCounter: () => void }) {
         ))}
       </ul>
       <p role="status" className={`min-h-6 text-lg ${message?.bad ? errorBoxClass : 'text-live'}`}>{message?.text}</p>
-      <Button variant="primary" className={big} onClick={() => void save()}>Save the numbers</Button>
+      <Button variant="primary" data-guide="stock" className={big} onClick={() => void save()}>Save the numbers</Button>
     </>
   );
 }

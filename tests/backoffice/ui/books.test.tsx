@@ -50,7 +50,7 @@ describe('Bookkeeping screens', () => {
     }
     const inMenu = BOOKS_AREAS.flatMap((a) => a.screens.map((s) => s.path));
     for (const path of paths) expect(['/books', ...inMenu]).toContain(path);
-    expect(NAV.find((n) => n.label === 'Bookkeeping')).toMatchObject({ children: ['/books', ...BOOKS_AREAS.map((a) => a.path)] });
+    expect(NAV.find((n) => n.label === 'Bookkeeping')).toMatchObject({ children: ['/books', ...BOOKS_AREAS.map((a) => a.path), '/einvoice'] });
     expect(new Set(ROUTES.map((r) => r.path)).size).toBe(ROUTES.length);
     for (const a of BOOKS_AREAS) expect(ROUTES.find((r) => r.path === a.path)).toMatchObject({ permission: 'bookkeeping' });
   });

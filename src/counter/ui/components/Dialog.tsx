@@ -35,14 +35,14 @@ export function Dialog({
   }, [front]);
 
   return (
-    <div className={`fixed inset-0 ${front ? 'z-[60]' : 'z-50'} flex items-center justify-center bg-black/60 p-4`}>
+    <div className={`fixed inset-0 ${front ? 'z-[60]' : 'z-50'} flex items-center justify-center bg-black/60 p-4 max-sm:p-2`}>
       <div
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`max-h-full w-full overflow-y-auto rounded-2xl bg-raised p-8 text-ink shadow-xl ring-1 ring-line outline-none ${
+        className={`max-h-full w-full overflow-y-auto rounded-2xl bg-raised p-8 text-ink max-sm:p-4 shadow-xl ring-1 ring-line outline-none ${
           size === 'lg' ? 'max-w-4xl' : 'max-w-md'
         }`}
       >

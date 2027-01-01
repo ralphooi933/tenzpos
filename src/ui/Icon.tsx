@@ -4,7 +4,8 @@ export type IconName =
   | 'sell' | 'history' | 'stock' | 'pickups' | 'cash' | 'close-shift' | 'sync' | 'dashboard' | 'sales'
   | 'shifts' | 'catalog' | 'promotions' | 'vouchers' | 'staff' | 'devices' | 'export' | 'settings'
   | 'delete-history' | 'search' | 'plus' | 'minus' | 'x' | 'check' | 'chevron-down' | 'chevron-right'
-  | 'info' | 'printer' | 'alert' | 'trash' | 'calendar' | 'clock' | 'lock' | 'logout' | 'edit' | 'more';
+  | 'info' | 'printer' | 'alert' | 'trash' | 'calendar' | 'clock' | 'lock' | 'logout' | 'edit' | 'more'
+  | 'home' | 'heart' | 'book' | 'help' | 'folder' | 'cloud' | 'download' | 'upload' | 'key' | 'phone';
 
 const GLYPHS: Record<IconName, ReactNode> = {
   sell: (<><path d="M3 9h18l-1.5 11h-15z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></>),
@@ -41,6 +42,16 @@ const GLYPHS: Record<IconName, ReactNode> = {
   lock: (<><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>),
   logout: (<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />),
   edit: (<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />),
+  home: (<path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />),
+  heart: (<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" />),
+  book: (<path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14" />),
+  help: (<><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01" /></>),
+  folder: (<path d="M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />),
+  cloud: (<path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 10.5a4.3 4.3 0 0 1-.5 8.5z" />),
+  download: (<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />),
+  upload: (<path d="M12 15V3M7 8l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />),
+  key: (<><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 7l3 3" /></>),
+  phone: (<><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M11 18h2" /></>),
   more: (<><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>),
 };
 

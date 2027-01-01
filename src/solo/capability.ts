@@ -1,10 +1,11 @@
 // Can this browser hold a whole shop? Asked before "On this computer (free)" is offered. No on-device server code is loaded here.
 
-/** A laptop or desktop browser (Windows, Mac, Chromebook, Linux). Phones and tablets use the Android app instead. */
+import { appleDevice } from '../shared/apple';
+
+/** A laptop or desktop browser (Windows, Mac, Chromebook, Linux). Android phones and tablets use the app instead; for iPad and iPhone see shared/apple. */
 export function isDesktopBrowser(nav: { userAgent: string; maxTouchPoints?: number } = navigator): boolean {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent)) return false;
-  // An iPad asks for desktop pages and calls itself a Mac; a real Mac has no touch screen.
-  return !(/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
+  return appleDevice(nav) === null;
 }
 
 export interface BrowserEnv {
@@ -36,16 +37,18 @@ const realEnv = (): BrowserEnv => ({
 });
 
 const OLD = 'This browser is too old to hold your shop. Update it, or use the newest Google Chrome or Microsoft Edge.';
+const oldApple = (device: string): string => `This ${device}’s software is too old to hold your shop. Open Settings, General, then Software Update.`;
 
 /** Why this browser cannot hold a shop, in plain words, or null when it can. */
-export async function browserProblem(env: BrowserEnv = realEnv()): Promise<string | null> {
+export async function browserProblem(env: BrowserEnv = realEnv(), apple = appleDevice()): Promise<string | null> {
+  const old = apple ? oldApple(apple) : OLD;
   if (!env.secure) return 'This page is not secure, so TenzPOS cannot keep a shop here. Open it from its https:// address.';
   try {
     env.compileWasm();
   } catch {
-    return OLD;
+    return old;
   }
-  if (!env.locks) return OLD;
+  if (!env.locks) return old;
   try {
     await env.openDatabase();
   } catch {

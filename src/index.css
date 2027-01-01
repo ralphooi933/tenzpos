@@ -1,35 +1,39 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-/* TenzPOS tokens (calm navy). Lime is the one main action, cyan is data/sync/focus, purple is pre-orders. */
+/* TenzPOS tokens (light). Lime is the one main action, always with dark text; teal is data, sync, focus and what is selected;
+   purple is pre-orders. The plain warn/danger/success are for words; the -strong ones are for filled areas. */
 @theme {
-  --color-canvas: #0b1a2f;
-  --color-sunk: #081425;
-  --color-surface: #10223a;
-  --color-raised: #16304f;
-  --color-line: #1e3352;
-  --color-line-soft: #172a45;
-  --color-ink: #eef3fa;
-  --color-ink-2: #b4c3d8;
-  --color-ink-3: #8a9dba;
+  --color-canvas: #f4f6fa;
+  --color-sunk: #eceff5;
+  --color-surface: #ffffff;
+  --color-raised: #e4e9f1;
+  --color-line: #cfd7e3;
+  --color-line-soft: #dfe5ee;
+  --color-ink: #0b1a2f;
+  --color-ink-2: #3d4c63;
+  --color-ink-3: #55647a;
   --color-primary: #a8ff00;
   --color-primary-hover: #b6ff2e;
   --color-primary-press: #93e000;
+  --color-primary-line: #7db800;
   --color-on-primary: #0b1a2f;
-  --color-live: #00e5ff;
-  --color-preorder: #8b5cf6;
-  --color-preorder-ink: #c9b8ff;
-  --color-warn: #ffb547;
-  --color-danger: #ff7a7a;
-  --color-danger-strong: #e5484d;
-  --color-success: #5be3a1;
+  --color-on-strong: #ffffff;
+  --color-live: #006b7a;
+  --color-preorder: #7c3aed;
+  --color-preorder-ink: #6427cf;
+  --color-warn: #7a4a00;
+  --color-warn-strong: #ffb547;
+  --color-danger: #a8201a;
+  --color-danger-strong: #cf2b23;
+  --color-success: #0a603c;
   --font-sans: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif;
 }
 
 @layer base {
   :root {
-    color-scheme: dark;
-    accent-color: #00e5ff;
+    color-scheme: light;
+    accent-color: #006b7a;
   }
   body {
     @apply bg-canvas text-ink font-sans antialiased;
@@ -53,6 +57,37 @@
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}
+
+/* The one thing to press next in the setup: a gentle lift and a ring. Without motion the ring stays still. */
+@keyframes guide-lift {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-live) 45%, transparent); }
+  50% { transform: translateY(-4px); box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-live) 20%, transparent), 0 10px 18px rgb(11 26 47 / 0.16); }
+}
+.guide-here,
+[data-setup='shop'] [data-guide='shop'],
+[data-setup='items'] [data-guide='items'],
+[data-setup='staff'] [data-guide='staff'],
+[data-setup='printer'] [data-guide='printer'],
+[data-setup='backup'] [data-guide='backup'],
+[data-setup='books'] [data-guide='books'],
+[data-setup='stock'] [data-guide='stock'],
+[data-setup='qr'] [data-guide='qr'] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-live) 45%, transparent);
+  animation: guide-lift 1.8s ease-in-out infinite;
+}
+/* While the setup bar points at another page, it alone moves. */
+[data-setup]:not([data-setup='backup'], [data-setup='printer'], [data-setup='items']) main .guide-here {
+  animation: none;
+  box-shadow: none;
+}
+/* A chosen card floats a little above the others. */
+.card-chosen {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px rgb(11 26 47 / 0.14);
+}
+.card-pick {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 /* The back office opened on the tablet itself (Solo mode): finger-sized controls. */

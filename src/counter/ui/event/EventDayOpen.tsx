@@ -17,7 +17,7 @@ export function EventDayOpen({ staff, onLock, beforeOpen }: { staff: Staff; onLo
   if (event === undefined) return <div className="min-h-screen bg-canvas" />;
   if (event === null && !skip) {
     return (
-      <main className="flex h-screen flex-col items-center gap-3 overflow-y-auto bg-canvas p-6">
+      <main className="flex h-dvh flex-col items-center gap-3 overflow-y-auto bg-canvas p-6">
         <EventStart staff={staff} />
         <div className="flex gap-3">
           <Button size="lg" onClick={onLock} className="text-lg font-semibold">

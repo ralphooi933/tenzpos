@@ -53,11 +53,11 @@ describe('vercel.json', () => {
     for (const path of ['/', '/index.html']) {
       expect(cspFor(path)).toHaveLength(1);
       expect(cspFor(path)[0]).toContain("script-src 'self' 'wasm-unsafe-eval';");
-      // The only difference from every other page.
-      expect(cspFor(path)[0]!.replace(" 'wasm-unsafe-eval'", '')).toBe(get('Content-Security-Policy'));
+      // The only other difference from every other page: a one-device shop's backup to the owner's own Google Drive.
+      expect(cspFor(path)[0]!.replace(" 'wasm-unsafe-eval'", '').replace(' https://www.googleapis.com', '')).toBe(get('Content-Security-Policy'));
     }
   });
-  it.each(['/backoffice.html', '/site/index.html', '/terms.html', '/privacy.html', '/privacy-ms.html', '/order.html', '/sw.js', '/assets/a.js'])(
+  it.each(['/backoffice.html', '/site/index.html', '/terms.html', '/privacy.html', '/privacy-ms.html', '/google.html', '/order.html', '/sw.js', '/assets/a.js'])(
     'gives %s exactly one CSP, without wasm',
     (path) => {
       expect(cspFor(path)).toHaveLength(1);

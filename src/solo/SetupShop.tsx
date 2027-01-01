@@ -1,7 +1,7 @@
 // Step 1 of the guide, the only one that cannot be left for later: without a shop name and an owner PIN there is no shop to open.
 import { useState, type FormEvent } from 'react';
-import { onComputer } from '../counter/native/platform';
-import { askToKeep, CLEARING_DELETES_SHOP } from './persist';
+import { deviceWord, onComputer } from '../counter/native/platform';
+import { askToKeep, deletesShop } from './persist';
 import { BrandLogo, Button, errorBoxClass, inputClass } from '../ui';
 import { stepsFor } from './guide';
 import { appMode } from '../shared/mode';
@@ -64,8 +64,8 @@ export function SetupShop({ onCreate, onBack, onRestore }: {
       <form onSubmit={(e) => void submit(e)} aria-label={event ? 'Set up your stall' : 'Set up your shop'} className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <BrandLogo className="mx-auto" />
         <p className="text-center text-lg text-ink-2">{`Step 1 of ${steps.length}`}</p>
-        <h1 className="text-center text-3xl font-bold">{steps[0]!.title}</h1>
-        <p className="text-center text-lg text-ink-2">Why this matters: {steps[0]!.why}</p>
+        <h1 className="text-center text-3xl font-bold">{`Name your ${event ? 'stall' : 'shop'} and set your owner PIN`}</h1>
+        <p className="text-center text-lg text-ink-2">The name goes on your receipts. The PIN opens your {event ? 'stall' : 'shop'}, so only you should know it.</p>
         {field(event ? 'Stall name' : 'Shop name', form.shopName, (shopName) => setForm({ ...form, shopName }))}
         {field('Your name', form.ownerName, (ownerName) => setForm({ ...form, ownerName }))}
         {field('Owner PIN (6 numbers)', form.pin, (pin) => setForm({ ...form, pin }), true)}
@@ -75,8 +75,10 @@ export function SetupShop({ onCreate, onBack, onRestore }: {
         </p>
         {onComputer() && (
           <p className="rounded-xl border border-warn p-3 text-base">
-            Your shop is saved inside this browser on this computer. We ask the browser to keep it, so it is not removed when the
-            disk is full. If your browser asks, choose Allow. {CLEARING_DELETES_SHOP}
+            {deviceWord() === 'computer'
+              ? 'Your shop is saved inside this browser on this computer. We ask the browser to keep it, so it is not removed when the disk is full. If your browser asks, choose Allow. '
+              : `Your shop is saved only on this ${deviceWord()}. Always open it from the TenzPOS icon. `}
+            {deletesShop()}
           </p>
         )}
         <p role="alert" className={`min-h-6 text-lg ${error ? errorBoxClass : ''}`}>{error}</p>

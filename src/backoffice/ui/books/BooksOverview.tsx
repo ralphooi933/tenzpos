@@ -250,7 +250,7 @@ function StartPanel({ status, disabled, onStart }: { status: BooksStatus; disabl
             ))}
           </select>
         </Field>
-        <Button variant="primary" disabled={disabled || !date} onClick={() => onStart(date, month)}>
+        <Button variant="primary" data-guide="books" disabled={disabled || !date} onClick={() => onStart(date, month)}>
           {status.setUp ? 'Switch on' : 'Start bookkeeping'}
         </Button>
       </div>

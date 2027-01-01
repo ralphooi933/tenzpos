@@ -1,7 +1,7 @@
 // Settings in Solo mode: today's figures (there is no daily email) and how much room the shop's data takes.
 import { useEffect, useState } from 'react';
 import { deviceWord, onComputer } from '../../../counter/native/platform';
-import { CLEARING_DELETES_SHOP, MAY_DELETE } from '../../../solo/persist';
+import { deletesShop, mayDelete } from '../../../solo/persist';
 import { errorBoxClass, Panel } from '../../../ui';
 import { useBoDeps } from '../BoDepsContext';
 
@@ -21,7 +21,7 @@ export function SoloSettings() {
     <div className="mt-4 grid max-w-2xl gap-4">
       <Panel className="space-y-2 p-4">
         <h2 className="text-lg font-bold">Today&apos;s report</h2>
-        <p className="text-base text-ink-2">There is no daily email on a single {deviceWord()}. Today&apos;s sales are on the Dashboard.</p>
+        <p className="text-base text-ink-2">There is no daily email on a single {deviceWord()}. Today&apos;s sales are on the Home page.</p>
         <a href="#/dashboard" className="inline-flex min-h-12 items-center rounded-lg border border-line px-4 font-semibold">
           Open today&apos;s report
         </a>
@@ -38,15 +38,15 @@ export function SoloSettings() {
               {info.usedBytes !== null && info.quotaBytes !== null && (
                 <>
                   <meter aria-label="Browser storage used" className="h-4 w-full" min={0} max={info.quotaBytes} value={info.usedBytes} />
-                  <p className="text-base">{`TenzPOS uses ${megabytes(info.usedBytes)} of the ${megabytes(info.quotaBytes)} this browser allows.`}</p>
+                  <p className="text-base">{`TenzPOS uses ${megabytes(info.usedBytes)} of the ${megabytes(info.quotaBytes)} this ${deviceWord() === 'computer' ? 'browser' : deviceWord()} allows.`}</p>
                 </>
               )}
               {info.kept === true ? (
-                <p className="text-base">The browser has agreed to keep your shop’s data when the disk is full.</p>
+                <p className="text-base">{`The ${deviceWord() === 'computer' ? 'browser' : deviceWord()} has agreed to keep your shop’s data when the ${deviceWord() === 'computer' ? 'disk' : 'storage'} is full.`}</p>
               ) : (
-                <p role="alert" className={`text-base font-semibold ${errorBoxClass}`}>{MAY_DELETE}</p>
+                <p role="alert" className={`text-base font-semibold ${errorBoxClass}`}>{mayDelete()}</p>
               )}
-              <p className="text-base font-semibold text-warn">{CLEARING_DELETES_SHOP}</p>
+              <p className="text-base font-semibold text-warn">{deletesShop()}</p>
             </>
           )}
           {info.warning && (

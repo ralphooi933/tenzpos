@@ -146,7 +146,7 @@ export function Dashboard({ download = downloadBlob }: { download?: Download } =
 
   return (
     <section>
-      <h1 className="text-[26px] font-[750] tracking-tight">Dashboard</h1>
+      <h1 className="text-[26px] font-[750] tracking-tight">Home</h1>
       <SoloHome />
       <OutletPicker outlets={outlets} value={pickedOutlet} onChange={setPickedOutlet} className="mt-2" />
       <div className="mt-3">

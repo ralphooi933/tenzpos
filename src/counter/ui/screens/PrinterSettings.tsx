@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { CutMode, PrintLanguage } from '../../../domain';
-import { isNative, onComputer } from '../../native/platform';
+import { isNative, deviceWord, onComputer } from '../../native/platform';
 import { listPairedPrinters, listUsbPrinters, requestBluetoothAccess, requestUsbAccess, type UsbDeviceInfo } from '../../native/printers';
 import { loadPrinterConfig, parsePrinterConfig, savePrinterConfig } from '../../printing/config';
 import { loadPrintLanguage, savePrintLanguage } from '../../printing/language';
@@ -312,7 +312,7 @@ export function PrinterSettings({ staff }: { staff?: Staff } = {}) {
         >
           {computer ? (
             <>
-              <option value="system">Print through this computer</option>
+              <option value="system">{`Print through this ${deviceWord()}`}</option>
               {webUsbAvailable() && <option value="usb">Receipt printer on a USB cable</option>}
               {webSerialAvailable() && <option value="serial">Receipt printer on a Bluetooth or serial port</option>}
             </>

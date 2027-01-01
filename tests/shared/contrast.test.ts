@@ -41,7 +41,20 @@ describe('theme contrast (WCAG 2)', () => {
   it('on-primary on primary is at least 7', () => {
     expect(ratio('on-primary', 'primary')).toBeGreaterThanOrEqual(7);
   });
-  it('ink on danger-strong is at least 3', () => {
-    expect(ratio('ink', 'danger-strong')).toBeGreaterThanOrEqual(3);
+  for (const bg of ['danger-strong', 'live', 'preorder']) {
+    it(`white words on ${bg} are at least 4.5`, () => {
+      expect(ratio('on-strong', bg)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+  it('dark words on warn-strong are at least 7', () => {
+    expect(ratio('on-primary', 'warn-strong')).toBeGreaterThanOrEqual(7);
   });
+  // Badges and message boxes: the colour's own words on a pale tint of it (at most 15%).
+  for (const fg of ['live', 'warn', 'danger', 'success']) {
+    it(`${fg} on its own tint is at least 4.5`, () => {
+      const [t, s] = [token(fg), token('surface')];
+      const mix = '#' + [1, 3, 5].map((i) => Math.round(parseInt(t.slice(i, i + 2), 16) * 0.15 + parseInt(s.slice(i, i + 2), 16) * 0.85).toString(16).padStart(2, '0')).join('');
+      expect((luminance(mix) + 0.05) / (luminance(t) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

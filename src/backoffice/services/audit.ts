@@ -125,7 +125,7 @@ export async function listAudit(deps: BoDeps, f: AuditFilter, offset = 0, limit 
     };
   } catch (e) {
     if (e instanceof GatewayError && e.kind === 'rejected') {
-      throw new ValidationError('Only an owner or manager can read the audit log.');
+      throw new ValidationError('Only an owner or manager can read the activity log.');
     }
     throw e;
   }

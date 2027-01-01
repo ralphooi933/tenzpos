@@ -1,3 +1,4 @@
+import { deviceWord } from '../../native/platform';
 import { PrinterError, type PrinterConnection, type PrinterErrorCode } from '../../printing/types';
 
 export interface PrinterHelp {
@@ -11,8 +12,8 @@ const PAPER = 'Open the cover, check there is paper, put the roll in the other w
 function computerHelp(code: PrinterErrorCode | null, kind: PrinterConnection['kind'] | null): PrinterHelp {
   if (kind === 'system') {
     return {
-      title: code === 'timeout' ? 'The print window was left open too long.' : 'The computer could not print.',
-      tries: ['Check the printer is switched on and set up on this computer.', 'In the print window, choose your printer, then click Print.'],
+      title: code === 'timeout' ? 'The print window was left open too long.' : `The ${deviceWord()} could not print.`,
+      tries: deviceWord() !== 'computer' ? ['Check the printer is switched on, has AirPrint, and is on the same Wi-Fi.', 'In the print window, choose your printer, then tap Print.'] : ['Check the printer is switched on and set up on this computer.', 'In the print window, choose your printer, then click Print.'],
     };
   }
   if (code === 'held_by_system') {

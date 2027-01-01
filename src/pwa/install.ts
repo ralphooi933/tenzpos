@@ -35,4 +35,5 @@ export async function install(): Promise<void> {
 }
 
 /** Opened from its own icon, not in a browser tab. */
-export const isInstalled = (): boolean => window.matchMedia?.('(display-mode: standalone)').matches === true;
+export const isInstalled = (): boolean => 
+  window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as { standalone?: boolean }).standalone === true;

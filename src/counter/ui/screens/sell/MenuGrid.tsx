@@ -51,7 +51,7 @@ export function MenuGrid({
   const addTile = <AddItemTile onTap={onAddItem} />;
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 pb-6 pt-0.5">
+    <div className="flex-1 overflow-y-auto px-6 pb-6 pt-0.5 max-sm:px-3">
       {shown.map((g, gi) => (
         <div key={g.category.id} className="mb-6">
           <h2 className="mb-3 text-xl font-bold text-ink">{g.category.name}</h2>
@@ -80,7 +80,7 @@ export function MenuGrid({
         <>
           {onDevice() && (
             <p className="py-6 text-center text-xl text-ink-2">
-              No items yet. Tap <strong>Setup guide</strong> on the left to add your first items.
+              No items yet. Tap <strong>Setup guide</strong> to add your first items.
             </p>
           )}
           <div className={tileGrid()}>{addTile}</div>

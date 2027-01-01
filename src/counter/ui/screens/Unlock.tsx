@@ -19,7 +19,7 @@ export function Unlock({ onUnlock }: { onUnlock: (staff: Staff) => void }) {
       >
         <div className="text-ink">
           <p className="text-5xl font-extrabold tracking-tight">{shopName}</p>
-          <p className="mt-3 text-xl text-ink-2">Good morning. Open the day when you are ready.</p>
+          <p className="mt-3 text-xl text-ink-2">Welcome. Ready when you are.</p>
         </div>
       </section>
       <section className="flex flex-1 flex-col items-center justify-center bg-canvas p-6 [@media(max-height:500px)]:p-3">

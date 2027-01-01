@@ -13,6 +13,8 @@ const FIELDS = 'id,name,size,createdTime,appProperties';
 
 /** Where access tokens come from (Android's Google account service). */
 export interface TokenSource {
+  /** False: the next get() needs a tap, because only a sign-in window can renew it (a browser). Unset: it renews itself. */
+  readonly ready?: boolean;
   /** `interactive` may show Google's sign-in and consent screens; without it, a missing grant throws. */
   get(interactive: boolean): Promise<string>;
   /** The token was refused: forget it, so the next get() makes a new one. */
@@ -22,7 +24,7 @@ export interface TokenSource {
 export type DriveProblem = 'sign-in' | 'offline' | 'full' | 'other';
 
 const MESSAGES: Record<DriveProblem, string> = {
-  'sign-in': 'Google Drive needs you to connect again. Open the setup guide’s backup step and tap Google Drive.',
+  'sign-in': 'Google Drive needs you to connect again. Open Settings, Backup, tap Change beside the place and choose Google Drive.',
   offline: 'The internet is not working, so the backup could not reach Google Drive. It will be tried again.',
   full: 'Your Google Drive is full. Delete some files in Google Drive, then tap Back up now.',
   other: 'Google Drive did not accept the backup. It will be tried again.',
@@ -160,6 +162,12 @@ export class DriveClient {
       page = body.nextPageToken ?? '';
     } while (page);
     return out;
+  }
+
+  /** Whose Drive this is: Google's own number for the account, never the email address. */
+  async account(): Promise<string | null> {
+    const body = (await (await this.call(`${API}/about?fields=user(permissionId)`)).json()) as { user?: { permissionId?: string } };
+    return body.user?.permissionId ?? null;
   }
 
   async folder(): Promise<string> {

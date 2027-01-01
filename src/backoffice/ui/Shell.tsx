@@ -15,12 +15,12 @@ import { useEdition } from '../../shared/useEdition';
 import { HelpButton } from '../../help/HelpButton';
 import type { Reader } from '../../help/content';
 
-const rowBase = 'relative flex min-h-[38px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium';
+const rowBase = 'relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium';
 const rowIdle = 'text-ink-2 hover:bg-surface';
-const rowActive = 'bg-raised text-ink';
+const rowActive = 'bg-surface text-ink font-semibold shadow-sm';
 
-/** The 3px lime marker on the active row. */
-const Marker = () => <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-primary" />;
+/** The 3px marker on the active row. */
+const Marker = () => <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-live" />;
 
 export function Shell({ onSignOut }: { onSignOut: () => void }) {
   const edition = useEdition(); // draws again when the edition is switched in Settings
@@ -57,7 +57,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [path]);
   // A screen this edition and run mode do not have does not exist: its address shows the first screen.
-  const shown = (r: BoRoute) => (!r.feature || has(r.feature) || owed.includes(r.feature)) && (!r.when || r.when());
+  const shown = (r: BoRoute) => (!r.feature || has(r.feature) || owed.includes(r.feature)) && (!r.when || r.when()) && (!r.device || !!deps.solo);
   const active = ROUTES.find((r) => r.path === path && shown(r)) ?? (redirect ? undefined : ROUTES[0]);
   const Screen = active?.element;
   // A lapsed shop can look but not change anything; Billing stays live so it can pay.
@@ -75,23 +75,18 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
   };
   const permsPending = shop.role !== 'owner' && perms === null;
   // Billing is the owner's: managers do not see it (and the screen itself offers them no buttons).
-  const nav = NAV.filter((e) => !('path' in e && e.path === '/billing' && (!shop.billingOn || shop.role === 'manager')))
-    .filter((e) => ('path' in e ? allowed(e.path) : e.children.some(allowed)));
+  const listed = (path: string): boolean => (path !== '/billing' || (shop.billingOn && shop.role !== 'manager')) && allowed(path);
+  const nav = NAV.filter((e) => ('path' in e ? listed(e.path) : e.children.some(listed)));
   // A screen inside a Bookkeeping area is not in the sidebar itself: its area is marked, and the area's screens are tabs.
   const area = areaOf(active?.path);
   const groupOf = (children: string[]) => active !== undefined && (children.includes(active.path) || (area !== undefined && children.includes(area.path)));
 
-  // Groups the person has opened or closed by hand; a group with no entry is open only while it holds the page.
-  const [manual, setManual] = useState<Record<string, boolean>>({});
+  // One group is open at a time, so the list stays short: the one the person tapped (null: they closed it), or else the page's own.
+  const [tapped, setTapped] = useState<string | null | undefined>(undefined);
   const [seen, setSeen] = useState<string | undefined>(active?.path);
   if (active?.path !== seen) {
-    // Moving to a page inside a collapsed group opens that group.
     setSeen(active?.path);
-    setManual((m) => {
-      const next = { ...m };
-      for (const e of nav) if ('children' in e && groupOf(e.children)) next[e.label] = true;
-      return next;
-    });
+    setTapped(undefined);
   }
 
   // Help shows what this version and role can use; a manager whose permissions are unknown sees only what needs none.
@@ -124,8 +119,9 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
     </a>
   );
 
+  // relative, on a phone: hidden labels inside wide tables must not widen the page. Never when printing: it would cut the paper.
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas text-ink">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-ink max-sm:relative print:static">
       <nav aria-label="Main" className={`${menuOpen ? 'flex' : 'hidden'} h-full w-full shrink-0 flex-col gap-1 overflow-y-auto border-r border-line-soft bg-sunk p-3 sm:flex sm:w-60`}>
         <BrandLogo className="mx-2 mb-3 mt-1" />
         <Panel className="mb-3 px-3 py-2.5">
@@ -162,7 +158,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
             const r = byPath.get(entry.path);
             return r ? link(r, false, entry.icon) : null;
           }
-          const open = manual[entry.label] ?? groupOf(entry.children);
+          const open = tapped === undefined ? groupOf(entry.children) : tapped === entry.label;
           const holdsPage = groupOf(entry.children);
           const panelId = `nav-${entry.label.toLowerCase().replace(/\W+/g, '-')}`;
           return (
@@ -171,7 +167,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
                 type="button"
                 aria-expanded={open}
                 aria-controls={panelId}
-                onClick={() => setManual((m) => ({ ...m, [entry.label]: !open }))}
+                onClick={() => setTapped(open ? null : entry.label)}
                 className={`${rowBase} justify-between ${holdsPage && !open ? rowActive : rowIdle} ${holdsPage ? 'text-ink' : ''}`}
               >
                 {holdsPage && !open ? <Marker /> : null}
@@ -182,7 +178,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
                 <Icon name={open ? 'chevron-down' : 'chevron-right'} className="h-4 w-4 text-ink-3" />
               </button>
               <div id={panelId} hidden={!open} className="flex flex-col gap-1">
-                {entry.children.filter(allowed).map((p) => {
+                {entry.children.filter(listed).map((p) => {
                   const r = byPath.get(p);
                   return r ? link(r, true) : null;
                 })}
@@ -201,14 +197,15 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
         </Button>
       </nav>
       <div className={`${menuOpen ? 'hidden sm:flex' : 'flex'} h-full min-w-0 flex-1 flex-col`}>
-        <div className="flex items-center gap-3 border-b border-line-soft bg-sunk p-2 sm:hidden print:hidden">
+        <div className="flex items-center gap-3 border-b border-line-soft bg-sunk p-2 pr-28 sm:hidden print:hidden">
           <Button onClick={() => setMenuOpen(true)}>Menu</Button>
           <span className="truncate text-sm font-semibold">{shop.shopName ?? 'TenzPOS'}</span>
         </div>
         <BillingBanner />
+        {active && deps.solo?.setup(active.path)}
         <main className="min-h-0 flex-1 overflow-y-auto bg-canvas p-3 sm:p-6">
-          {/* Outside the fieldset: a read-only shop can still ask for help. */}
-          {active && <HelpButton screen={active.path} reader={reader} send={sendQuestion} className="float-right ml-3" />}
+          {/* Outside the fieldset: a read-only shop can still ask for help. On a phone it sits in the top bar. */}
+          {active && <HelpButton screen={active.path} reader={reader} send={sendQuestion} onGo={(path) => void (window.location.hash = `#${path}`)} className="float-right ml-3 max-sm:fixed max-sm:right-2 max-sm:top-2 max-sm:z-10" />}
           {/* The key remounts every screen when the shop changes, so nothing shows the old shop's data. */}
           {area && active && active.path !== area.path ? (
             <nav aria-label={area.label} className="mb-4 flex flex-wrap gap-2 print:hidden">

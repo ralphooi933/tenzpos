@@ -1,6 +1,6 @@
 # Turning on Google Drive backup (for the operator)
 
-This is for the person who builds and publishes the TenzPOS app, not for shop owners. Without it the app still works: backup to a file is always there, and Google Drive shows "not available in this build".
+This is for the person who builds and publishes the TenzPOS app, not for shop owners. Without it the app still works: backup to a file is always there, and the Google Drive choice is not shown.
 
 Items marked **check** depend on Google's current rules or screens. Confirm them in the Google Cloud console before you rely on them.
 
@@ -56,9 +56,19 @@ Copy the Android client id (it ends in `.apps.googleusercontent.com`). It is not
 
 The setting switches the Drive option on. Google itself identifies the app by package name and key, so a wrong key shows up only when someone taps Connect.
 
+## 4b. Windows and Mac computers (Chrome, Edge, Safari)
+
+A browser needs its own client in the **same** project, so that a computer and a tablet see the same backups **check**.
+
+1. **Clients, Create client, Web application.**
+2. **Authorised redirect URIs:** `https://<your address>/google.html`, and `http://localhost:4173/google.html` to try it at home. Nothing is needed under JavaScript origins.
+3. Set `VITE_GOOGLE_WEB_CLIENT_ID` (it ends in `.apps.googleusercontent.com`; it is not a secret) where the web version is built, and build again.
+
+There is no client secret in the app: do not copy it anywhere. Google gives a browser a pass for about an hour and nothing longer, so on a computer the owner taps once when a backup is due. `vercel.json` already allows the page to reach `https://www.googleapis.com`; another web server needs the same in its `connect-src`.
+
 ## 5. Try it on a real tablet
 
-1. Setup guide, step 5: tap **Google Drive**, choose the account, allow access.
+1. Back office, **Settings**, **Backup**: tap **Google Drive**, choose the account, allow access.
 2. Make a backup. Check the **TenzPOS Backups** folder in Drive.
 3. Close the app, open it, and tap **Back up now**: it must not ask you to sign in again.
 4. Turn the internet off and tap **Back up now**: it should say so plainly, then work when the internet is back.

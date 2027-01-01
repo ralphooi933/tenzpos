@@ -1,6 +1,6 @@
 ---
 title: My event, event report and profit
-screens: /event, /event/report, /event/profit
+screens: /event, /event/counts, /event/report, /event/profit
 edition: event
 role: manager
 permission: settings, reports, bookkeeping

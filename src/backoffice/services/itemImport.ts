@@ -31,8 +31,24 @@ export const NOT_UTF8 = 'That CSV file is not saved as UTF-8, so names would be 
 export const TOO_BIG_FILE = 'That file is too large (5 MB at most). Split it into smaller files.';
 export const TOO_MANY_ROWS = 'That file has too many rows (5,000 at most). Split it into smaller files.';
 
-const REQUIRED_COLUMNS = ['category', 'item', 'variant', 'price'] as const;
+/** The simple sheet: what a new shop fills in, with the words on its header row. */
+export const SIMPLE_COLUMNS = [
+  { header: 'Category', width: 20 },
+  { header: 'Item', width: 30 },
+  { header: 'Size (optional)', width: 18 },
+  { header: 'Price (RM)', width: 14 },
+  { header: 'Cost (RM, optional)', width: 20 },
+] as const;
+const SIMPLE_EXAMPLES = [
+  ['Drinks', 'Coffee', 'Small', 4, 1.2],
+  ['Drinks', 'Coffee', 'Large', 5.5, 1.6],
+  ['Drinks', 'Teh tarik', '', 3, 0.9],
+  ['Food', 'Nasi lemak', '', 6.5, 3],
+] as const;
+
 const LINE_KEY = '__line';
+/** The file has no SKU column: its rows are matched by category, item and size. */
+const BY_NAME = '__by_name';
 
 export interface ImportPlanRow {
   /** The line in the file (the header is line 1). */
@@ -124,7 +140,17 @@ export function parseCsv(input: string): Grid {
   return { rows, lines };
 }
 
-const normalizeHeader = (h: string): string => h.trim().toLowerCase().replace(/\s+/g, '_');
+const HEADER_WORDS: Record<string, string> = { size: 'variant', item_name: 'item', name: 'item', code: 'sku' };
+/** "Price (RM)" is price, "Size (optional)" is variant. */
+const normalizeHeader = (h: string): string => {
+  const word = h.replace(/\([^()]*\)/g, ' ').trim().toLowerCase().replace(/\s+/g, '_');
+  return HEADER_WORDS[word] ?? word;
+};
+/** In the simple sheet "RM 1,250.00" is 1250.00. Any other comma ("12,5") stays, and is an error. */
+const plainAmount = (s: string): string => {
+  const n = s.replace(/^rm\s*/i, '');
+  return /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(n) ? n.replace(/,/g, '') : n;
+};
 
 /** Turns a grid into records. `strictWidth` (CSV) refuses a row with a different number of cells than the header. */
 function toRecords(grid: string[][], lines?: number[], strictWidth = false): Array<Record<string, string>> {
@@ -143,7 +169,8 @@ function toRecords(grid: string[][], lines?: number[], strictWidth = false): Arr
       throw new Error(`Line 1: column "${h}" appears twice in the header`);
     } else seen.add(h);
   }
-  const missing = REQUIRED_COLUMNS.filter((c) => !head.includes(c));
+  const byName = !head.includes('sku');
+  const missing = ['category', 'item', 'price', ...(byName ? [] : ['variant'])].filter((c) => !head.includes(c));
   if (missing.length > 0) throw new Error(`Missing column: ${missing.join(', ')}`);
   const out: Array<Record<string, string>> = [];
   for (const [i, cells] of grid.slice(1).entries()) {
@@ -157,6 +184,12 @@ function toRecords(grid: string[][], lines?: number[], strictWidth = false): Arr
       if (h !== '') rec[h] = (cells[col] ?? '').trim();
     });
     rec[LINE_KEY] = String(line);
+    if (byName) {
+      for (const c of ['price', 'cost']) rec[c] = plainAmount(rec[c]!);
+      rec[BY_NAME] = '1';
+      // An item with one size is sold under its own name.
+      if (rec.variant === '') rec.variant = rec.item!;
+    }
     out.push(rec);
   }
   return out;
@@ -224,6 +257,21 @@ export async function buildImportTemplate(): Promise<Uint8Array> {
   ws.getRow(1).font = { bold: true };
   const buf = await wb.xlsx.writeBuffer();
   return new Uint8Array(buf as ArrayBuffer);
+}
+
+/** The simple sheet, empty, with a second sheet that shows how it is filled in (only the first sheet is read). */
+export async function buildSimpleTemplate(): Promise<Uint8Array> {
+  const ExcelJS = await loadExcelJs();
+  const wb = new ExcelJS.Workbook();
+  wb.created = new Date(0);
+  for (const name of ['My menu', 'Example']) {
+    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = SIMPLE_COLUMNS.map((c) => ({ header: c.header, width: c.width }));
+    ws.getRow(1).font = { bold: true };
+    for (const col of [4, 5]) ws.getColumn(col).numFmt = '0.00';
+    if (name === 'Example') for (const row of SIMPLE_EXAMPLES) ws.addRow([...row]);
+  }
+  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
 
 // ---------------------------------------------------------------- planning
@@ -485,6 +533,15 @@ export function planItemImport(rows: Array<Record<string, string>>, existing: Ca
   const taken = new Set(existing.variants.map((v) => v.sku.toUpperCase()));
   for (const r of rows) if ((r.sku ?? '').trim() !== '') taken.add(r.sku!.trim().toUpperCase());
 
+  const nameOf = (category: string, item: string, variant: string) => `${key(category)}|${key(item)}|${key(variant)}`;
+  /** What a row without a code is matched by. An archived item is not: planCreate says that it is. */
+  const byName = new Map(
+    existing.variants
+      .filter((v) => v.active && !v.isClearance && existing.items.some((i) => i.id === v.itemId && i.active))
+      .map((v) => [nameOf(l.catName.get(v.categoryId) ?? '', l.itemName.get(v.itemId) ?? '', v.name), v]),
+  );
+  const seenName = new Set<string>();
+
   const seenNewVariant = new Set<string>();
   const out: ImportPlanRow[] = [];
 
@@ -494,7 +551,12 @@ export function planItemImport(rows: Array<Record<string, string>>, existing: Ca
     const values = readRow((c) => (raw[c] ?? '').trim(), errors);
     const { sku, category, item, variant, priceSen, costSen, lowStockThreshold, clearanceSen, extras } = values;
 
-    const match = sku === '' ? undefined : l.variantBySku.get(key(sku));
+    const named = raw[BY_NAME] === '1';
+    const match = named ? byName.get(nameOf(category, item, variant)) : sku === '' ? undefined : l.variantBySku.get(key(sku));
+    if (named && match) {
+      if (seenName.has(match.id)) errors.push('The same item appears twice in the file');
+      seenName.add(match.id);
+    }
     let action: ImportPlanRow['action'] = 'create';
     let outSku = sku;
     let clearanceChange = false;
@@ -508,7 +570,8 @@ export function planItemImport(rows: Array<Record<string, string>>, existing: Ca
     out.push({
       line: Number(raw[LINE_KEY]) || index + 2,
       action: errors.length > 0 ? 'error' : action,
-      messages: [...errors, ...notes],
+      // Codes and blank costs are nothing to tell someone who filled in the simple sheet.
+      messages: named ? errors : [...errors, ...notes],
       sku: outSku,
       category,
       item,

@@ -5,4 +5,4 @@ show: solo
 role: owner
 keywords: backup, back up, bakup, backp, sandaran, google drive
 ---
-Tap **Setup guide**, open **Set up backup**, then tap **Back up now** (or **Make my first backup**).
+In the back office open **Settings**, **Backup**, then tap **Back up now** (or **Make my first backup**).

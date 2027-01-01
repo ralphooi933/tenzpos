@@ -104,7 +104,7 @@ describe('Dashboard screen', () => {
   });
 
   it('is the landing route', () => {
-    expect(ROUTES[0]).toMatchObject({ path: '/dashboard', label: 'Dashboard', element: Dashboard });
+    expect(ROUTES[0]).toMatchObject({ path: '/dashboard', label: 'Home', element: Dashboard });
   });
 
   it('shows a calm empty state in every panel when there is no data', async () => {
