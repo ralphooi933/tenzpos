@@ -59,7 +59,7 @@ describe('PrinterSetup', () => {
     await click(user, 'Next');
     await click(user, 'Print test page');
     expect(svc.printSetupTest).toHaveBeenCalledWith(expect.objectContaining({ cut: 'full', kickDrawer: false }));
-    await click(user, 'Next');
+    await user.click(await screen.findByRole('button', { name: 'Yes, it printed' }));
     await click(user, /Both fit on one line/);
     await click(user, /hanging on/);
     await click(user, 'Try to open the drawer');
@@ -80,17 +80,35 @@ describe('PrinterSetup', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('every step can be skipped and gone back to', async () => {
-    const { user } = open();
+  it('does not go on without a printer, and can be left for later at any step', async () => {
+    const { user, onClose } = open();
     await screen.findByRole('button', { name: /USB cable/ });
-    for (let i = 0; i < 4; i++) await click(user, 'Skip this step');
-    expect(screen.getByRole('heading', { name: 'Save this printer' })).toBeInTheDocument();
-    expect(screen.getByText('Find your printer first.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save printer' })).toBeNull();
-    await click(user, 'Back');
+    const next = () => screen.getByRole('button', { name: 'Next' });
+    expect(next()).toBeDisabled();
+    for (const step of [/2\. Find it/, /3\. Test page/, /4\. Check/, /5\. Save/]) expect(screen.getByRole('button', { name: step })).toBeDisabled();
+    // Connected by Bluetooth, but none was found.
+    await click(user, /^Bluetooth/);
+    expect(screen.getByText('No printer is chosen yet. Choose yours to go on.')).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    await click(user, 'Show paired devices');
+    await user.click(await screen.findByRole('button', { name: /LP8801/ }));
+    await click(user, 'Next');
+    // Sent is not printed: the owner says so.
+    expect(next()).toBeDisabled();
+    await click(user, 'Print test page');
+    await user.click(await screen.findByRole('button', { name: 'No, nothing came out' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    await click(user, 'Print test page');
+    await user.click(await screen.findByRole('button', { name: 'Yes, it printed' }));
     expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /5\. Save/ })).toBeEnabled();
+    // Another way to connect starts over.
     await click(user, /1\. Connection/);
-    expect(screen.getByRole('heading', { name: 'How is your printer connected?' })).toBeInTheDocument();
+    await click(user, /Wi-Fi or network/);
+    expect(screen.getByRole('button', { name: /3\. Test page/ })).toBeDisabled();
+    await click(user, 'No printer now, do this later');
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('resumes where it was left, with what was typed', async () => {
@@ -98,7 +116,7 @@ describe('PrinterSetup', () => {
     await first.user.click(await screen.findByRole('button', { name: /Wi-Fi or network/ }));
     await first.user.type(screen.getByLabelText('Printer address'), '192.168.1.50');
     await click(first.user, 'Next');
-    await click(first.user, 'Finish later');
+    await click(first.user, 'No printer now, do this later');
     expect(first.onClose).toHaveBeenCalled();
     first.view.unmount();
     const again = open(first.deps);
@@ -115,7 +133,7 @@ describe('PrinterSetup', () => {
     expect(screen.getByLabelText('Printer address')).toHaveValue('10.0.0.9');
   });
 
-  it('a failed test says in plain words what to try, and the setup goes on', async () => {
+  it('a failed test says in plain words what to try, and waits for a page', async () => {
     const svc = fakePrint({
       printSetupTest: vi.fn(async () => {
         throw new PrinterError('unreachable');
@@ -130,7 +148,9 @@ describe('PrinterSetup', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('cannot reach the printer');
     expect(alert).toHaveTextContent('paired');
-    await click(user, 'Skip this step');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryByText('Did the page come out of the printer?')).toBeNull();
+    await click(user, 'Back');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -148,9 +168,9 @@ describe('PrinterSetup', () => {
     await click(user, 'Print test page');
     const connection = { kind: 'usb', vendorId: 1155, productId: 22304, serialNumber: 'A1', name: 'Acme Receipt printer' };
     expect(svc.printSetupTest).toHaveBeenCalledWith(expect.objectContaining({ connection }));
-    await click(user, 'Next');
+    await user.click(await screen.findByRole('button', { name: 'Yes, it printed' }));
     await click(user, /The drawer opened/);
-    await click(user, 'Skip this step');
+    await click(user, 'Skip these questions');
     await click(user, 'Save printer');
     expect(await screen.findByText('Printer saved.')).toBeInTheDocument();
     expect(await loadPrinterConfig(deps)).toMatchObject({ connection, kickDrawer: true });
@@ -190,7 +210,7 @@ describe('PrinterSetup', () => {
     await click(user, 'Next');
     await click(user, 'Print test page');
     expect(svc.printSetupTest).toHaveBeenCalledWith(expect.objectContaining({ connection: { kind: 'system', paper: 'a5' } }));
-    await click(user, 'Next');
+    await user.click(await screen.findByRole('button', { name: 'Yes, it printed' }));
     expect(screen.getByRole('heading', { name: 'Does the page look right?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try to open the drawer' })).toBeNull();
     await click(user, 'Next');
@@ -229,7 +249,7 @@ describe('PrinterSettings', () => {
     );
     await click(user, 'Set up step by step');
     expect(await screen.findByRole('heading', { name: 'Set up your printer' })).toBeInTheDocument();
-    await click(user, 'Finish later');
+    await click(user, 'No printer now, do this later');
     expect(screen.getByRole('button', { name: 'Save printer' })).toBeInTheDocument();
   });
 

@@ -59,7 +59,7 @@ export function CollectDialog({
       type="button"
       aria-pressed={later === isLater}
       onClick={() => setLater(isLater)}
-      className={`min-h-14 flex-1 rounded-full text-xl font-bold ${
+      className={`min-h-14 flex-1 text-xl font-bold ${
         later === isLater
           ? isLater
             ? 'bg-preorder/20 text-preorder-ink ring-1 ring-preorder'
@@ -73,7 +73,7 @@ export function CollectDialog({
 
   return (
     <Dialog title="Collect" onClose={onClose}>
-      <div className="mb-5 flex gap-1 rounded-full bg-sunk p-1">
+      <div className="mb-5 flex gap-1 bg-sunk p-1">
         {toggle(false, 'Now')}
         {toggle(true, 'Later')}
       </div>

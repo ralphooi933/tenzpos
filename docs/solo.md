@@ -40,7 +40,7 @@ Why this matters: you can see who made each sale.
 
 ### 4. Connect your receipt printer (optional)
 
-Turn the printer on and follow the page. It takes you through connecting it and a test print.
+Turn the printer on and follow the page. It takes you through connecting it and a test print, and goes on once the page has come out. No printer yet? Tap **No printer now, do this later**.
 Why this matters: customers who want a receipt can have one straight away.
 
 ### 5. Set up backup
@@ -196,13 +196,13 @@ The same free shop, on a Windows PC, a Mac or a Chromebook, for shops with no ta
 
 Installed, TenzPOS has its own icon and window and opens with no internet.
 
-- **Chrome or Edge:** tap **Install TenzPOS** on the Backup page, or the install icon at the right of the address bar.
+- **Chrome or Edge:** tap the link **Install TenzPOS on this computer** on Home or the Backup page, or the install icon at the right of the address bar.
 - **Safari on a Mac:** open **File**, then **Add to Dock**.
 - **Chromebook:** same as Chrome.
 
 The first time you open it you need the internet. After the Backup page says "Saved on this computer", you do not.
 
-**Updates.** When a new version is ready, a message says so. Nothing changes until you tap **Update now**. Finish or clear the sale first.
+**Updates.** TenzPOS is saved in your browser so that it works offline, and it stays on that saved version until you say otherwise. When a new version is ready, a message at the bottom of the screen says so. Nothing changes until you tap **Update now**, and your shop stays as it is. Finish or clear the sale first.
 
 ## Keep your data safe
 
@@ -210,7 +210,7 @@ Your shop is stored **inside the browser on this computer**. There is no other c
 
 - **Never clear browsing data, cookies or "site data" for TenzPOS. That deletes your shop.** Watch out for "clear everything when I close the browser" settings and clean-up programs.
 - Do not remove the browser, or the computer account you use.
-- If you see "Your browser may delete your shop's data", install TenzPOS, then tap **Ask the browser again**.
+- If you see "Your browser may delete your shop's data", tap **Turn on backup**. Installing TenzPOS also helps. Browsers may clear a website's data when the disk is almost full; the message goes away once you have a backup.
 - On a Mac, Safari may remove a website's data after some days without use. Add TenzPOS to the Dock, or use Chrome.
 - **Backup to a folder** (Chrome or Edge). Choose a folder once, best on a USB stick or inside your OneDrive or iCloud Drive folder. Every backup is then saved there. Keep these files safe: do not delete, rename or move them. After the browser is closed it may ask for one tap on **Keep saving**.
 - **Backup to a file** (other browsers). Nothing is saved by itself: at the end of every day you sell, tap **Save a copy** on the Backup page, move the file to a USB stick or your email, then tap **Yes, it is saved**. TenzPOS reminds you on the counter.

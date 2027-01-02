@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SoloHooks } from '../backoffice/deps';
 import { onComputer } from '../counter/native/platform';
+import { InstallLink } from '../pwa/InstallCard';
 import { KeepDataWarning } from './KeepData';
 import { App } from '../counter/ui/App';
 import { Dialog } from '../counter/ui/components/Dialog';
@@ -227,7 +228,10 @@ export function SoloShell({ db, shop, logos, fresh, backup }: SoloShellProps) {
       backup: () => (
         <>
           <ApkNotice onBackup={() => void (window.location.hash = '#/settings/backup')} />
-          <BackupHealth service={backup} onSetup={() => void (window.location.hash = '#/settings/backup')} className="mb-3 rounded-xl" />
+          <div className="flex flex-wrap items-center justify-between gap-x-6">
+            {onComputer() && <InstallLink />}
+            <BackupHealth service={backup} onSetup={() => void (window.location.hash = '#/settings/backup')} />
+          </div>
         </>
       ),
       async setEdition(edition) {

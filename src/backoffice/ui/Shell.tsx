@@ -20,7 +20,7 @@ const rowIdle = 'text-ink-2 hover:bg-surface';
 const rowActive = 'bg-surface text-ink font-semibold shadow-sm';
 
 /** The 3px marker on the active row. */
-const Marker = () => <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-live" />;
+const Marker = () => <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] bg-live" />;
 
 export function Shell({ onSignOut }: { onSignOut: () => void }) {
   const edition = useEdition(); // draws again when the edition is switched in Settings
@@ -208,13 +208,13 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
           {active && <HelpButton screen={active.path} reader={reader} send={sendQuestion} onGo={(path) => void (window.location.hash = `#${path}`)} className="float-right ml-3 max-sm:fixed max-sm:right-2 max-sm:top-2 max-sm:z-10" />}
           {/* The key remounts every screen when the shop changes, so nothing shows the old shop's data. */}
           {area && active && active.path !== area.path ? (
-            <nav aria-label={area.label} className="mb-4 flex flex-wrap gap-2 print:hidden">
+            <nav aria-label={area.label} className="mb-5 flex flex-wrap gap-x-1 border-b border-line print:hidden">
               {[{ path: area.path, label: area.label }, ...area.screens].filter((s) => allowed(s.path)).map((s) => (
                 <a
                   key={s.path}
                   href={`#${s.path}`}
                   aria-current={s.path === active.path ? 'page' : undefined}
-                  className={`flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium ${s.path === active.path ? 'bg-raised text-ink' : 'text-ink-2'}`}
+                  className={`-mb-px flex min-h-11 items-center border-b-[3px] px-3 text-sm font-semibold transition-colors ${s.path === active.path ? 'border-live text-ink' : 'border-transparent text-ink-2 hover:border-line hover:text-ink'}`}
                 >
                   {s.label}
                 </a>

@@ -29,7 +29,7 @@ export function SoloLinks({ className = '' }: { className?: string }) {
   return (
     <div className={`flex flex-wrap justify-center gap-3 ${className}`}>
       {solo.testSale && <div className="w-full">{solo.testSale}</div>}
-      {solo.status && <div className="w-full text-center">{solo.status}</div>}
+      {solo.status && <div className="w-full text-center [&_p]:justify-center">{solo.status}</div>}
       <Button onClick={solo.openGuide} className="min-h-12 text-lg font-semibold">
         Setup guide
       </Button>

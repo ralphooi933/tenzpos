@@ -162,8 +162,8 @@ export function Sheet({ id, download, print, onBack }: { id: string; download: D
       <div className="flex items-center gap-3">
         <Button onClick={onBack}>Back to stock-takes</Button>
         <h1 className="text-[26px] font-[750] tracking-tight">{detail.label}</h1>
-        <span className="rounded-full border border-line px-3 py-1 text-sm">{STOCKTAKE_STATUS_LABELS[detail.status]}</span>
-        {detail.blind ? <span className="rounded-full border border-line px-3 py-1 text-sm">Blind count</span> : null}
+        <span className="border border-line px-3 py-1 text-sm">{STOCKTAKE_STATUS_LABELS[detail.status]}</span>
+        {detail.blind ? <span className="border border-line px-3 py-1 text-sm">Blind count</span> : null}
       </div>
       <p className="mt-2 text-sm text-ink-2">
         {detail.outletName} / {detail.scopeLabel} / Created {formatMytDateTime(detail.createdAt)} by {detail.createdByLabel}

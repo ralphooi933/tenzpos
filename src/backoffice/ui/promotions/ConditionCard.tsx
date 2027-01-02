@@ -75,9 +75,9 @@ function ItemSetPicker({
       {chips.length > 0 ? (
         <ul className="flex flex-wrap gap-2" aria-label={`Chosen for ${label}`}>
           {chips.map((c) => (
-            <li key={c.key} className="flex items-center gap-1 rounded-full bg-raised py-0.5 pl-3 pr-1 text-sm text-ink">
+            <li key={c.key} className="flex items-center gap-1 bg-raised py-0.5 pl-3 pr-1 text-sm text-ink">
               {c.text}
-              <button type="button" aria-label={`Remove ${c.text}`} className="flex size-7 items-center justify-center rounded-full hover:bg-surface" onClick={c.remove}>
+              <button type="button" aria-label={`Remove ${c.text}`} className="flex size-7 items-center justify-center hover:bg-surface" onClick={c.remove}>
                 <span aria-hidden="true">&times;</span>
               </button>
             </li>
@@ -378,7 +378,7 @@ export function ConditionCard({
             <span className="block truncate text-sm text-ink-2">{line.split(' | ').slice(1).join(' | ')}</span>
           </span>
           {showErrors && problems > 0 ? (
-            <span className="ml-auto rounded-full bg-danger/15 px-2 py-0.5 text-xs font-bold text-danger">
+            <span className="ml-auto bg-danger/15 px-2 py-0.5 text-xs font-bold text-danger">
               {problems} to fix
             </span>
           ) : null}

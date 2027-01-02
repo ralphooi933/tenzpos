@@ -220,7 +220,11 @@ describe('on a computer', () => {
         for (const [name, b] of files) yield { kind: 'file', name, getFile: async () => ({ size: b.byteLength, lastModified: Date.now() }) };
       }
     }
-    vi.stubGlobal('showDirectoryPicker', async () => new Dir());
+    let closed = true;
+    vi.stubGlobal('showDirectoryPicker', async () => {
+      if (closed) throw new DOMException('closed', 'AbortError');
+      return new Dir();
+    });
     try {
       const user = userEvent.setup();
       const folderDeps = realDeps('bui-folder');
@@ -232,7 +236,14 @@ describe('on a computer', () => {
           <BackupStep />
         </BackupProvider>,
       );
+      // Nothing counts as chosen before a folder is: not for a shop that saved loose files before, nor when the window is closed.
+      await service.setMethod('file');
       await user.click(await screen.findByRole('button', { name: /A folder/ }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /A folder/ })).toBeEnabled());
+      expect(screen.getAllByText('Do step 1 first.')).toHaveLength(2);
+      expect(screen.queryByLabelText(/^Backup password/)).not.toBeInTheDocument();
+      closed = false;
+      await user.click(screen.getByRole('button', { name: /A folder/ }));
       await screen.findByText('The folder “TenzPOS backup”');
       await user.type(await screen.findByLabelText(/^Backup password \(8/), PASSWORD);
       await user.type(screen.getByLabelText('Type the password again'), PASSWORD);

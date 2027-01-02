@@ -9,7 +9,7 @@ import { matchAnswers, searchArticles } from './search';
 import { supportLinks, type SupportLink } from './support';
 
 const row = 'flex min-h-12 w-full items-center rounded-xl border border-line bg-surface px-4 py-2 text-left text-base font-medium text-ink hover:bg-raised';
-const chip = 'min-h-11 rounded-full border border-line bg-surface px-4 py-2 text-left text-sm font-medium text-ink hover:bg-raised';
+const chip = 'min-h-11 border border-line bg-surface px-4 py-2 text-left text-sm font-medium text-ink hover:bg-raised';
 
 function Contact({ links }: { links: SupportLink[] }) {
   if (links.length === 0) return null;

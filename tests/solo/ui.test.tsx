@@ -109,7 +109,7 @@ describe('the setup guide and the back office on the device', () => {
     await enterPin(user, await screen.findByRole('dialog', { name: 'Owner or manager PIN' }), '482913');
     await screen.findByRole('heading', { name: 'Step 4 of 7: Connect your printer (optional)' }, slow);
     await screen.findByRole('heading', { name: 'Set up your printer' }, slow);
-    await user.click(screen.getByRole('button', { name: 'Finish later' }));
+    await user.click(screen.getByRole('button', { name: 'No printer now, do this later' }));
     await screen.findByRole('heading', { name: 'Step 5 of 7: Set up backup' }, slow);
     await screen.findByRole('heading', { name: 'Backup' }, slow);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

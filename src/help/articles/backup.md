@@ -10,6 +10,8 @@ keywords: backup, folder, usb, back up, google drive, save, copy, sandaran, simp
 3. Set a backup password of 8 or more letters or numbers, and write it down somewhere else. If you forget it, nobody can open your backups.
 4. Tap **Make my first backup**.
 
+**How big is a file?** About 7 MB for a new shop. Nearly all of that is the shop's database itself, which is there even when it is empty. It grows slowly as you sell.
+
 **Keep these files safe. Do not delete, rename or move them.** If the device breaks, they are the only way to get your shop back.
 
 ## With a folder

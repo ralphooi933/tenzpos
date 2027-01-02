@@ -53,7 +53,7 @@ export function Dialog({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex min-h-12 min-w-12 items-center justify-center rounded-full text-ink-2 hover:bg-surface"
+              className="flex min-h-12 min-w-12 items-center justify-center text-ink-2 hover:bg-surface"
             >
               <Icon name="x" className="h-6 w-6" />
             </button>

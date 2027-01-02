@@ -203,7 +203,7 @@ export function TransferPage({ id, items, print, onBack, onEdit }: { id: string;
       <div className="flex items-center gap-3">
         <Button onClick={onBack}>Back to transfers</Button>
         <h1 className="text-[26px] font-[750] tracking-tight">{t.label}</h1>
-        <span className="rounded-full border border-line px-3 py-1 text-sm">{TRANSFER_STATUS_LABELS[t.status]}</span>
+        <span className="border border-line px-3 py-1 text-sm">{TRANSFER_STATUS_LABELS[t.status]}</span>
       </div>
       <p className="mt-2 text-sm text-ink-2">
         {fromName} to {toName} / Created {formatMytDateTime(t.createdAt)} by {t.createdByLabel}

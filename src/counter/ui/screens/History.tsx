@@ -212,7 +212,7 @@ export function History({ staff }: { staff: Staff }) {
                 <span className="w-28 text-ink-2 max-sm:w-auto">{methodName(paymentTypes, it.sale.sale.paymentMethod)}</span>
                 <span className="flex-1 text-right font-medium">
                   {it.sale.sale.source === 'preorder' && (
-                    <span className="mr-2 rounded-full bg-preorder/15 px-2 py-0.5 text-sm font-semibold text-preorder-ink">Pre-order</span>
+                    <span className="mr-2 bg-preorder/15 px-2 py-0.5 text-sm font-semibold text-preorder-ink">Pre-order</span>
                   )}
                   {saleStatusLabel(it.sale.sale, it.sale.lines, it.sale.remaining)}
                 </span>
@@ -232,7 +232,7 @@ export function History({ staff }: { staff: Staff }) {
                 <span className="flex-1 truncate text-ink-2">
                   {`${it.po!.preorder.customerName} · pickup ${whenText(it.po!.preorder.pickupAt)}`}
                 </span>
-                <span className="rounded-full bg-raised px-3 py-1 text-base font-semibold text-ink-2">{preorderBadge(it.po!.preorder)}</span>
+                <span className="bg-raised px-3 py-1 text-base font-semibold text-ink-2">{preorderBadge(it.po!.preorder)}</span>
               </button>
             </li>
           ),

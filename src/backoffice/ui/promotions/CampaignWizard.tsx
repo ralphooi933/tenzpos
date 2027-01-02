@@ -175,9 +175,9 @@ export function CampaignWizard({
             aria-checked={active}
             aria-label="Campaign on or off"
             onClick={() => setActive((a) => !a)}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${active ? 'bg-live' : 'bg-ink-3'}`}
+            className={`relative h-8 w-14 shrink-0 transition-colors ${active ? 'bg-live' : 'bg-ink-3'}`}
           >
-            <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-surface shadow transition-all ${active ? 'left-7' : 'left-1'}`} />
+            <span aria-hidden="true" className={`absolute top-1 size-6 bg-surface shadow transition-all ${active ? 'left-7' : 'left-1'}`} />
           </button>
           <span data-testid="active-state" className="w-8 text-sm font-semibold text-ink-2">
             {active ? 'On' : 'Off'}
@@ -199,7 +199,7 @@ export function CampaignWizard({
                 <span className={`flex size-7 items-center justify-center rounded-full border text-sm tabular-nums ${i === step ? 'border-ink' : i < step ? 'border-live' : 'border-line'}`}>{i + 1}</span>
                 {label}
                 {shown[i] && counts[i]! > 0 ? (
-                  <span aria-label={`${counts[i]} to fix`} className="rounded-full bg-danger/15 px-2 text-xs font-bold tabular-nums text-danger">
+                  <span aria-label={`${counts[i]} to fix`} className="bg-danger/15 px-2 text-xs font-bold tabular-nums text-danger">
                     {counts[i]}
                   </span>
                 ) : null}

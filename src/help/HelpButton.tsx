@@ -16,10 +16,9 @@ export function HelpButton({ screen, reader, send, onGo, className = '' }: { scr
         title="Help for this page"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line bg-surface px-3 text-base font-semibold text-ink-2 hover:bg-raised hover:text-ink print:hidden ${className}`}
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-live bg-surface text-lg font-bold text-live transition-colors hover:bg-live hover:text-on-strong print:hidden ${className}`}
       >
-        <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-live text-sm font-bold text-on-strong">?</span>
-        Help
+        ?
       </button>
       {open && (
         <HelpPanel screen={screen} reader={reader} send={send} onClose={() => setOpen(false)} {...(onGo ? { onGo: (path: string) => (setOpen(false), onGo(path)) } : {})} />

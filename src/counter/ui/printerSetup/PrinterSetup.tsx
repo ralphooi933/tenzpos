@@ -5,7 +5,7 @@ import type { Staff } from '../../db/schema';
 import { isNative, deviceWord, onComputer } from '../../native/platform';
 import { listPairedPrinters, listUsbPrinters, requestBluetoothAccess, requestUsbAccess, type UsbDeviceInfo } from '../../native/printers';
 import { parsePrinterConfig, savePrinterConfig } from '../../printing/config';
-import { SHEET_SIZES, type PrinterConfig, type PrinterConnection, type SheetSize } from '../../printing/types';
+import { PrinterError, SHEET_SIZES, type PrinterConfig, type PrinterConnection, type SheetSize } from '../../printing/types';
 import { recordAuditEvent } from '../../services/permissions';
 import { useApproval } from '../components/Approval';
 import { useDeps } from '../DepsContext';
@@ -26,6 +26,8 @@ export interface PrinterSetupProps {
 }
 
 const btn = 'text-lg font-semibold';
+/** What makes it another printer. */
+const PRINTER_KEYS = ['kind', 'host', 'port', 'address', 'usb', 'serial', 'baud', 'sheet'] as const;
 const input = `${inputClass} mt-1 w-full text-lg font-normal`;
 
 function Choice({ chosen, onPick, picture, title, note, disabled }: {
@@ -42,7 +44,7 @@ function Choice({ chosen, onPick, picture, title, note, disabled }: {
       aria-pressed={chosen}
       disabled={disabled}
       onClick={onPick}
-      className={`flex min-h-16 flex-1 basis-56 flex-col items-center gap-2 card-pick rounded-2xl p-4 text-center ring-2 disabled:opacity-50 ${chosen ? 'card-chosen bg-surface ring-live' : 'ring-ink/15 hover:ring-live'}`}
+      className={`flex min-h-16 flex-1 basis-56 flex-col items-center gap-2 card-pick p-4 text-center ring-2 disabled:opacity-50 ${chosen ? 'card-chosen bg-surface ring-live' : 'ring-ink/15 hover:ring-live'}`}
     >
       {picture}
       <span className="text-lg font-bold">{title}</span>
@@ -99,6 +101,8 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
   const [help, setHelp] = useState<PrinterHelp | null>(null);
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState(false);
+  /** A test page was sent: did it come out? */
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -117,19 +121,30 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
   const apple = computer && deviceWord() !== 'computer';
 
   function update(change: Partial<SetupDraft>) {
-    const next = { ...d, ...change };
+    // Another printer, or another way to reach it, has printed nothing yet.
+    const other = PRINTER_KEYS.some((k) => k in change && change[k] !== d[k]);
+    const next = { ...d, ...(other ? { tested: false } : {}), ...change };
     setDraft(next);
     void saveDraft(deps, next);
   }
 
   function go(step: Step) {
+    setSent(false);
     setHelp(null);
     setMessage('');
     update({ step });
   }
 
   // What to press next moves gently: one thing at a time, and only when it is the way on.
-  const answered = !!{ connect: d.kind, find: config, test: message, check: system || (d.paper && d.cut && d.kick !== undefined), save: false }[d.step];
+  const answered = !!{ connect: d.kind, find: config, test: d.tested, check: system || (d.paper && d.cut && d.kick !== undefined), save: false }[d.step];
+  // Nothing goes on without a printer that was found and has printed. How the paper looked may be left at the usual answers.
+  const passed: Record<Step, boolean> = { connect: d.kind !== null, find: config !== null, test: config !== null && d.tested === true, check: true, save: false };
+  const reachable = (i: number): boolean => STEPS.slice(0, i).every((s) => passed[s]);
+  const MISSING: Partial<Record<Step, string>> = {
+    connect: 'Choose how your printer is connected to go on.',
+    find: 'No printer is chosen yet. Choose yours to go on.',
+    test: 'Print a test page, and say that it came out, to go on.',
+  };
 
   /** Runs a printer action with the buttons held, showing what to try when it fails. */
   async function attempt(fn: () => Promise<void>, done: string) {
@@ -331,9 +346,35 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
             : 'It has two rulers, a few names in your language, and a square QR code.'}
         </p>
         {config ? (
-          <Button variant="primary" disabled={busy} onClick={() => void attempt(() => print.printSetupTest(config), 'Sent. Take a look at the paper.')} className={`${btn} ${answered || busy ? '' : 'guide-here'}`}>
-            Print test page
-          </Button>
+          <>
+            <Button
+              variant={sent || answered ? 'secondary' : 'primary'}
+              disabled={busy}
+              onClick={() => {
+                setSent(false);
+                void attempt(async () => {
+                  await print.printSetupTest(config);
+                  setSent(true);
+                }, 'Sent. Take a look at the paper.');
+              }}
+              className={`${btn} ${sent || answered || busy ? '' : 'guide-here'}`}
+            >
+              {sent || answered ? 'Print it again' : 'Print test page'}
+            </Button>
+            {sent && !answered && (
+              <div role="group" aria-label="Did the page come out?" className="space-y-3 border-l-4 border-live bg-sunk p-4">
+                <p className="text-lg font-bold">Did the page come out of the printer?</p>
+                <div className="flex flex-wrap gap-3">
+                  <Button variant="primary" className={`${btn} guide-here`} onClick={() => { setMessage(''); update({ tested: true, step: 'check' }); setSent(false); }}>
+                    Yes, it printed
+                  </Button>
+                  <Button className={btn} onClick={() => { setSent(false); setMessage(''); setHelp(printerHelp(new PrinterError('timeout'), d.kind, onComputer())); }}>
+                    No, nothing came out
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           needPrinter
         )}
@@ -428,7 +469,7 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">Set up your printer</h2>
         <Button onClick={onClose} className={btn}>
-          {saved ? 'Close' : 'Finish later'}
+          {saved ? 'Close' : 'No printer now, do this later'}
         </Button>
       </div>
       {!isNative() && !computer && (
@@ -436,14 +477,15 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
           Printing works only in the tablet app
         </p>
       )}
-      <nav aria-label="Setup steps" className="flex flex-wrap gap-2">
+      <nav aria-label="Setup steps" className="flex flex-wrap gap-x-2 border-b border-line">
         {STEPS.map((s, i) => (
           <button
             key={s}
             type="button"
             aria-current={s === d.step ? 'step' : undefined}
+            disabled={s !== d.step && !reachable(i)}
             onClick={() => go(s)}
-            className={`min-h-12 rounded-xl px-3 text-base font-semibold ${s === d.step ? 'bg-surface ring-2 ring-ink' : 'text-ink-2'}`}
+            className={`-mb-px min-h-12 border-b-[3px] px-3 text-base font-semibold disabled:text-ink-3 disabled:opacity-60 ${s === d.step ? 'border-live text-ink' : 'border-transparent text-ink-2 enabled:hover:border-line enabled:hover:text-ink'}`}
           >
             {i + 1}. {STEP_NAME[s]}
           </button>
@@ -471,11 +513,12 @@ export function PrinterSetup({ staff, onClose }: PrinterSetupProps) {
           Back
         </Button>
         {at < STEPS.length - 1 && (
-          <Button variant={answered ? 'primary' : 'secondary'} onClick={() => go(STEPS[at + 1]!)} className={`${btn} ${answered && !busy ? 'guide-here' : ''}`}>
-            {answered ? 'Next' : 'Skip this step'}
+          <Button variant={answered ? 'primary' : 'secondary'} disabled={!passed[d.step] || !reachable(at)} onClick={() => go(STEPS[at + 1]!)} className={`${btn} ${answered && !busy ? 'guide-here' : ''}`}>
+            {answered || d.step !== 'check' ? 'Next' : 'Skip these questions'}
           </Button>
         )}
       </div>
+      {!passed[d.step] && MISSING[d.step] && <p className="text-right text-base text-ink-2">{MISSING[d.step]}</p>}
       {approval.dialog}
       {unsure && (
         <NotAPrinterDialog

@@ -52,7 +52,7 @@ function CartLineRow({
       >
         <span
           data-testid="cart-line-qty"
-          className="mt-px flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-raised px-1.5 text-[13px] font-bold tabular-nums text-ink ring-1 ring-line"
+          className="mt-px flex h-7 min-w-7 shrink-0 items-center justify-center bg-raised px-1.5 text-[13px] font-bold tabular-nums text-ink ring-1 ring-line"
         >
           {l.weightG !== undefined ? '1' : l.qty}
         </span>

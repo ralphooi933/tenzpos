@@ -8,7 +8,7 @@ import { Button, Icon, errorBoxClass, inputClass } from '../../../ui';
 import { KebabMenu } from './KebabMenu';
 
 const chip =
-  'inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm text-ink hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-live';
+  'inline-flex min-h-10 items-center gap-2 border border-line bg-surface px-3.5 text-sm text-ink hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-live';
 const field = `${inputClass} relative flex w-full items-center text-sm`;
 const select = `${inputClass} w-full text-sm`;
 
@@ -174,7 +174,7 @@ export function DashboardToolbar({
       {compare ? (
         <span className={`${chip} hover:bg-surface`} data-testid="compare-chip">
           {`Compared to previous period: ${rangeLabel(compare)}`}
-          <button type="button" aria-label="Turn off comparison" onClick={() => onCompare(false)} className="rounded-full px-1 text-ink-3 hover:bg-raised">
+          <button type="button" aria-label="Turn off comparison" onClick={() => onCompare(false)} className="px-1 text-ink-3 hover:bg-raised">
             ×
           </button>
         </span>

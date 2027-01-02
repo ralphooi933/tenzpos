@@ -97,7 +97,8 @@ function Steps({ ui }: { ui: BackupUi }) {
       if (await ui.askOwner(always)) await job();
     });
 
-  const ready = state.method !== null && state.key !== null && unlocked;
+  const placed = placeOf(service, state) !== null;
+  const ready = placed && state.key !== null && unlocked;
   /** Nothing here backs up by itself: every copy is the owner's to save. */
   const byHand = !files.canAutoSave && state.method === 'file';
 
@@ -105,9 +106,9 @@ function Steps({ ui }: { ui: BackupUi }) {
     <div className="space-y-4 text-lg">
       <p>{`A backup is a locked copy of your whole shop. If this ${deviceWord()} is lost or broken, it brings your shop back.`}</p>
 
-      <PlacePart service={service} state={state} busy={busy} run={run} asOwner={asOwner} open={placing || state.method === null} setOpen={setPlacing} />
-      <PasswordPart service={service} state={state} unlocked={unlocked} byHand={byHand} busy={busy} setError={setError} run={run} asOwner={asOwner} />
-      <BackupPart ui={ui} state={state} activity={activity} ready={ready} busy={busy} run={run} asOwner={asOwner} />
+      <PlacePart service={service} state={state} busy={busy} run={run} asOwner={asOwner} open={placing || !placed} setOpen={setPlacing} />
+      <PasswordPart service={service} state={state} placed={placed} unlocked={unlocked} byHand={byHand} busy={busy} setError={setError} run={run} asOwner={asOwner} />
+      <BackupPart ui={ui} state={state} activity={activity} placed={placed} ready={ready} busy={busy} run={run} asOwner={asOwner} />
 
       <p role="alert" className={`min-h-6 ${error ? errorBoxClass : ''}`}>{error}</p>
       <details className="rounded-2xl border border-line bg-surface px-4">
@@ -128,11 +129,22 @@ function Steps({ ui }: { ui: BackupUi }) {
   );
 }
 
+/**
+ * The place the owner chose, or null. Where a folder can be chosen, a shop that only ever saved loose files has not chosen one:
+ * the step is not done until it has.
+ */
+function placeOf(service: BackupService, state: BackupState): 'drive' | 'folder' | 'file' | null {
+  if (state.method === 'drive') return 'drive';
+  if (state.method === null) return null;
+  const { folder } = service.platform.files;
+  return !folder ? 'file' : folder.name ? 'folder' : null;
+}
+
 function PlacePart({ service, state, busy, asOwner, open, setOpen }: PartProps & { service: BackupService; open: boolean; setOpen: (open: boolean) => void }) {
   const { google, files } = service.platform;
   const folder = files.folder;
   const drive = google !== null;
-  const chosen = state.method === 'drive' ? 'drive' : state.method === 'file' ? (folder?.name ? 'folder' : 'file') : null;
+  const chosen = placeOf(service, state);
 
   const card = (id: 'drive' | 'folder' | 'file', icon: IconName, title: string, detail: string, choose: () => Promise<unknown>, best = false) => (
     <button
@@ -169,8 +181,9 @@ function PlacePart({ service, state, busy, asOwner, open, setOpen }: PartProps &
   );
 }
 
-function PasswordPart({ service, state, unlocked, byHand, busy, setError, run, asOwner }: PartProps & {
+function PasswordPart({ service, state, placed, unlocked, byHand, busy, setError, run, asOwner }: PartProps & {
   service: BackupService;
+  placed: boolean;
   unlocked: boolean;
   byHand: boolean;
   setError: (e: string) => void;
@@ -181,7 +194,7 @@ function PasswordPart({ service, state, unlocked, byHand, busy, setError, run, a
   const [again, setAgain] = useState('');
   const [hint, setHint] = useState('');
   const locked = state.key !== null && !unlocked;
-  const folded = !changing && !locked && (state.key !== null || state.method === null);
+  const folded = !changing && !locked && (state.key !== null || !placed);
 
   async function savePassword(e: FormEvent) {
     e.preventDefault();
@@ -242,9 +255,10 @@ function PasswordPart({ service, state, unlocked, byHand, busy, setError, run, a
   );
 }
 
-function BackupPart({ ui: { service }, state, activity, ready, busy, run, asOwner }: PartProps & {
+function BackupPart({ ui: { service }, state, activity, placed, ready, busy, run, asOwner }: PartProps & {
   ui: BackupUi;
   activity: Activity;
+  placed: boolean;
   ready: boolean;
 }) {
   /** A copy just sent, waiting for the owner to say whether it arrived. */
@@ -253,7 +267,7 @@ function BackupPart({ ui: { service }, state, activity, ready, busy, run, asOwne
   const auto = state.method === 'drive' || canAutoSave;
   const first = state.lastGoodAt === null;
   return (
-    <Part n={3} icon="download" title="Save your first backup" done={!first} folded={!ready && first} summary={state.method === null ? 'Do step 1 first.' : 'Do step 2 first.'}>
+    <Part n={3} icon="download" title={first ? 'Save your first backup' : 'Save a backup'} done={!first && placed} folded={!ready && (first || !placed)} summary={!placed ? 'Do step 1 first.' : 'Do step 2 first.'}>
       {state.lastGoodAt && <p role="status" className="font-semibold text-live">{`Last backup: ${when(state.lastGoodAt, service.deps.now())} ✓`}</p>}
       {state.lastError && <p className={errorBoxClass}>{state.lastError}</p>}
       {state.dateWrong && <p role="note" className={errorBoxClass}>{`The date on this ${deviceWord()} looks wrong: a backup is dated later than today, so no old backup was removed. Check the date and time in the ${deviceWord()}’s settings.`}</p>}

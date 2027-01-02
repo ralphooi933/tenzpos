@@ -33,7 +33,7 @@ The list grows as shops report theirs. Only printers that a shop or the develope
 ## Setting up
 
 Open Settings, find **Printer** and tap **Set up step by step**. It asks how the printer is connected, helps you find it, prints
-a test page and asks what you see. You can skip any step and come back.
+a test page and asks what you see. The next step opens once a printer is chosen and you have said that the test page came out. Without a printer, tap **No printer now, do this later**.
 
 - **Bluetooth:** switch the printer on, open the tablet's Settings, then Bluetooth, and pair it. A common PIN is 0000 or 1234.
 - **Network:** print the printer's self-test page to see its IP address (usually: switch off, hold FEED, switch on). If the

@@ -23,7 +23,7 @@ export const STEPS: ReadonlyArray<Step> = [
   { id: 'shop', title: 'Name your shop', how: 'Check your shop name and address for the receipt, then tap Save business settings.', path: '/settings' },
   { id: 'items', title: 'Add your menu', how: 'Upload your own menu, add items one by one, or start with a sample.', path: '/catalog' },
   { id: 'staff', title: 'Add your staff', how: 'Type a name and a 6-number PIN, then tap Add staff. Working alone? Skip this.', path: '/staff', optional: true },
-  { id: 'printer', title: 'Connect your printer', how: 'Turn the printer on, then choose how it is connected. No printer? Skip this.', path: '/settings/printer', optional: true },
+  { id: 'printer', title: 'Connect your printer', how: 'Turn the printer on, then choose how it is connected. No printer? Do this later.', path: '/settings/printer', optional: true },
   { id: 'backup', title: 'Set up backup', how: 'Choose where to keep a copy of your shop, then set a password.', path: '/settings/backup' },
   { id: 'books', title: 'Bookkeeping', how: 'Choose the first day to record, then tap Start bookkeeping. You can also do this another day.', path: '/books', optional: true },
   { id: 'sale', title: 'Make a test sale', how: 'Go to the counter and sell something to yourself. You can refund it afterwards.', path: null },

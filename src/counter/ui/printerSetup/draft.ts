@@ -33,6 +33,8 @@ export interface SetupDraft {
   paper?: 32 | 48;
   cut?: CutMode;
   kick?: boolean;
+  /** The owner saw a page come out of this printer. */
+  tested?: boolean;
 }
 
 const EMPTY: SetupDraft = { step: 'connect', kind: null, host: '', port: '9100', address: '', name: '' };
@@ -58,6 +60,7 @@ export async function loadDraft(deps: Deps): Promise<SetupDraft> {
   return {
     ...EMPTY,
     kind: c.connection.kind,
+    tested: true,
     ...savedConnection(c.connection),
     // An office printer has no paper, cut or drawer answers to carry over to a receipt printer.
     ...(c.connection.kind === 'system' ? {} : { ...(c.paperWidth ? { paper: c.paperWidth } : {}), cut: c.cut, kick: c.kickDrawer }),

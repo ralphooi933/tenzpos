@@ -22,10 +22,10 @@ export function UpdateNotice({ apply = () => applyUpdate() }: { apply?: () => Pr
   return (
     <aside
       aria-label="App update"
-      className="fixed bottom-3 left-24 z-40 flex max-w-md flex-wrap items-center gap-3 rounded-2xl border border-live bg-raised p-3 text-ink shadow-xl print:hidden"
+      className="fixed bottom-3 left-24 z-40 flex max-w-lg flex-wrap items-center gap-3 border-2 border-live bg-raised p-3 text-ink shadow-xl print:hidden"
     >
-      <p role="status" className="text-base font-semibold">
-        {blocked ? 'Finish or clear the open sale first, then tap Update now.' : 'A new version of TenzPOS is ready.'}
+      <p role="status" className="min-w-56 flex-1 text-base font-semibold">
+        {blocked ? 'Finish or clear the open sale first, then tap Update now.' : 'You are still on the old version of TenzPOS. The new one is ready, and your shop stays as it is.'}
       </p>
       <Button
         variant="primary"

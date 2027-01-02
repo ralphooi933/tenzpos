@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { PrinterSetup } from '../counter/ui/printerSetup';
 import { useDeps } from '../counter/ui/DepsContext';
 import { onComputer } from '../counter/native/platform';
-import { InstallCard } from '../pwa/InstallCard';
+import { InstallLink } from '../pwa/InstallCard';
 import { BackupStep } from './BackupStep';
 import { KeepDataWarning } from './KeepData';
 import { PlannedCounts } from './PlannedCounts';
@@ -30,7 +30,7 @@ export function BackupPage() {
     <Page title="Backup">
       {onComputer() && <KeepDataWarning />}
       <BackupStep />
-      {onComputer() && <InstallCard />}
+      {onComputer() && <InstallLink />}
     </Page>
   );
 }

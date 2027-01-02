@@ -127,7 +127,7 @@ export function Catalog() {
           <span
             data-testid="item-count"
             aria-label={`${items.length} items`}
-            className="rounded-full bg-raised px-3 py-0.5 text-sm font-bold tabular-nums text-ink-2"
+            className="bg-raised px-3 py-0.5 text-sm font-bold tabular-nums text-ink-2"
           >
             {items.length}
           </span>

@@ -111,7 +111,7 @@ export function ItemTile({
           </span>
         </span>
         {count > 0 && (
-          <span className="absolute right-2.5 top-2.5 flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-live px-2 text-[13px] font-extrabold tabular-nums text-canvas">
+          <span className="absolute right-2.5 top-2.5 flex h-[26px] min-w-[26px] items-center justify-center bg-live px-2 text-[13px] font-extrabold tabular-nums text-canvas">
             {count}
           </span>
         )}

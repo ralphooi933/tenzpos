@@ -29,10 +29,10 @@ describe('keeping the shop’s data', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Turn on backup' }));
     expect(onBackup).toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Ask the browser again' }));
+    expect(s.persist).toHaveBeenCalledOnce();
     expect(screen.getByRole('alert')).toBeInTheDocument();
     s.allow();
-    await user.click(screen.getByRole('button', { name: 'Ask the browser again' }));
+    await user.click(screen.getByRole('button', { name: 'Turn on backup' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 

@@ -17,7 +17,7 @@ export function EventStockProvider({ children }: { children: ReactNode }) {
 
 export const useEventStock = (): Record<string, EventLeft> => useContext(Ctx);
 
-const chip = 'mb-1.5 self-start rounded-full px-2.5 py-0.5 text-[13px] font-bold';
+const chip = 'mb-1.5 self-start px-2.5 py-0.5 text-[13px] font-bold';
 
 /** "12 left", "Only 3 left" or "Sold out" on an item tile. */
 export function EventTileNote({ variantIds }: { variantIds: string[] }) {

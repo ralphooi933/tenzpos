@@ -273,9 +273,9 @@ export function Promotions() {
                           disabled={campaign.isDraft}
                           title={campaign.isDraft ? 'Finish and save the campaign to switch it on' : undefined}
                           onClick={() => void run(() => setCampaignActive(deps, campaign.id, !campaign.active))}
-                          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-40 ${campaign.active && !campaign.isDraft ? 'bg-live' : 'bg-ink-3'}`}
+                          className={`relative h-8 w-14 shrink-0 transition-colors disabled:opacity-40 ${campaign.active && !campaign.isDraft ? 'bg-live' : 'bg-ink-3'}`}
                         >
-                          <span aria-hidden="true" className={`absolute top-1 size-6 rounded-full bg-surface shadow transition-all ${campaign.active && !campaign.isDraft ? 'left-7' : 'left-1'}`} />
+                          <span aria-hidden="true" className={`absolute top-1 size-6 bg-surface shadow transition-all ${campaign.active && !campaign.isDraft ? 'left-7' : 'left-1'}`} />
                           <span className="sr-only">{campaign.active && !campaign.isDraft ? 'On' : 'Off'}</span>
                         </button>
                         <Button aria-label={`Analytics for ${campaign.name}`} onClick={() => openEdit(r, true)} className="text-sm">

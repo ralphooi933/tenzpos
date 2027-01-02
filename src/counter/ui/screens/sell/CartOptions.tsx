@@ -35,12 +35,12 @@ export function CartOptions({
   const creditOwed = useLiveQuery(async () => (await deps.db.members.filter((x) => x.creditBalanceSen > 0).first()) !== undefined, [deps]) ?? false;
   return (
     <div className="mb-3 flex gap-2">
-      <div role="group" aria-label="Collection" className="relative grid min-w-0 flex-1 grid-cols-[1fr_2fr] gap-1 rounded-full border border-line bg-surface p-1">
+      <div role="group" aria-label="Collection" className="relative grid min-w-0 flex-1 grid-cols-[1fr_2fr] gap-1 border border-line bg-surface p-1">
         <span aria-hidden="true" className="pointer-events-none absolute inset-1">
           <span
             data-testid="collect-indicator"
             data-later={laterShown}
-            className={`absolute inset-y-0 left-0 rounded-full shadow-sm transition-[transform,width,background-color] duration-[250ms] ease-out motion-reduce:transition-none ${
+            className={`absolute inset-y-0 left-0 shadow-sm transition-[transform,width,background-color] duration-[250ms] ease-out motion-reduce:transition-none ${
               laterShown ? 'w-[calc((100%-0.25rem)*2/3)] translate-x-[calc(50%+0.25rem)] bg-preorder/20 ring-1 ring-preorder' : 'w-[calc((100%-0.25rem)/3)] translate-x-0 bg-raised'
             }`}
           />
@@ -50,7 +50,7 @@ export function CartOptions({
           aria-label={collect ? 'Collect now' : 'Collect: Now'}
           aria-pressed={!collect}
           onClick={onNow}
-          className={`relative min-h-12 rounded-full px-3 text-lg font-bold ${collect ? 'text-ink-2' : 'text-ink'}`}
+          className={`relative min-h-12 px-3 text-lg font-bold ${collect ? 'text-ink-2' : 'text-ink'}`}
         >
           Now
         </button>
@@ -59,7 +59,7 @@ export function CartOptions({
           aria-label={collect ? `Collect: ${shortWhen(collect.pickupAt)} · ${collect.customerName}` : 'Collect later'}
           aria-pressed={!!collect}
           onClick={onLater}
-          className={`relative min-h-12 truncate rounded-full px-3 text-lg font-bold ${laterShown ? 'text-preorder-ink' : 'text-ink-2'}`}
+          className={`relative min-h-12 truncate px-3 text-lg font-bold ${laterShown ? 'text-preorder-ink' : 'text-ink-2'}`}
         >
           {collect ? `Later · ${shortWhen(collect.pickupAt)} · ${collect.customerName}` : 'Later'}
         </button>

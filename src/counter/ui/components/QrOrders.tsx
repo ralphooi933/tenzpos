@@ -114,7 +114,7 @@ export function QrOrders({ staff }: { staff: Staff | null }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="min-h-12 rounded-full border-2 border-warn bg-raised px-6 text-lg font-bold text-ink shadow-xl"
+          className="min-h-12 border-2 border-warn bg-raised px-6 text-lg font-bold text-ink shadow-xl"
         >
           {count}: table {[...new Set(orders.map((o) => o.tableName))].join(', ')}
         </button>

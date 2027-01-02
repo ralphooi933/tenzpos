@@ -5,6 +5,16 @@ role: manager
 permission: bookkeeping
 keywords: bank, petty cash, drawer, reconcile, statement, duit, bank in
 ---
+Your sales are recorded for you, but TenzPOS cannot see money leave the shop or reach your bank. This is where you tell it. Use it when:
+
+- you take the day's cash to the bank
+- card or e-wallet money arrives in your bank
+- someone took cash from the till, for ice or petrol for example
+- once a month, you want to check the bank statement against your records
+
+If you never do these, you can leave it alone.
+
+## The four pages
 - **Drawer money to explain**: say what cash taken out or put into the till was for.
 - **Bank and petty cash**: add your bank account, record money banked and card money that arrived.
 - **Check the bank**: upload your bank's CSV statement, look over the preview, tap **Upload** (the button says how many lines), then confirm the matches. If the file has one amount column and a column saying which way (DR/CR, D/K, Debit/Credit), choose that column too. If nothing in the file says which amounts are money out, TenzPOS asks you. If you leave that column out because it is about the balance, it still asks about the amounts without a + or -.

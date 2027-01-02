@@ -27,6 +27,17 @@
   --color-danger: #a8201a;
   --color-danger-strong: #cf2b23;
   --color-success: #0a603c;
+  --color-link: #1a5fd0;
+  /* Square corners everywhere. Every rounded-* class reads these, so this is the one place that decides the shape. */
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
   --font-sans: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif;
 }
 

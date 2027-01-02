@@ -20,7 +20,7 @@ export function SoloHome() {
   // The owner PIN is set when the shop is made; backup is the other thing a shop must not forget.
   const important = state.steps.filter((s) => (s.id === 'shop' || s.id === 'backup') && !s.done);
   return (
-    <div className="mt-3 grid gap-3 lg:grid-cols-2">
+    <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
       {solo.backup && <div className="lg:col-span-2">{solo.backup()}</div>}
       {important.length > 0 && !state.reminderDismissed && (
         <Panel className="space-y-2 border border-warn p-4">

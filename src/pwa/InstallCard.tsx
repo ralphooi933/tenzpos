@@ -1,30 +1,31 @@
-// How to put TenzPOS on the computer like any other program. Shown in the setup guide of the computer version.
-import { useSyncExternalStore } from 'react';
-import { Button } from '../ui';
+// How to put TenzPOS on the computer like any other program: one link. Where the browser hands out its own install question, the
+// link opens it at once; elsewhere it shows where that browser keeps it.
+import { useState, useSyncExternalStore } from 'react';
+import { Icon } from '../ui';
 import { canInstall, install, isInstalled, subscribeInstall } from './install';
-import { subscribeUpdates, updateState } from './updates';
 
-export function InstallCard() {
+export function InstallLink() {
   const offered = useSyncExternalStore(subscribeInstall, canInstall);
-  const { offlineReady } = useSyncExternalStore(subscribeUpdates, updateState);
+  const [how, setHow] = useState(false);
   if (isInstalled()) return null;
   return (
-    <section aria-label="Install on this computer" className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-2xl font-bold">Install TenzPOS on this computer</h2>
-      <p className="text-lg text-ink-2">
-        It gets its own icon and window, opens without internet, and the browser is less likely to remove its data.
-      </p>
-      {offered ? (
-        <Button variant="primary" className="mt-3 min-h-14 text-xl font-semibold" onClick={() => void install()}>
-          Install TenzPOS
-        </Button>
-      ) : (
-        <p className="mt-2 text-lg">
-          In Chrome or Edge, click the install icon at the right of the address bar (or the menu, then Install TenzPOS). In
-          Safari on a Mac, open File, then Add to Dock. Firefox cannot install it; bookmark this page instead.
+    <div>
+      <button
+        type="button"
+        aria-expanded={offered ? undefined : how}
+        onClick={() => (offered ? void install() : setHow(!how))}
+        className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-link underline decoration-1 underline-offset-4 hover:decoration-2"
+      >
+        <Icon name="download" className="h-5 w-5" />
+        Install TenzPOS on this computer
+      </button>
+      {how && !offered && (
+        <p role="status" className="max-w-xl text-base text-ink-2">
+          In Chrome or Edge, click the install icon at the right of the address bar (or the menu, then Install TenzPOS). If it is not
+          there, TenzPOS may be installed already. In Safari on a Mac, open File, then Add to Dock. Firefox cannot install it;
+          bookmark this page instead.
         </p>
       )}
-      {offlineReady && <p role="status" className="mt-2 text-base font-semibold text-live">Saved on this computer: it opens without internet.</p>}
-    </section>
+    </div>
   );
 }

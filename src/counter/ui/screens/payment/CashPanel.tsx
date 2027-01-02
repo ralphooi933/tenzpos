@@ -29,7 +29,7 @@ export function CashPanel({
 }) {
   // EVENT: the cash notes are big buttons.
   const big = eventFeaturesEnabled();
-  const noteClass = big ? 'min-h-16 min-w-0 rounded-2xl px-1 text-xl font-bold' : 'rounded-full text-base font-semibold';
+  const noteClass = big ? 'min-h-16 min-w-0 rounded-2xl px-1 text-xl font-bold' : 'text-base font-semibold';
   return (
     <div className="flex w-[30rem] min-w-0 max-w-[58%] shrink-0 flex-col gap-3 max-sm:w-full max-sm:max-w-full">
       <p data-testid="change" className="rounded-2xl bg-success/15 p-4 text-3xl font-bold text-success ring-1 ring-success/40">

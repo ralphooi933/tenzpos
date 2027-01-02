@@ -5,7 +5,7 @@ import { Button, Icon } from '../../../ui';
 import { Dialog } from './Dialog';
 
 const stepBtn =
-  'flex min-h-12 min-w-12 items-center justify-center rounded-full border border-line bg-surface text-ink hover:bg-raised active:translate-y-px disabled:opacity-40';
+  'flex min-h-12 min-w-12 items-center justify-center border border-line bg-surface text-ink hover:bg-raised active:translate-y-px disabled:opacity-40';
 
 /**
  * Sheet for an item that has add-ons: pick a variant (when there are several), tick add-ons, set

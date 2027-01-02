@@ -45,8 +45,8 @@ export function TopItemsPanel({ cur }: { cur: DashboardMetrics }) {
                   <span>{`${t.qty} sold`}</span> <span className="font-medium text-ink">{rm(t.netSen)}</span>
                 </span>
               </div>
-              <div className="mt-1 h-1.5 rounded-full bg-raised" aria-hidden="true">
-                <div className="h-1.5 rounded-full bg-live" style={{ width: `${Math.max(2, (t.netSen / max) * 100)}%` }} />
+              <div className="mt-1 h-1.5 bg-raised" aria-hidden="true">
+                <div className="h-1.5 bg-live" style={{ width: `${Math.max(2, (t.netSen / max) * 100)}%` }} />
               </div>
             </li>
           ))}
@@ -76,8 +76,8 @@ export function MethodsPanel({ cur }: { cur: DashboardMetrics }) {
                     <span className="font-medium text-ink">{rm(m.billNettSen)}</span> <span>{`${pct}%`}</span>
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 rounded-full bg-raised" aria-hidden="true">
-                  <div className="h-1.5 rounded-full" style={{ width: `${Math.max(2, pct)}%`, backgroundColor: METHOD_COLORS[mi % METHOD_COLORS.length] }} />
+                <div className="mt-1 h-1.5 bg-raised" aria-hidden="true">
+                  <div className="h-1.5 " style={{ width: `${Math.max(2, pct)}%`, backgroundColor: METHOD_COLORS[mi % METHOD_COLORS.length] }} />
                 </div>
               </li>
             );

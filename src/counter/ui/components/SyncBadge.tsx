@@ -52,7 +52,7 @@ export function SyncBadge({ onOpen }: { onOpen?: () => void }) {
       type="button"
       aria-label="Sync status"
       onClick={onOpen}
-      className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-raised active:opacity-80 ${tone}`}
+      className={`inline-flex min-h-12 items-center gap-2 border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-raised active:opacity-80 ${tone}`}
     >
       <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-current" />
       {text}

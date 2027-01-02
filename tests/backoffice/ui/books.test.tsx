@@ -63,7 +63,12 @@ describe('Bookkeeping screens', () => {
     await user.type(date, '2026-11-01');
     await user.click(screen.getByRole('button', { name: 'Start bookkeeping' }));
     expect(await screen.findByText('Bookkeeping is on.')).toBeInTheDocument();
-    expect(await screen.findByText('Where things stand, according to the books')).toBeInTheDocument();
+    // The dashboard: the key figures, the chart's table, what was spent, and what is still to do.
+    const figures = await screen.findByRole('region', { name: 'Key figures' });
+    expect(figures).toHaveTextContent('Cash in the shop');
+    expect(await screen.findByRole('link', { name: /Enter your opening balances/ })).toHaveAttribute('href', '#/books/opening');
+    expect(await screen.findByRole('region', { name: 'Where your money is' })).toHaveTextContent('Stock');
+    expect(await screen.findByRole('region', { name: 'Earned and spent' })).toBeInTheDocument();
     expect((await booksStatus(deps)).money!.cashSen).toBeGreaterThan(0);
     expect(container.textContent!.toLowerCase()).not.toContain('compliant');
     expect(container.textContent).not.toMatch(/debit|credit note/i);

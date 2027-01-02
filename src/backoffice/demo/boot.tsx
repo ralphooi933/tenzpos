@@ -74,13 +74,13 @@ function Banner({ db }: { db: PGlite }) {
   return (
     <div
       role="status"
-      className="fixed bottom-3 right-3 z-50 flex items-center gap-3 rounded-full border border-line bg-raised py-1.5 pl-4 pr-1.5 text-sm font-bold text-warn"
+      className="fixed bottom-3 right-3 z-50 flex items-center gap-3 border border-line bg-raised py-1.5 pl-4 pr-1.5 text-sm font-bold text-warn"
     >
       <span>DEMO — nothing is saved online</span>
       <button
         type="button"
         onClick={() => void resetDemo(db)}
-        className="rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink hover:bg-canvas active:translate-y-px"
+        className="border border-line bg-surface px-3 py-1 font-medium text-ink hover:bg-canvas active:translate-y-px"
       >
         Reset demo data
       </button>

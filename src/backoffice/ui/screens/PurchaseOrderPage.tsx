@@ -215,7 +215,7 @@ export function OrderPage({ id, suppliers, items, print, onBack, onEdit }: {
       <div className="flex items-center gap-3">
         <Button onClick={onBack}>Back to orders</Button>
         <h1 className="text-[26px] font-[750] tracking-tight">{order.label}</h1>
-        <span className="rounded-full border border-line px-3 py-1 text-sm">{PO_STATUS_LABELS[order.status]}{order.closedShort ? ' (closed short)' : ''}</span>
+        <span className="border border-line px-3 py-1 text-sm">{PO_STATUS_LABELS[order.status]}{order.closedShort ? ' (closed short)' : ''}</span>
       </div>
       <p className="mt-2 text-sm text-ink-2">
         {supplier?.name ?? ''}{order.reference ? ` / ${order.reference}` : ''} / Created {formatMytDateTime(order.createdAt)} by {order.createdByLabel}

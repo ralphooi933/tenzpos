@@ -43,7 +43,7 @@ export default function HelpPanel({ onClose, ...body }: HelpBodyProps & { onClos
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Help" className="flex h-full w-full flex-col bg-sunk text-ink shadow-xl outline-none sm:max-w-md">
         <div className="flex items-center justify-between border-b border-line-soft p-3">
           <h1 className="text-lg font-bold">Help</h1>
-          <button type="button" onClick={onClose} aria-label="Close help" className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-2 hover:bg-surface">
+          <button type="button" onClick={onClose} aria-label="Close help" className="flex min-h-11 min-w-11 items-center justify-center text-ink-2 hover:bg-surface">
             <Icon name="x" className="h-6 w-6" />
           </button>
         </div>
